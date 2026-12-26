@@ -9,7 +9,7 @@ in [001's quickstart, Scenario 2](../001-project-skeleton/quickstart.md) (SC-007
 
 The same as the integration tests:
 
-- .NET SDK 10.0.400
+- .NET SDK 11.0.101
 - pnpm
 - A running container runtime
 - The Dapr CLI (`dapr init --slim`)

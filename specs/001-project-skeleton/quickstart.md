@@ -8,8 +8,8 @@ This guide shows how to check that the skeleton meets [spec.md](./spec.md). Endp
 
 | Tool | Version | Check |
 |------|---------|-------|
-| .NET SDK | 10.0.400 (pinned in `global.json`) | `dotnet --version` |
-| Aspire CLI | 13.6 | `aspire --version` |
+| .NET SDK | 11.0.101 (pinned in `global.json`) | `dotnet --version` |
+| Aspire CLI | 17.0 | `aspire --version` |
 | Node.js and pnpm | Node 24 or later, pnpm | `node -v && pnpm -v` |
 | Container runtime | Docker or Podman | `docker info` or `podman info` |
 | Dapr CLI and runtime | 1.15 or later | `dapr --version` |

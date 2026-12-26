@@ -1,8 +1,7 @@
 <!--
 Sync Impact Report
-- Version: 1.1.0 → 1.2.0 (MINOR: Technology Constraints gains a browser end-to-end test tool)
-- Why: feature 003-e2e-playwright adds browser end-to-end tests; the user approved Playwright for
-  .NET (Microsoft.Playwright) on 2026-11-05.
+- Version: 1.2.0 → 1.3.0 (MINOR: Technology Constraints moves from .NET 10 to .NET 11)
+- Why: the whole stack is upgraded to its latest versions, requested on 2026-12-26.
 - Templates: none affected.
 -->
 # MicroCommerce Constitution
@@ -118,7 +117,7 @@ is cheaper to change than a clever one.
 
 The approved stack. Changing an item here is a constitution amendment.
 
-- **Runtime and language**: .NET 10 and C#, with nullable reference types enabled and warnings
+- **Runtime and language**: .NET 11 and C#, with nullable reference types enabled and warnings
   treated as errors.
 - **Local orchestration**: .NET Aspire. One AppHost command starts every component.
 - **Backend operations**: FastEndpoints, with validators in the endpoint's file and ProblemDetails
@@ -161,4 +160,4 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Compliance**: `/speckit-plan` runs the Constitution Check gate. `/speckit-analyze` flags
   violations in spec, plan and tasks. Code review confirms them before merge.
 
-**Version**: 1.2.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-11-05
+**Version**: 1.3.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-26

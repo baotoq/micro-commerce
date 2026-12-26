@@ -1,6 +1,6 @@
 # MicroCommerce
 
-A Marketplace built on .NET 10, Aspire, FastEndpoints, EF Core with PostgreSQL, Temporal, Dapr,
+A Marketplace built on .NET 11, Aspire, FastEndpoints, EF Core with PostgreSQL, Temporal, Dapr,
 Keycloak and a React + Vite web app. The domain vocabulary is in [CONTEXT.md](CONTEXT.md) and the
 engineering rules are in [the constitution](.specify/memory/constitution.md).
 
@@ -8,11 +8,11 @@ engineering rules are in [the constitution](.specify/memory/constitution.md).
 
 | Tool | Version | Check |
 |------|---------|-------|
-| .NET SDK | 10.0.400 (pinned in `global.json`) | `dotnet --version` |
-| Aspire CLI | 13.6 | `aspire --version` |
+| .NET SDK | 11.0.101 (pinned in `global.json`) | `dotnet --version` |
+| Aspire CLI | 17.0 | `aspire --version` |
 | Node.js and pnpm | Node 24 or later, pnpm | `node -v && pnpm -v` |
 | Container runtime | Docker or Podman | `docker info` or `podman info` |
-| Dapr CLI and runtime | 1.15 or later | `dapr --version` |
+| Dapr CLI and runtime | 1.19 or later | `dapr --version` |
 
 One-time setup:
 
@@ -62,7 +62,7 @@ The Catalog (open a Merchant, list Products, browse, Categories, moderation) is 
 ## Layout
 
 ```text
-global.json                          # SDK 10.0.400, Microsoft.Testing.Platform runner
+global.json                          # SDK 11.0.101, Microsoft.Testing.Platform runner
 MicroCommerce.slnx
 Directory.Build.props                # nullable, warnings as errors
 Directory.Packages.props             # every package version, pinned centrally

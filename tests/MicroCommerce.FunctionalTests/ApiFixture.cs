@@ -50,14 +50,14 @@ public class ApiFixture : AppFixture<Program>
 
     protected override async ValueTask PreSetupAsync()
     {
-        _postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
-        _temporal = new ContainerBuilder("temporalio/temporal:1.5.1")
+        _postgres = new PostgreSqlBuilder("postgres:18-alpine").Build();
+        _temporal = new ContainerBuilder("temporalio/temporal:1.11.0")
             .WithCommand(["server", "start-dev", "--ip", "0.0.0.0"])
             .WithPortBinding(7233, true)
             .WithWaitStrategy(Wait.ForUnixContainer().UntilExternalTcpPortIsAvailable(7233))
             .Build();
         // Product images (002 research R8). Only the blob service is used.
-        _azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:3.37.0").Build();
+        _azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:3.38.0").Build();
 
         await Task.WhenAll(_postgres.StartAsync(), _temporal.StartAsync(), _azurite.StartAsync());
     }
