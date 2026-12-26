@@ -16,8 +16,10 @@ public sealed class DatabaseMigrationStatus
 }
 
 /// <summary>
-/// Development only: applies every context's migrations, then seeds the starter Category tree, in the background and keeps retrying while the database is
+/// Development and the local cluster only: applies every context's migrations, then seeds the starter Category tree, in the background and keeps retrying while the database is
 /// unreachable, so the API stays up and reports unhealthy instead of exiting (spec edge case, FR-004).
+/// Several copies can run it at once: EF Core locks the migrations, and a copy that loses the race to seed
+/// hits the Category name index, retries and finds the tree there (031 research R5).
 /// </summary>
 public sealed class DatabaseMigrator(
     IServiceScopeFactory scopes,

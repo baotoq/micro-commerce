@@ -35,7 +35,8 @@ builder.Services.AddSingleton<MicroCommerce.ApiService.Features.Catalog.ProductI
     MicroCommerce.ApiService.Features.Catalog.ProductImages.BlobProductImageStore>();
 
 // Development brings the schema up to date itself, retrying until PostgreSQL is reachable (FR-004).
-if (builder.Environment.IsDevelopment())
+// So does the local cluster (031), where several copies may do it at once.
+if (builder.Configuration.GetValue("Database:MigrateOnStartup", builder.Environment.IsDevelopment()))
 {
     builder.Services.AddSingleton<DatabaseMigrationStatus>();
     builder.Services.AddHostedService<DatabaseMigrator>();
