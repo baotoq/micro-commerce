@@ -56,7 +56,7 @@ public class BuyerCheckoutTests(MarketplaceFixture fixture) : BrowserTest(fixtur
 
         await SignInFromAsync($"/products/{mug.Id}", "Sign in to buy", await Accounts.CreateAsync("buyer", Ct));
 
-        await Expect(Page).ToHaveURLAsync(new Regex($"/products/{mug.Id}$"));
+        await Expect(Page).ToHaveURLAsync(new Regex($"/products/{mug.Id}$", RegexOptions.None, TimeSpan.FromSeconds(1)));
         await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = mug.Name })).ToBeVisibleAsync();
         await Expect(Page.GetByRole(AriaRole.Button, new() { Name = "Add to Cart" })).ToBeEnabledAsync();
     }
