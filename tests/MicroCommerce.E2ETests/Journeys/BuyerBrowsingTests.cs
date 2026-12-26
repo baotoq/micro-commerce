@@ -19,7 +19,7 @@ public class BuyerBrowsingTests(MarketplaceFixture fixture) : BrowserTest(fixtur
         var second = await PublishedProductAsync(secondToken, TestRun.Unique("Mug"));
 
         // No search or filter: the scenario is the home listing. It shows the newest 20 first, and the
-        // whole run creates fewer than 20 Products (about 14). If the suite grows past that, put the
+        // whole run creates fewer than 20 Products (about 17). If the suite grows past that, put the
         // two Products in a Category made for this test and filter by it.
         await VisitAsync("/");
 
@@ -139,6 +139,78 @@ public class BuyerBrowsingTests(MarketplaceFixture fixture) : BrowserTest(fixtur
             await Expect(Page.GetByText(product.Name)).ToHaveCountAsync(0);
         }
     }
+
+    [Fact]
+    public async Task A_visitors_latest_search_wins_over_a_slower_earlier_one()
+    {
+        // Arrange
+        var (token, _) = await NewMerchantAsync();
+        var lantern = await PublishedProductAsync(token, TestRun.Unique("Fennimore lantern"));
+        await VisitAsync("/");
+        await Expect(CardFor(lantern.Name)).ToBeVisibleAsync();
+
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await Page.RouteAsync(IsListingFor("Fennimore"), async route =>
+        {
+            await release.Task;
+            await route.ContinueAsync();
+        });
+
+        // Act
+        await Page.RunAndWaitForRequestAsync(() => SearchAsync("Fennimore"), r => IsListingFor("Fennimore")(r.Url));
+        await SearchAsync("Nonexistentword");
+        await Expect(Page.GetByText("No Products found.")).ToBeVisibleAsync();
+
+        var late = await Page.RunAndWaitForResponseAsync(
+            () => { release.SetResult(); return Task.CompletedTask; },
+            r => IsListingFor("Fennimore")(r.Url));
+        await late.FinishedAsync();
+        await RenderedAsync();
+
+        // Assert
+        await Expect(Page.GetByText("No Products found.")).ToBeVisibleAsync();
+        await Expect(CardFor(lantern.Name)).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task A_visitor_on_a_later_page_starts_a_new_search_at_its_first_page()
+    {
+        // Arrange
+        var (token, _) = await NewMerchantAsync();
+        await PublishedProductAsync(token, TestRun.Unique("Marlowe candle"));
+        await PublishedProductAsync(token, TestRun.Unique("Marlowe candle"));
+
+        // One Product per page: two pages without publishing more than the home listing can hold.
+        await Page.RouteAsync(IsListing, route => route.ContinueAsync(new() { Url = route.Request.Url.Replace("pageSize=20", "pageSize=1") }));
+        var searches = new List<string>();
+        Page.Request += (_, r) => { if (IsListingFor("Marlowe")(r.Url)) lock (searches) searches.Add(r.Url); };
+
+        await VisitAsync("/");
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+        await Expect(Page.GetByText("Page 2 of")).ToBeVisibleAsync();
+
+        // Act
+        await SearchAsync("Marlowe");
+
+        // Assert
+        await Expect(Page.GetByText("Page 1 of 2")).ToBeVisibleAsync();
+        await Expect(CardFor("Marlowe candle")).ToHaveCountAsync(1);
+        lock (searches) searches.ShouldAllBe(url => url.Contains("page=1&"));
+    }
+
+    private static bool IsListing(string url) => url.Contains("/api/marketplace/products?");
+
+    private static Func<string, bool> IsListingFor(string query) => url => IsListing(url) && url.Contains($"query={query}");
+
+    private async Task SearchAsync(string text)
+    {
+        await Page.GetByRole(AriaRole.Searchbox, new() { Name = "Search Products" }).FillAsync(text);
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Search" }).ClickAsync();
+    }
+
+    /// <summary>Waits until the page has painted whatever the last response changed.</summary>
+    private Task RenderedAsync() =>
+        Page.EvaluateAsync("() => new Promise(r => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(r)), 100))");
 
     private ILocator Cards() => Page.GetByRole(AriaRole.Listitem);
 

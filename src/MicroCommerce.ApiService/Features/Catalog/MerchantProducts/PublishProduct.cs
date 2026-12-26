@@ -1,6 +1,7 @@
 using FastEndpoints;
 using FluentValidation;
 using MicroCommerce.ApiService.Features.Accounts;
+using MicroCommerce.Domain.Catalog;
 
 namespace MicroCommerce.ApiService.Features.Catalog.MerchantProducts;
 
@@ -26,11 +27,15 @@ public sealed class PublishProductEndpoint(MerchantCatalog catalog) : Endpoint<P
         });
     }
 
-    public override async Task HandleAsync(ProductVersionRequest req, CancellationToken ct)
-    {
-        var product = await this.LoadForChangeAsync(catalog, req.Id, req.Version, ct);
-        if (product is null) return;
+    public override async Task HandleAsync(ProductVersionRequest req, CancellationToken ct) =>
+        await (await catalog.LoadForChangeAsync(req.Id, req.Version, ct) switch
+        {
+            Product product => PublishAsync(product, ct),
+            RefusedChange refused => Send.ResultAsync(refused.Response),
+        });
 
+    private async Task PublishAsync(Product product, CancellationToken ct)
+    {
         product.Publish();
         if (!await ProductEndpointSupport.TrySaveAsync(HttpContext, catalog.Db, ct)) return;
 
@@ -53,11 +58,15 @@ public sealed class UnpublishProductEndpoint(MerchantCatalog catalog) : Endpoint
         });
     }
 
-    public override async Task HandleAsync(ProductVersionRequest req, CancellationToken ct)
-    {
-        var product = await this.LoadForChangeAsync(catalog, req.Id, req.Version, ct);
-        if (product is null) return;
+    public override async Task HandleAsync(ProductVersionRequest req, CancellationToken ct) =>
+        await (await catalog.LoadForChangeAsync(req.Id, req.Version, ct) switch
+        {
+            Product product => UnpublishAsync(product, ct),
+            RefusedChange refused => Send.ResultAsync(refused.Response),
+        });
 
+    private async Task UnpublishAsync(Product product, CancellationToken ct)
+    {
         product.Unpublish();
         if (!await ProductEndpointSupport.TrySaveAsync(HttpContext, catalog.Db, ct)) return;
 

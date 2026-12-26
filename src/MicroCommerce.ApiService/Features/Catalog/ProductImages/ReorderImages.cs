@@ -33,11 +33,15 @@ public sealed class ReorderImagesEndpoint(MerchantCatalog catalog) : Endpoint<Re
         });
     }
 
-    public override async Task HandleAsync(ReorderImagesRequest req, CancellationToken ct)
-    {
-        var product = await this.LoadForChangeAsync(catalog, req.Id, req.Version, ct);
-        if (product is null) return;
+    public override async Task HandleAsync(ReorderImagesRequest req, CancellationToken ct) =>
+        await (await catalog.LoadForChangeAsync(req.Id, req.Version, ct) switch
+        {
+            Product product => ReorderAsync(product, req, ct),
+            RefusedChange refused => Send.ResultAsync(refused.Response),
+        });
 
+    private async Task ReorderAsync(Product product, ReorderImagesRequest req, CancellationToken ct)
+    {
         var current = product.Images.Select(i => i.Id.Value).ToHashSet();
         if (req.ImageIds.Count != current.Count || !current.SetEquals(req.ImageIds) || req.ImageIds.Distinct().Count() != req.ImageIds.Count)
         {

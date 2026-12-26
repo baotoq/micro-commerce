@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { ApiError, getJson, sendJson } from '../api'
 import { errorMessage, Field, fieldErrors } from '../lib/forms'
@@ -39,7 +39,7 @@ export function ProductForm() {
   const { token } = useSession()
   const navigate = useNavigate()
   const { tree } = useCategoryTree()
-  const leaves = useMemo(() => flatten(tree).filter((c) => c.isLeaf), [tree])
+  const leaves = flatten(tree).filter((c) => c.isLeaf)
   const [product, setProduct] = useState<MerchantProduct | null>(null)
   const [form, setForm] = useState<FormState>(emptyForm)
   const [error, setError] = useState<unknown>(null)

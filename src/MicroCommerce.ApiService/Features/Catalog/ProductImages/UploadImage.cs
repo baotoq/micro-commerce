@@ -71,8 +71,15 @@ public sealed class UploadImageEndpoint(
             return;
         }
 
-        var product = await this.LoadForChangeAsync(catalog, req.Id, version: null, ct);
-        if (product is null) return;
+        await (await catalog.LoadForChangeAsync(req.Id, version: null, ct) switch
+        {
+            Product product => AttachAsync(product, file, format, ct),
+            RefusedChange refused => Send.ResultAsync(refused.Response),
+        });
+    }
+
+    private async Task AttachAsync(Product product, IFormFile file, ImageFormat format, CancellationToken ct)
+    {
         if (product.Images.Count >= Product.MaxImages)
         {
             await Send.ResultAsync(Problems.Conflict(Problems.ImageLimitReached));

@@ -13,9 +13,16 @@ export function ShopPage() {
   const [error, setError] = useState<unknown>(null)
 
   useEffect(() => {
+    let cancelled = false
     setShop(null)
     setError(null)
-    getJson<ShopPageResponse>(`/api/marketplace/shops/${id}`).then(setShop, setError)
+    getJson<ShopPageResponse>(`/api/marketplace/shops/${id}`).then(
+      (s) => !cancelled && setShop(s),
+      (e: unknown) => !cancelled && setError(e),
+    )
+    return () => {
+      cancelled = true
+    }
   }, [id])
 
   if (error) return <p role="alert">{error instanceof ApiError && error.status === 404 ? 'This Shop does not exist.' : errorMessage(error)}</p>

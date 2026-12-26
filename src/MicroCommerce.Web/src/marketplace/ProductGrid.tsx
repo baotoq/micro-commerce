@@ -9,19 +9,28 @@ const PAGE_SIZE = 20
 
 /** A paged grid of Product cards for a Marketplace query (search, Category, Shop). */
 export function ProductGrid({ query, categoryId, shopId }: { query?: string; categoryId?: string; shopId?: string }) {
-  const [page, setPage] = useState(1)
+  const filter = JSON.stringify([query, categoryId, shopId])
+  const [paging, setPaging] = useState({ filter, page: 1 })
+  // A new filter starts at page 1 in the same render, so the old page is never requested for it.
+  const page = paging.filter === filter ? paging.page : 1
+  const setPage = (next: number) => setPaging({ filter, page: next })
   const [result, setResult] = useState<Page<ProductCard> | null>(null)
   const [error, setError] = useState<unknown>(null)
-
-  useEffect(() => setPage(1), [query, categoryId, shopId])
 
   useEffect(() => {
     const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) })
     if (query) params.set('query', query)
     if (categoryId) params.set('categoryId', categoryId)
     if (shopId) params.set('shopId', shopId)
+    let cancelled = false
     setError(null)
-    getJson<Page<ProductCard>>(`/api/marketplace/products?${params}`).then(setResult, setError)
+    getJson<Page<ProductCard>>(`/api/marketplace/products?${params}`).then(
+      (r) => !cancelled && setResult(r),
+      (e: unknown) => !cancelled && setError(e),
+    )
+    return () => {
+      cancelled = true
+    }
   }, [query, categoryId, shopId, page])
 
   if (error) return <p role="alert">{errorMessage(error)}</p>
