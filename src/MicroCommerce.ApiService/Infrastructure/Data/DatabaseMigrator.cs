@@ -1,5 +1,6 @@
 using MicroCommerce.ApiService.Features.Accounts.Data;
 using MicroCommerce.ApiService.Features.Catalog.Data;
+using MicroCommerce.ApiService.Features.Traffic.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
@@ -36,6 +37,7 @@ public sealed class DatabaseMigrator(
                 var services = scope.ServiceProvider;
                 await services.GetRequiredService<AppDbContext>().Database.MigrateAsync(stoppingToken);
                 await services.GetRequiredService<AccountsDbContext>().Database.MigrateAsync(stoppingToken);
+                await services.GetRequiredService<TrafficDbContext>().Database.MigrateAsync(stoppingToken);
                 var catalog = services.GetRequiredService<CatalogDbContext>();
                 await catalog.Database.MigrateAsync(stoppingToken);
 

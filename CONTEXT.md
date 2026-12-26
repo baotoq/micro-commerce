@@ -74,6 +74,20 @@ _Avoid_: Available stock, inventory
 A node in the Marketplace-wide category tree maintained by Platform Operators. Every Product sits in exactly one leaf Category.
 _Avoid_: Tag, collection, department
 
+### Traffic
+
+**Product view**:
+One opening of a Published Product's page. It keeps the Search keyword that led to it, if any, and never says who opened it. A Merchant opening its own Product isn't a Product view.
+_Avoid_: Hit, impression, visit
+
+**Search keyword**:
+What was searched for in the Marketplace, ignoring letter case and extra spaces but keeping diacritics. Merchants only see keywords searched at least 3 times in a period.
+_Avoid_: Search term, query (when meaning the counted keyword)
+
+**Traffic Overview**:
+The page of the Merchant Centre that shows a Merchant's Product views by day, its most viewed Products and the Marketplace's popular Search keywords.
+_Avoid_: Dashboard, analytics
+
 ### Buying
 
 **Cart**:

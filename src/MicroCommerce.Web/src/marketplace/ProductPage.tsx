@@ -1,13 +1,20 @@
-import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { useAuth } from 'react-oidc-context'
+import { Link, useLocation, useParams } from 'react-router'
 import { ApiError, getJson } from '../api'
 import { errorMessage } from '../lib/forms'
 import { formatPrice } from '../lib/price'
+import { recordProductView, type FromSearch } from '../lib/traffic'
+import { useSession } from '../session'
 import type { ProductDetail } from './types'
 
 /** A Published Product: images, details, and each Variant's price and Availability (User Stories 3 and 4). */
 export function ProductPage() {
   const { id } = useParams()
+  const { token } = useSession()
+  const { isLoading: signingIn } = useAuth()
+  const searchQuery = (useLocation().state as FromSearch)?.searchQuery
+  const viewed = useRef<string | null>(null)
   const [product, setProduct] = useState<ProductDetail | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [selected, setSelected] = useState<string[]>([])
@@ -28,6 +35,14 @@ export function ProductPage() {
       cancelled = true
     }
   }, [id])
+
+  // One view per opened Product. It waits for the session, so a Merchant's own visit is recognised.
+  const loadedId = product?.id
+  useEffect(() => {
+    if (!loadedId || signingIn || viewed.current === loadedId) return
+    viewed.current = loadedId
+    recordProductView(loadedId, searchQuery, token)
+  }, [loadedId, signingIn, searchQuery, token])
 
   if (error) return <p role="alert">{error instanceof ApiError && error.status === 404 ? 'This Product is not available.' : errorMessage(error)}</p>
   if (!product) return <p>Loading…</p>

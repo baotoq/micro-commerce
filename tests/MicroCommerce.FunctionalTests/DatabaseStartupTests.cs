@@ -45,6 +45,8 @@ public class DatabaseStartupTests : IAsyncLifetime
             b.UseSetting("Aspire:Npgsql:EntityFrameworkCore:PostgreSQL:DisableRetry", "true");
             // This test is about the database: no blob storage, and no blob health check either.
             b.UseSetting("ConnectionStrings:blobs", "UseDevelopmentStorage=true");
+            // Nor ClickHouse: nothing listens on port 1, and the API must become healthy without it (029 FR-009).
+            b.UseSetting("ConnectionStrings:clickhouse", "Host=127.0.0.1;Port=1;Username=traffic;Timeout=2");
             b.UseSetting("Aspire:Azure:Storage:Blobs:DisableHealthChecks", "true");
         });
     }

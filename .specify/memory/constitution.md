@@ -1,7 +1,7 @@
 <!--
 Sync Impact Report
-- Version: 1.2.0 → 1.3.0 (MINOR: Technology Constraints moves from .NET 10 to .NET 11)
-- Why: the whole stack is upgraded to its latest versions, requested on 2026-12-26.
+- Version: 1.3.0 → 1.4.0 (MINOR: Technology Constraints adds ClickHouse for analytics)
+- Why: the Traffic Overview (029) reads its figures from a ClickHouse copy of PostgreSQL tables.
 - Templates: none affected.
 -->
 # MicroCommerce Constitution
@@ -123,6 +123,8 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Backend operations**: FastEndpoints, with validators in the endpoint's file and ProblemDetails
   errors. OpenAPI is browsable through Scalar.
 - **Persistence**: EF Core on PostgreSQL. Schema changes go through migrations.
+- **Analytics**: ClickHouse, as a read-only copy that it replicates from PostgreSQL. PostgreSQL stays the
+  source of truth, and only reporting may depend on ClickHouse. Used only where a spec justifies it.
 - **Typed identifiers**: Vogen.
 - **Mapping**: Mapster.
 - **Durable workflows**: Temporal.
@@ -160,4 +162,4 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Compliance**: `/speckit-plan` runs the Constitution Check gate. `/speckit-analyze` flags
   violations in spec, plan and tasks. Code review confirms them before merge.
 
-**Version**: 1.3.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-26
+**Version**: 1.4.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-26

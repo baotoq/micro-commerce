@@ -21,7 +21,12 @@ var operatorPassword = AddSecret("dev-operator-password");
 var merchantPassword = AddSecret("dev-merchant-password");
 var daprAppApiToken = AddSecret("dapr-app-api-token");
 
-var postgres = builder.AddPostgres("postgres");
+var clickhousePassword = AddSecret("clickhouse-password");
+
+// Logical replication feeds ClickHouse (029 research R1). The limit keeps a ClickHouse that is gone for
+// long from filling the disk with WAL: it loses its replication slot instead (R2).
+var postgres = builder.AddPostgres("postgres")
+    .WithArgs("-c", "wal_level=logical", "-c", "max_slot_wal_keep_size=1GB");
 // Plain TCP: the Dapr pub/sub component below doesn't enable TLS, and Redis is only reached locally.
 #pragma warning disable ASPIRECERTIFICATES001 // WithoutHttpsCertificate is experimental
 var redis = builder.AddRedis("redis").WithoutHttpsCertificate();
@@ -52,6 +57,28 @@ if (!ephemeral)
 }
 
 var db = postgres.AddDatabase("micro-commerce-db");
+
+// The Traffic Overview's figures (constitution 1.4.0). ClickHouse subscribes to PostgreSQL itself, with the
+// address and credentials below; the API tells it which tables (TrafficReplication).
+var postgresEndpoint = postgres.GetEndpoint("tcp");
+var clickhouse = builder.AddContainer("clickhouse", "clickhouse/clickhouse-server", "26.12.8.12")
+    .WithHttpEndpoint(targetPort: 8123, name: "http")
+    .WithHttpHealthCheck("/ping")
+    .WithBindMount("./ClickHouse/marketplace-postgres.xml", "/etc/clickhouse-server/config.d/marketplace-postgres.xml", isReadOnly: true)
+    .WithBindMount("./ClickHouse/traffic-user.xml", "/etc/clickhouse-server/users.d/traffic-user.xml", isReadOnly: true)
+    .WithEnvironment("CLICKHOUSE_USER", "traffic")
+    .WithEnvironment("CLICKHOUSE_PASSWORD", clickhousePassword)
+    .WithEnvironment("MC_POSTGRES_HOST", postgresEndpoint.Property(EndpointProperty.Host))
+    .WithEnvironment("MC_POSTGRES_PORT", postgresEndpoint.Property(EndpointProperty.Port))
+    .WithEnvironment("MC_POSTGRES_DATABASE", db.Resource.DatabaseName)
+    .WithEnvironment("MC_POSTGRES_USER", "postgres")
+    .WithEnvironment("MC_POSTGRES_PASSWORD", postgres.Resource.PasswordParameter);
+if (!ephemeral)
+{
+    clickhouse.WithVolume("clickhouse-data", "/var/lib/clickhouse").WithLifetime(ContainerLifetime.Persistent);
+}
+
+var clickhouseHttp = clickhouse.GetEndpoint("http");
 
 // Product images (constitution 1.1.0): Azure Blob Storage, run locally as the Azurite emulator.
 // Persistent like the other resources, unless this is an ephemeral (test) run.
@@ -95,6 +122,9 @@ var api = builder.AddDotnetProject("apiservice", "../MicroCommerce.ApiService/Mi
     .WaitFor(db)
     .WithReference(blobs)
     .WaitFor(blobs)
+    // No WaitFor: the API starts without ClickHouse and keeps trying to reach it.
+    .WithEnvironment("ConnectionStrings__clickhouse", ReferenceExpression.Create(
+        $"Host={clickhouseHttp.Property(EndpointProperty.Host)};Port={clickhouseHttp.Property(EndpointProperty.Port)};Username=traffic;Password={clickhousePassword};Timeout=5"))
     .WaitFor(redis)
     .WithEnvironment("Temporal__Address", temporal.GetEndpoint("grpc").Property(EndpointProperty.HostAndPort))
     .WithEnvironment("Temporal__Namespace", "default")

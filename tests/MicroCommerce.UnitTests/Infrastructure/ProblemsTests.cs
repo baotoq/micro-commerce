@@ -33,4 +33,13 @@ public class ProblemsTests
         problem.Status.ShouldBe(403);
         problem.Type.ShouldBe(Problems.MerchantRequired);
     }
+
+    [Fact]
+    public void Traffic_unavailable_is_a_503()
+    {
+        var problem = Problems.TrafficUnavailableResult().ShouldBeOfType<ProblemHttpResult>().ProblemDetails;
+
+        problem.Status.ShouldBe(503);
+        problem.Type.ShouldBe(Problems.TrafficUnavailable);
+    }
 }

@@ -1,12 +1,16 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using ClickHouse.Driver;
 using FastEndpoints;
 using FastEndpoints.OpenApi;
 using Mapster;
 using MicroCommerce.ApiService.Features.Accounts;
 using MicroCommerce.ApiService.Features.Accounts.Data;
+using MicroCommerce.ApiService.Features.Catalog;
 using MicroCommerce.ApiService.Features.Catalog.Data;
 using MicroCommerce.ApiService.Features.Diagnostics;
+using MicroCommerce.ApiService.Features.Traffic;
+using MicroCommerce.ApiService.Features.Traffic.Data;
 using MicroCommerce.ApiService.Infrastructure;
 using MicroCommerce.ApiService.Infrastructure.Data;
 using MicroCommerce.ApiService.Infrastructure.Mapping;
@@ -28,6 +32,15 @@ builder.AddNpgsqlDbContext<AccountsDbContext>("micro-commerce-db",
     configureDbContextOptions: o => o.UseNpgsql(AccountsDbContext.ConfigureNpgsql));
 builder.AddNpgsqlDbContext<CatalogDbContext>("micro-commerce-db",
     configureDbContextOptions: o => o.UseNpgsql(CatalogDbContext.ConfigureNpgsql));
+builder.AddNpgsqlDbContext<TrafficDbContext>("micro-commerce-db",
+    configureDbContextOptions: o => o.UseNpgsql(TrafficDbContext.ConfigureNpgsql));
+
+// ClickHouse's copy of the Traffic tables (constitution 1.4.0). Not a health check: without it, only the
+// Traffic Overview is unavailable (029 research R5).
+builder.Services.AddSingleton<IClickHouseClient>(sp => new ClickHouseClient(
+    sp.GetRequiredService<IConfiguration>().GetConnectionString("clickhouse")
+        ?? throw new InvalidOperationException("The clickhouse connection string is missing.")));
+builder.Services.AddSingleton<TrafficReport>();
 
 // Product images in Azure Blob Storage, Azurite locally (constitution 1.1.0, research R7).
 builder.AddAzureBlobServiceClient("blobs");
@@ -39,6 +52,7 @@ if (builder.Environment.IsDevelopment())
 {
     builder.Services.AddSingleton<DatabaseMigrationStatus>();
     builder.Services.AddHostedService<DatabaseMigrator>();
+    builder.Services.AddHostedService<TrafficReplication>();
     builder.Services.AddHealthChecks().AddCheck<DatabaseMigrationHealthCheck>("database-migrations");
 }
 
@@ -68,6 +82,7 @@ builder.Services.AddAuthorizationBuilder()
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentAccount, HttpCurrentAccount>();
 builder.Services.AddScoped<IMerchantDirectory, EfMerchantDirectory>();
+builder.Services.AddScoped<IProductDirectory, EfProductDirectory>();
 builder.Services.AddScoped<CurrentMerchant>();
 builder.Services.AddScoped<ICurrentMerchant>(sp => sp.GetRequiredService<CurrentMerchant>());
 builder.Services.AddScoped<MicroCommerce.ApiService.Features.Catalog.MerchantProducts.MerchantCatalog>();
