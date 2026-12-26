@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
@@ -55,19 +57,20 @@ public static class Extensions
         builder.Services.AddOpenTelemetry()
             .WithMetrics(metrics =>
             {
-                metrics.AddAspNetCoreInstrumentation()
+                metrics.AddMeter(
+                        "Microsoft.AspNetCore.Hosting",
+                        "Microsoft.AspNetCore.Server.Kestrel",
+                        "Microsoft.AspNetCore.Routing",
+                        "Microsoft.AspNetCore.Diagnostics",
+                        "Microsoft.AspNetCore.Authentication",
+                        "Microsoft.AspNetCore.Authorization")
                     .AddHttpClientInstrumentation()
                     .AddRuntimeInstrumentation();
             })
             .WithTracing(tracing =>
             {
-                tracing.AddSource(builder.Environment.ApplicationName)
-                    .AddAspNetCoreInstrumentation(tracing =>
-                        // Exclude health check requests from tracing
-                        tracing.Filter = context =>
-                            !context.Request.Path.StartsWithSegments(HealthEndpointPath)
-                            && !context.Request.Path.StartsWithSegments(AlivenessEndpointPath)
-                    )
+                tracing.AddSource(builder.Environment.ApplicationName, "Microsoft.AspNetCore")
+                    .ConfigureSampler((_, configured) => new HealthCheckFilteringSampler(configured))
                     // Uncomment the following line to enable gRPC instrumentation (requires the OpenTelemetry.Instrumentation.GrpcNetClient package)
                     //.AddGrpcClientInstrumentation()
                     .AddHttpClientInstrumentation();
@@ -123,5 +126,27 @@ public static class Extensions
         }
 
         return app;
+    }
+
+    /// <summary>
+    /// Drops requests to the health endpoints, and with them every span they start; the configured
+    /// sampler (<c>OTEL_TRACES_SAMPLER</c>) decides the rest. ASP.NET Core's built-in tracing has no
+    /// request filter, but sets <c>url.path</c> before a request is sampled.
+    /// </summary>
+    private sealed class HealthCheckFilteringSampler(Sampler configured) : Sampler
+    {
+        public override SamplingResult ShouldSample(in SamplingParameters samplingParameters) =>
+            HasDroppedLocalParent(samplingParameters.ParentContext) || IsHealthCheck(samplingParameters)
+                ? new SamplingResult(SamplingDecision.Drop)
+                : configured.ShouldSample(samplingParameters);
+
+        // Aspire configures always_on, which would record a health check's database spans on their own.
+        private static bool HasDroppedLocalParent(ActivityContext parent) =>
+            parent.TraceId != default && !parent.IsRemote && !parent.TraceFlags.HasFlag(ActivityTraceFlags.Recorded);
+
+        private static bool IsHealthCheck(in SamplingParameters samplingParameters) =>
+            samplingParameters.Kind == ActivityKind.Server
+            && samplingParameters.Tags?.FirstOrDefault(t => t.Key == "url.path").Value is string path
+            && (new PathString(path).StartsWithSegments(HealthEndpointPath) || new PathString(path).StartsWithSegments(AlivenessEndpointPath));
     }
 }

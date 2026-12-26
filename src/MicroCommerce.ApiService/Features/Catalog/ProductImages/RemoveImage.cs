@@ -29,11 +29,15 @@ public sealed class RemoveImageEndpoint(MerchantCatalog catalog, IProductImageSt
         });
     }
 
-    public override async Task HandleAsync(RemoveImageRequest req, CancellationToken ct)
-    {
-        var product = await this.LoadForChangeAsync(catalog, req.Id, req.Version, ct);
-        if (product is null) return;
+    public override async Task HandleAsync(RemoveImageRequest req, CancellationToken ct) =>
+        await (await catalog.LoadForChangeAsync(req.Id, req.Version, ct) switch
+        {
+            Product product => RemoveAsync(product, req, ct),
+            RefusedChange refused => Send.ResultAsync(refused.Response),
+        });
 
+    private async Task RemoveAsync(Product product, RemoveImageRequest req, CancellationToken ct)
+    {
         var imageId = ProductImageId.From(req.ImageId);
         if (!product.HasImage(imageId))
         {

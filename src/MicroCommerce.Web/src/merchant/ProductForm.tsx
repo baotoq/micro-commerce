@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { ApiError, getJson, sendJson } from '../api'
 import { errorMessage, Field, fieldErrors } from '../lib/forms'
@@ -39,7 +39,7 @@ export function ProductForm() {
   const { token } = useSession()
   const navigate = useNavigate()
   const { tree } = useCategoryTree()
-  const leaves = useMemo(() => flatten(tree).filter((c) => c.isLeaf), [tree])
+  const leaves = flatten(tree).filter((c) => c.isLeaf)
   const [product, setProduct] = useState<MerchantProduct | null>(null)
   const [form, setForm] = useState<FormState>(emptyForm)
   const [error, setError] = useState<unknown>(null)
@@ -48,10 +48,18 @@ export function ProductForm() {
 
   useEffect(() => {
     if (!id || !token) return
-    getJson<MerchantProduct>(`/api/merchant/products/${id}`, token).then((p) => {
-      setProduct(p)
-      setForm(fromProduct(p))
-    }, setError)
+    let cancelled = false
+    getJson<MerchantProduct>(`/api/merchant/products/${id}`, token).then(
+      (p) => {
+        if (cancelled) return
+        setProduct(p)
+        setForm(fromProduct(p))
+      },
+      (e: unknown) => !cancelled && setError(e),
+    )
+    return () => {
+      cancelled = true
+    }
   }, [id, token])
 
   const readOnly = product?.status === 'Removed'

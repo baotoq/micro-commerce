@@ -26,7 +26,7 @@ var postgres = builder.AddPostgres("postgres");
 #pragma warning disable ASPIRECERTIFICATES001 // WithoutHttpsCertificate is experimental
 var redis = builder.AddRedis("redis").WithoutHttpsCertificate();
 #pragma warning restore ASPIRECERTIFICATES001
-var temporal = builder.AddContainer("temporal", "temporalio/temporal", "1.5.1")
+var temporal = builder.AddContainer("temporal", "temporalio/temporal", "1.11.0")
     .WithArgs("server", "start-dev", "--ip", "0.0.0.0")
     .WithEndpoint(targetPort: 7233, name: "grpc")
     .WithHttpEndpoint(targetPort: 8233, name: "ui");
@@ -57,8 +57,8 @@ var db = postgres.AddDatabase("micro-commerce-db");
 // Persistent like the other resources, unless this is an ephemeral (test) run.
 var storage = builder.AddAzureStorage("storage").RunAsEmulator(emulator =>
 {
-    // Aspire 13.6.0 defaults to Azurite 3.35.0, which rejects the Blob SDK's API version (2026-06-06).
-    emulator.WithImageTag("3.37.0");
+    // Newer than Aspire's default: an older Azurite rejects the Blob SDK's API version.
+    emulator.WithImageTag("3.38.0");
     if (!ephemeral)
     {
         emulator.WithDataVolume().WithLifetime(ContainerLifetime.Persistent);
@@ -78,9 +78,11 @@ var pubsub = builder.AddDaprComponent("pubsub", "pubsub.redis")
     .WithMetadata("redisHost", ReferenceExpression.Create($"{redisEndpoint.Property(EndpointProperty.Host)}:{redisEndpoint.Property(EndpointProperty.Port)}"))
     .WithMetadata("redisPassword", redis.Resource.PasswordParameter!);
 
-var api = builder.AddProject<Projects.MicroCommerce_ApiService>("apiservice")
+var api = builder.AddDotnetProject("apiservice", "../MicroCommerce.ApiService/MicroCommerce.ApiService.csproj")
     .WithDaprSidecar(sidecar => sidecar
-        .WithOptions(new DaprSidecarOptions { AppId = "apiservice" })
+        // Only pub/sub is used. With the addresses left at their defaults, daprd waits for a placement and a
+        // scheduler service that `dapr init --slim` doesn't start, and never reports healthy.
+        .WithOptions(new DaprSidecarOptions { AppId = "apiservice", PlacementHostAddress = "", SchedulerHostAddress = "" })
         // The sidecar resource has no WithEnvironment; the toolkit copies environment callbacks
         // from it onto the daprd process. daprd then sends the token as the dapr-api-token header.
         .WithAnnotation(new EnvironmentCallbackAnnotation(c => c.EnvironmentVariables["APP_API_TOKEN"] = daprAppApiToken.Resource))
@@ -110,6 +112,12 @@ var web = builder.AddViteApp("web", "../MicroCommerce.Web")
     .WithHttpHealthCheck("/")
     .WaitFor(api)
     .WaitFor(keycloak);
+
+if (ephemeral)
+{
+    // Vite allows one dev server per project. Test runs start next to each other and next to a dev Marketplace.
+    web.WithArgs("--bypass-lock");
+}
 
 // The realm registers http://localhost:5173 (development) and http://localhost:5174 (e2e suite)
 // as the web app's redirect URIs.

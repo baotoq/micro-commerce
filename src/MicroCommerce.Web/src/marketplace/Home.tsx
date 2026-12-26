@@ -1,11 +1,11 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { flatten, useCategoryTree } from './categories'
 import { ProductGrid } from './ProductGrid'
 
 /** The Marketplace home: search, Category filter and every Published Product (User Story 3). */
 export function Home() {
   const { tree } = useCategoryTree()
-  const categories = useMemo(() => flatten(tree), [tree])
+  const categories = flatten(tree)
   const [draft, setDraft] = useState('')
   const [query, setQuery] = useState('')
   const [categoryId, setCategoryId] = useState('')

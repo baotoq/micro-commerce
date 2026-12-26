@@ -13,12 +13,20 @@ export function ProductPage() {
   const [selected, setSelected] = useState<string[]>([])
 
   useEffect(() => {
+    let cancelled = false
     setProduct(null)
     setError(null)
-    getJson<ProductDetail>(`/api/marketplace/products/${id}`).then((p) => {
-      setProduct(p)
-      setSelected(p.options.map((o) => o.values[0] ?? ''))
-    }, setError)
+    getJson<ProductDetail>(`/api/marketplace/products/${id}`).then(
+      (p) => {
+        if (cancelled) return
+        setProduct(p)
+        setSelected(p.options.map((o) => o.values[0] ?? ''))
+      },
+      (e: unknown) => !cancelled && setError(e),
+    )
+    return () => {
+      cancelled = true
+    }
   }, [id])
 
   if (error) return <p role="alert">{error instanceof ApiError && error.status === 404 ? 'This Product is not available.' : errorMessage(error)}</p>

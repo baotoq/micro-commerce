@@ -28,7 +28,7 @@ public class DatabaseStartupTests : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         // Its own Temporal, so its worker never picks up workflows meant for the shared test app.
-        _temporal = new ContainerBuilder("temporalio/temporal:1.5.1")
+        _temporal = new ContainerBuilder("temporalio/temporal:1.11.0")
             .WithCommand(["server", "start-dev", "--ip", "0.0.0.0"])
             .WithPortBinding(7233, true)
             .WithWaitStrategy(Wait.ForUnixContainer().UntilExternalTcpPortIsAvailable(7233))
@@ -58,7 +58,7 @@ public class DatabaseStartupTests : IAsyncLifetime
         (await client.GetAsync("/alive", ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
         (await client.GetAsync("/health", ct)).StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
 
-        _postgres = new PostgreSqlBuilder("postgres:17-alpine")
+        _postgres = new PostgreSqlBuilder("postgres:18-alpine")
             .WithDatabase("micro-commerce-db")
             .WithPassword(_password)
             .WithPortBinding(_port, 5432)

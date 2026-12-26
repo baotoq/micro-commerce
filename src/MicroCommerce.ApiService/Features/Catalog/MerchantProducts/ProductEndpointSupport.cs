@@ -1,4 +1,3 @@
-using FastEndpoints;
 using MicroCommerce.ApiService.Features.Catalog.Categories;
 using MicroCommerce.ApiService.Features.Catalog.Data;
 using MicroCommerce.ApiService.Infrastructure;
@@ -6,6 +5,12 @@ using MicroCommerce.Domain.Catalog;
 using Microsoft.EntityFrameworkCore;
 
 namespace MicroCommerce.ApiService.Features.Catalog.MerchantProducts;
+
+/// <summary>The response to send instead of changing the Product.</summary>
+internal sealed record RefusedChange(IResult Response);
+
+/// <summary>A Product the signed-in Merchant may change now, or why not.</summary>
+internal union ProductForChange(Product, RefusedChange);
 
 /// <summary>Shared steps of the Merchant Centre Product endpoints.</summary>
 internal static class ProductEndpointSupport
@@ -28,34 +33,17 @@ internal static class ProductEndpointSupport
     }
 
     /// <summary>
-    /// Loads the signed-in Merchant's Product for a change, or sends 404 or 409 and returns null:
-    /// 404 when it isn't theirs, 409 product-removed when a Platform Operator removed it, and 409
+    /// Loads the signed-in Merchant's Product for a change, or the response that refuses it: 404 when
+    /// it isn't theirs, 409 product-removed when a Platform Operator removed it, and 409
     /// product-version-conflict when <paramref name="version"/> is stale.
     /// </summary>
-    public static async Task<Product?> LoadForChangeAsync<TRequest, TResponse>(
-        this Endpoint<TRequest, TResponse> endpoint, MerchantCatalog catalog, Guid id, int? version, CancellationToken ct)
-        where TRequest : notnull
+    public static async Task<ProductForChange> LoadForChangeAsync(this MerchantCatalog catalog, Guid id, int? version, CancellationToken ct)
     {
         var productId = ProductId.From(id);
         var product = await catalog.Products.SingleOrDefaultAsync(p => p.Id == productId, ct);
-        if (product is null)
-        {
-            await endpoint.HttpContext.Response.SendNotFoundAsync(ct);
-            return null;
-        }
-
-        if (product.Status == ProductStatus.Removed)
-        {
-            await Problems.Conflict(Problems.ProductRemoved).ExecuteAsync(endpoint.HttpContext);
-            return null;
-        }
-
-        if (version is not null && product.Version != version)
-        {
-            await Problems.Conflict(Problems.ProductVersionConflict).ExecuteAsync(endpoint.HttpContext);
-            return null;
-        }
-
+        if (product is null) return new RefusedChange(TypedResults.NotFound());
+        if (product.Status == ProductStatus.Removed) return new RefusedChange(Problems.Conflict(Problems.ProductRemoved));
+        if (version is not null && product.Version != version) return new RefusedChange(Problems.Conflict(Problems.ProductVersionConflict));
         return product;
     }
 

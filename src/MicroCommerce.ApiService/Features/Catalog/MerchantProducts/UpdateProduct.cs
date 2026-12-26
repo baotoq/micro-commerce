@@ -22,11 +22,15 @@ public sealed class UpdateProductEndpoint(MerchantCatalog catalog) : Endpoint<Up
         });
     }
 
-    public override async Task HandleAsync(UpdateProductRequest req, CancellationToken ct)
-    {
-        var product = await this.LoadForChangeAsync(catalog, req.Id, req.Version, ct);
-        if (product is null) return;
+    public override async Task HandleAsync(UpdateProductRequest req, CancellationToken ct) =>
+        await (await catalog.LoadForChangeAsync(req.Id, req.Version, ct) switch
+        {
+            Product product => EditAsync(product, req, ct),
+            RefusedChange refused => Send.ResultAsync(refused.Response),
+        });
 
+    private async Task EditAsync(Product product, UpdateProductRequest req, CancellationToken ct)
+    {
         var (options, variants) = req.ToDomain();
         var categoryId = CategoryId.From(req.CategoryId);
         var moving = product.CategoryId != categoryId;

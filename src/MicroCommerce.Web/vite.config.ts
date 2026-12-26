@@ -6,7 +6,7 @@ import react from '@vitejs/plugin-react'
 const apiUrl = process.env.services__apiservice__https__0 ?? process.env.services__apiservice__http__0
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react({ compiler: true })],
   test: {
     environment: 'jsdom',
   },
