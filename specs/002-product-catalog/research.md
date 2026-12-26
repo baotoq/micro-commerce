@@ -385,6 +385,9 @@ not a secret, but the security rule says not to put key-shaped literals in code.
 
 ## R12. Mapping and projections
 
+**Superseded in part (2026-12-26)**: Mapperly replaces Mapster (constitution 1.4.0, 001 R3). The static
+`From` factories and the LINQ projections stay as they are.
+
 **Implementation note (2026-11-05)**: the Accounts and Catalog responses are built by static `From`
 factories on the response records, not by Mapster. Mapster still maps 001's `MeResponse` and
 `SampleProcessResponse`. The factories need the Product's ID to build image URLs, and they keep
