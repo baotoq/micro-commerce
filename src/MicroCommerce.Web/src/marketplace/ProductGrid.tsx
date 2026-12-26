@@ -11,8 +11,9 @@ const PAGE_SIZE = 20
 export function ProductGrid({ query, categoryId, shopId }: { query?: string; categoryId?: string; shopId?: string }) {
   const filter = JSON.stringify([query, categoryId, shopId])
   const [paging, setPaging] = useState({ filter, page: 1 })
-  // A new filter starts at page 1 in the same render, so the old page is never requested for it.
-  const page = paging.filter === filter ? paging.page : 1
+  // Reset while rendering, not in an effect, so the old page is never requested for a new filter.
+  if (paging.filter !== filter) setPaging({ filter, page: 1 })
+  const page = paging.page
   const setPage = (next: number) => setPaging({ filter, page: next })
   const [result, setResult] = useState<Page<ProductCard> | null>(null)
   const [error, setError] = useState<unknown>(null)

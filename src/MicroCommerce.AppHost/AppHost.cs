@@ -113,6 +113,12 @@ var web = builder.AddViteApp("web", "../MicroCommerce.Web")
     .WaitFor(api)
     .WaitFor(keycloak);
 
+if (ephemeral)
+{
+    // Vite allows one dev server per project. Test runs start next to each other and next to a dev Marketplace.
+    web.WithArgs("--bypass-lock");
+}
+
 // The realm registers http://localhost:5173 (development) and http://localhost:5174 (e2e suite)
 // as the web app's redirect URIs.
 if (webPort is { } port)

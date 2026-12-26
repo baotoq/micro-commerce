@@ -48,10 +48,18 @@ export function ProductForm() {
 
   useEffect(() => {
     if (!id || !token) return
-    getJson<MerchantProduct>(`/api/merchant/products/${id}`, token).then((p) => {
-      setProduct(p)
-      setForm(fromProduct(p))
-    }, setError)
+    let cancelled = false
+    getJson<MerchantProduct>(`/api/merchant/products/${id}`, token).then(
+      (p) => {
+        if (cancelled) return
+        setProduct(p)
+        setForm(fromProduct(p))
+      },
+      (e: unknown) => !cancelled && setError(e),
+    )
+    return () => {
+      cancelled = true
+    }
   }, [id, token])
 
   const readOnly = product?.status === 'Removed'

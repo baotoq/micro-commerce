@@ -173,7 +173,7 @@ public class BuyerBrowsingTests(MarketplaceFixture fixture) : BrowserTest(fixtur
     }
 
     [Fact]
-    public async Task A_visitor_on_a_later_page_starts_a_new_search_at_its_first_page()
+    public async Task A_visitor_on_a_later_page_starts_every_search_at_its_first_page()
     {
         // Arrange
         var (token, _) = await NewMerchantAsync();
@@ -195,6 +195,18 @@ public class BuyerBrowsingTests(MarketplaceFixture fixture) : BrowserTest(fixtur
         // Assert
         await Expect(Page.GetByText("Page 1 of 2")).ToBeVisibleAsync();
         await Expect(CardFor("Marlowe candle")).ToHaveCountAsync(1);
+        lock (searches) searches.ShouldAllBe(url => url.Contains("page=1&"));
+
+        // Act: leave the search on its second page, then come back to it.
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+        await Expect(Page.GetByText("Page 2 of 2")).ToBeVisibleAsync();
+        await SearchAsync("Nonexistentword");
+        await Expect(Page.GetByText("No Products found.")).ToBeVisibleAsync();
+        lock (searches) searches.Clear();
+        await SearchAsync("Marlowe");
+
+        // Assert
+        await Expect(Page.GetByText("Page 1 of 2")).ToBeVisibleAsync();
         lock (searches) searches.ShouldAllBe(url => url.Contains("page=1&"));
     }
 

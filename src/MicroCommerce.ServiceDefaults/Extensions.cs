@@ -61,14 +61,16 @@ public static class Extensions
                         "Microsoft.AspNetCore.Hosting",
                         "Microsoft.AspNetCore.Server.Kestrel",
                         "Microsoft.AspNetCore.Routing",
-                        "Microsoft.AspNetCore.Diagnostics")
+                        "Microsoft.AspNetCore.Diagnostics",
+                        "Microsoft.AspNetCore.Authentication",
+                        "Microsoft.AspNetCore.Authorization")
                     .AddHttpClientInstrumentation()
                     .AddRuntimeInstrumentation();
             })
             .WithTracing(tracing =>
             {
                 tracing.AddSource(builder.Environment.ApplicationName, "Microsoft.AspNetCore")
-                    .SetSampler(new HealthCheckFilteringSampler())
+                    .ConfigureSampler((_, configured) => new HealthCheckFilteringSampler(configured))
                     // Uncomment the following line to enable gRPC instrumentation (requires the OpenTelemetry.Instrumentation.GrpcNetClient package)
                     //.AddGrpcClientInstrumentation()
                     .AddHttpClientInstrumentation();
@@ -127,20 +129,24 @@ public static class Extensions
     }
 
     /// <summary>
-    /// Drops requests to the health endpoints, and with them every span they start. ASP.NET Core's
-    /// built-in tracing has no request filter, but sets <c>url.path</c> before a request is sampled.
+    /// Drops requests to the health endpoints, and with them every span they start; the configured
+    /// sampler (<c>OTEL_TRACES_SAMPLER</c>) decides the rest. ASP.NET Core's built-in tracing has no
+    /// request filter, but sets <c>url.path</c> before a request is sampled.
     /// </summary>
-    private sealed class HealthCheckFilteringSampler : Sampler
+    private sealed class HealthCheckFilteringSampler(Sampler configured) : Sampler
     {
-        private readonly ParentBasedSampler _inner = new(new AlwaysOnSampler());
-
         public override SamplingResult ShouldSample(in SamplingParameters samplingParameters) =>
-            samplingParameters.Kind == ActivityKind.Server && IsHealthCheck(samplingParameters.Tags)
+            HasDroppedLocalParent(samplingParameters.ParentContext) || IsHealthCheck(samplingParameters)
                 ? new SamplingResult(SamplingDecision.Drop)
-                : _inner.ShouldSample(samplingParameters);
+                : configured.ShouldSample(samplingParameters);
 
-        private static bool IsHealthCheck(IEnumerable<KeyValuePair<string, object?>>? tags) =>
-            tags?.FirstOrDefault(t => t.Key == "url.path").Value is string path
+        // Aspire configures always_on, which would record a health check's database spans on their own.
+        private static bool HasDroppedLocalParent(ActivityContext parent) =>
+            parent.TraceId != default && !parent.IsRemote && !parent.TraceFlags.HasFlag(ActivityTraceFlags.Recorded);
+
+        private static bool IsHealthCheck(in SamplingParameters samplingParameters) =>
+            samplingParameters.Kind == ActivityKind.Server
+            && samplingParameters.Tags?.FirstOrDefault(t => t.Key == "url.path").Value is string path
             && (new PathString(path).StartsWithSegments(HealthEndpointPath) || new PathString(path).StartsWithSegments(AlivenessEndpointPath));
     }
 }
