@@ -18,7 +18,7 @@ partial class CatalogDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226185529_AddReservations";
+    public override string LastMigrationId => "20261226192005_AddFlashSales";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -61,6 +61,36 @@ partial class CatalogDbContextModelSnapshot : ModelSnapshot
                 NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
 
                 b.ToTable("categories", "catalog");
+            });
+
+        modelBuilder.Entity("MicroCommerce.Domain.Catalog.FlashSale", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("EndsAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ends_at");
+
+                b.Property<int?>("LimitPerAccount")
+                    .HasColumnType("integer")
+                    .HasColumnName("limit_per_account");
+
+                b.Property<Guid>("MerchantId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("merchant_id");
+
+                b.Property<DateTimeOffset>("StartsAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("starts_at");
+
+                b.HasKey("Id");
+
+                b.HasIndex("MerchantId", "StartsAt")
+                    .HasDatabaseName("ix_flash_sales_merchant_id_starts_at");
+
+                b.ToTable("flash_sales", "catalog");
             });
 
         modelBuilder.Entity("MicroCommerce.Domain.Catalog.Product", b =>
@@ -146,6 +176,14 @@ partial class CatalogDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("variant_id");
 
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("account_id");
+
+                b.Property<Guid?>("FlashSaleId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("flash_sale_id");
+
                 b.Property<DateTimeOffset>("HoldUntil")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("hold_until");
@@ -175,6 +213,39 @@ partial class CatalogDbContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("ParentId")
                     .OnDelete(DeleteBehavior.Restrict);
+            });
+
+        modelBuilder.Entity("MicroCommerce.Domain.Catalog.FlashSale", b =>
+            {
+                b.OwnsMany("MicroCommerce.Domain.Catalog.FlashSaleOffer", "Offers", b1 =>
+                    {
+                        b1.Property<Guid>("flash_sale_id")
+                            .HasColumnType("uuid");
+
+                        b1.Property<Guid>("VariantId")
+                            .HasColumnType("uuid")
+                            .HasColumnName("variant_id");
+
+                        b1.Property<long>("Price")
+                            .HasColumnType("bigint")
+                            .HasColumnName("price");
+
+                        b1.Property<int>("Units")
+                            .HasColumnType("integer")
+                            .HasColumnName("units");
+
+                        b1.HasKey("flash_sale_id", "VariantId");
+
+                        b1.HasIndex("VariantId")
+                            .HasDatabaseName("ix_flash_sale_offers_variant_id");
+
+                        b1.ToTable("flash_sale_offers", "catalog");
+
+                        b1.WithOwner()
+                            .HasForeignKey("flash_sale_id");
+                    });
+
+                b.Navigation("Offers");
             });
 
         modelBuilder.Entity("MicroCommerce.Domain.Catalog.Product", b =>

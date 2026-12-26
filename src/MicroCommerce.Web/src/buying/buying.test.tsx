@@ -85,11 +85,13 @@ describe('buying pages', () => {
     const signinRedirect = vi.fn()
     vi.mocked(useAuth).mockReturnValue({ isAuthenticated: false, signinRedirect } as unknown as ReturnType<typeof useAuth>)
     window.history.replaceState({}, '', '/products/p1')
+    vi.stubGlobal('EventSource', class extends EventTarget { close() {} })
     serve({
       'GET /api/marketplace/products/p1': () => ({
         body: {
           id: 'p1', name: 'Mug', description: null, category: { id: 'c', name: 'Kitchen' }, options: [], images: [],
-          variants: [{ id: 'v1', optionValues: [], price: 1, availability: 1 }], shop: { id: 's1', shopName: 'Sunny Mugs' },
+          variants: [{ id: 'v1', optionValues: [], price: 1, availability: 1, flashSale: null }], shop: { id: 's1', shopName: 'Sunny Mugs' },
+          serverTime: new Date().toISOString(),
         },
       }),
     })

@@ -17,5 +17,6 @@ namespace MicroCommerce.ApiService.Infrastructure.Data;
 [EfCoreConverter<Domain.Catalog.ProductId>]
 [EfCoreConverter<Domain.Catalog.VariantId>]
 [EfCoreConverter<Domain.Catalog.ProductImageId>]
+[EfCoreConverter<Domain.Catalog.FlashSaleId>]
 [EfCoreConverter<Domain.Catalog.Money>]
 internal sealed partial class VogenEfCoreConverters;

@@ -70,6 +70,10 @@ _Avoid_: Photo, thumbnail (as a separate concept)
 How many units of a Variant a Buyer can buy right now: its stock less what active Reservations hold. Buyers see Availability, never stock; Merchants see stock.
 _Avoid_: Available stock, inventory
 
+**Flash Sale**:
+A lower price for some of one Merchant's Variants, for a set time and number of units. While it runs and has units left, it is the Variant's price; otherwise the normal price applies. Units count as sold from placement and come back when the Checkout expires. The Merchant bears the cost.
+_Avoid_: Deal, promotion, campaign
+
 **Category**:
 A node in the Marketplace-wide category tree maintained by Platform Operators. Every Product sits in exactly one leaf Category.
 _Avoid_: Tag, collection, department

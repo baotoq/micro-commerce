@@ -1,5 +1,6 @@
 using MicroCommerce.ApiService.Features.Accounts;
 using MicroCommerce.ApiService.Features.Catalog.Data;
+using MicroCommerce.ApiService.Features.Catalog.FlashSales;
 using MicroCommerce.ApiService.Features.Catalog.Marketplace;
 using MicroCommerce.Domain.Catalog;
 using MicroCommerce.Domain.SharedKernel;
@@ -17,6 +18,7 @@ public sealed record VariantOffer(
     string ShopName,
     Money UnitPrice,
     int Availability,
+    FlashSaleTerms? FlashSale,
     string? CoverImageUrl);
 
 /// <summary>
@@ -25,13 +27,15 @@ public sealed record VariantOffer(
 /// </summary>
 public interface ICatalogLookup
 {
-    /// <summary>The offers by Variant. One that Buyers can't see, or that no longer exists, is absent.</summary>
-    Task<IReadOnlyDictionary<VariantId, VariantOffer>> GetOffersAsync(IReadOnlyCollection<VariantId> variantIds, CancellationToken ct);
+    /// <summary>The offers to an Account by Variant, at the price it would pay now. One that Buyers can't see, or that no longer exists, is absent.</summary>
+    Task<IReadOnlyDictionary<VariantId, VariantOffer>> GetOffersAsync(
+        IReadOnlyCollection<VariantId> variantIds, AccountId accountId, CancellationToken ct);
 }
 
 public sealed class CatalogLookup(CatalogDbContext db, IMerchantDirectory merchants, TimeProvider timeProvider) : ICatalogLookup
 {
-    public async Task<IReadOnlyDictionary<VariantId, VariantOffer>> GetOffersAsync(IReadOnlyCollection<VariantId> variantIds, CancellationToken ct)
+    public async Task<IReadOnlyDictionary<VariantId, VariantOffer>> GetOffersAsync(
+        IReadOnlyCollection<VariantId> variantIds, AccountId accountId, CancellationToken ct)
     {
         if (variantIds.Count == 0) return new Dictionary<VariantId, VariantOffer>();
 
@@ -49,20 +53,31 @@ public sealed class CatalogLookup(CatalogDbContext db, IMerchantDirectory mercha
             })
             .Where(x => variantIds.Contains(x.VariantId))
             .ToListAsync(ct);
-        var reserved = await db.ReservedAsync(rows.Select(r => r.VariantId).ToList(), timeProvider.GetUtcNow(), ct);
+        var prices = await db.CurrentPricesAsync(
+            rows.Select(r => new ListedVariant(r.VariantId, r.Price, r.Stock)).ToList(), accountId, timeProvider.GetUtcNow(), ct);
         var shops = await merchants.GetShopsAsync(rows.Select(r => r.MerchantId).Distinct().ToList(), ct);
 
         return rows
             .Where(r => shops.ContainsKey(r.MerchantId))
             .ToDictionary(r => r.VariantId, r => new VariantOffer(
-                r.VariantId, r.Id, r.Name, r.OptionValues, r.MerchantId, shops[r.MerchantId].ShopName, r.Price,
-                Availability.Of(r.Stock, reserved.GetValueOrDefault(r.VariantId)),
+                r.VariantId, r.Id, r.Name, r.OptionValues, r.MerchantId, shops[r.MerchantId].ShopName,
+                prices[r.VariantId].Price, prices[r.VariantId].Availability, prices[r.VariantId].FlashSale,
                 r.Cover is { } cover ? MarketplaceUrls.Image(r.Id, cover) : null));
     }
 }
 
 internal static class ReservationQueries
 {
+    /// <summary>
+    /// Locks the Variants until the transaction ends. In ID order, so those who share Variants queue
+    /// instead of deadlocking.
+    /// </summary>
+    public static async Task LockVariantsAsync(this CatalogDbContext db, IReadOnlyCollection<VariantId> variantIds, CancellationToken ct)
+    {
+        var ids = variantIds.Select(id => id.Value).ToArray();
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM catalog.variants WHERE id = ANY({ids}) ORDER BY id FOR UPDATE", ct);
+    }
+
     public static Task<IReadOnlyDictionary<VariantId, int>> ReservedAsync(
         this CatalogDbContext db, Product product, DateTimeOffset now, CancellationToken ct) =>
         db.ReservedAsync(product.Variants.Select(v => v.Id).ToList(), now, ct);

@@ -81,6 +81,7 @@ builder.Services.AddScoped<MicroCommerce.ApiService.Features.Catalog.Marketplace
 // What Catalog publishes to other areas (008 plan R1), and the Buying area.
 builder.Services.AddScoped<ICatalogLookup, CatalogLookup>();
 builder.Services.AddScoped<IStockReservations, StockReservations>();
+builder.Services.AddSingleton<MicroCommerce.ApiService.Features.Catalog.FlashSales.LiveOffers>();
 builder.Services.AddScoped<BuyerCart>();
 builder.Services.AddOptions<BuyingOptions>().BindConfiguration(BuyingOptions.Section)
     .Validate(o => o.IsValid, "Buying: PaymentWindow and ShippingFee must be above 0, and ReservationGrace 0 or more.")

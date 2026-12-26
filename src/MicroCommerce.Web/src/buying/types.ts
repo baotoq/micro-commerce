@@ -1,4 +1,4 @@
-export type CartLineReason = 'Unavailable' | 'NotEnoughAvailable' | 'OwnMerchant' | 'TotalTooLarge'
+export type CartLineReason = 'Unavailable' | 'NotEnoughAvailable' | 'FlashSaleLimit' | 'OwnMerchant' | 'TotalTooLarge'
 
 export type CartLine = {
   variantId: string

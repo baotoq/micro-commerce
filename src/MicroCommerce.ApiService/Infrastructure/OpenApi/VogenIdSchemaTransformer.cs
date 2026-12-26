@@ -23,6 +23,7 @@ public sealed class VogenIdSchemaTransformer : IOpenApiSchemaTransformer
         typeof(ProductId),
         typeof(VariantId),
         typeof(ProductImageId),
+        typeof(FlashSaleId),
     };
 
     public Task TransformAsync(OpenApiSchema schema, OpenApiSchemaTransformerContext context, CancellationToken cancellationToken)

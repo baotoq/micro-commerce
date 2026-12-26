@@ -1,7 +1,7 @@
 <!--
 Sync Impact Report
-- Version: 1.2.0 → 1.3.0 (MINOR: Technology Constraints moves from .NET 10 to .NET 11)
-- Why: the whole stack is upgraded to its latest versions, requested on 2026-12-26.
+- Version: 1.3.0 → 1.4.0 (MINOR: k6 joins the testing stack)
+- Why: the Flash Sale (022) has to hold up in a rush, requested on 2026-12-27.
 - Templates: none affected.
 -->
 # MicroCommerce Constitution
@@ -133,7 +133,7 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Identity**: Keycloak (OpenID Connect). Backends validate JWT bearer tokens.
 - **Web app**: React with Vite.
 - **Testing**: xUnit v3, NSubstitute for test doubles, Shouldly for assertions and Testcontainers for
-  integration infrastructure. Browser end-to-end tests use Playwright for .NET.
+  integration infrastructure. Browser end-to-end tests use Playwright for .NET. Load tests use k6.
 
 ## Development Workflow
 
@@ -160,4 +160,4 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Compliance**: `/speckit-plan` runs the Constitution Check gate. `/speckit-analyze` flags
   violations in spec, plan and tasks. Code review confirms them before merge.
 
-**Version**: 1.3.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-26
+**Version**: 1.4.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-27

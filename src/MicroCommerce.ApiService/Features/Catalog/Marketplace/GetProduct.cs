@@ -34,15 +34,16 @@ public sealed class GetMarketplaceProductEndpoint(CatalogDbContext db, IMerchant
         }
 
         var category = await db.Categories.AsNoTracking().SingleAsync(c => c.Id == product.CategoryId, ct);
-        var reserved = await db.ReservedAsync(product, timeProvider.GetUtcNow(), ct);
+        var now = timeProvider.GetUtcNow();
         await Send.OkAsync(new ProductDetail(
             product.Id.Value,
             product.Name,
             product.Description,
             new CategoryRef(category.Id.Value, category.Name),
             product.Options.Select(o => new MarketplaceOption(o.Name, o.Values)).ToList(),
-            product.Variants.Select(v => new MarketplaceVariant(v.Id.Value, v.OptionValues, v.Price.Value, Availability.Of(v.Stock, reserved.GetValueOrDefault(v.Id)))).ToList(),
+            await db.MarketplaceVariantsAsync(product, now, ct),
             product.Images.Select(i => new MarketplaceImage(i.Id.Value, MarketplaceUrls.Image(product.Id, i.Id))).ToList(),
-            new ShopSummary(shop.Id.Value, shop.ShopName)), ct);
+            new ShopSummary(shop.Id.Value, shop.ShopName),
+            now), ct);
     }
 }

@@ -69,6 +69,10 @@ of the ApiService change it:
 | `Buying:ReservationGrace` | `00:05:00` | How much longer its stock stays held if nothing releases it |
 | `Buying:ShippingFee` | `30000` | The flat Shipping Fee per Merchant |
 
+A Merchant schedules a Flash Sale under **Merchant Centre › Flash Sales**. It starts and ends by the
+clock, and Product pages that are already open show the price, the countdown and what is left without a
+reload.
+
 ## Layout
 
 ```text
@@ -86,14 +90,15 @@ src/
 │   ├── Features/                    # vertical slices: endpoints, validators, workflows, handlers
 │   │   ├── Accounts/                # Merchants (own DbContext, schema accounts)
 │   │   ├── Buying/                  # Carts, Checkouts and the payment window (own DbContext, schema buying)
-│   │   └── Catalog/                 # Categories, Products, images, Marketplace, Reservations (own DbContext, schema catalog)
+│   │   └── Catalog/                 # Categories, Products, images, Marketplace, Reservations, Flash Sales (own DbContext, schema catalog)
 │   └── Infrastructure/              # Data (EF Core), Messaging (Dapr), Mapping (Mapster), OpenApi
 └── MicroCommerce.Web/               # React + Vite + TypeScript (pnpm)
 
 tests/
 ├── MicroCommerce.UnitTests/         # no infrastructure
 ├── MicroCommerce.FunctionalTests/   # API in process, Testcontainers
-└── MicroCommerce.IntegrationTests/  # whole AppHost, Aspire.Hosting.Testing
+├── MicroCommerce.IntegrationTests/  # whole AppHost, Aspire.Hosting.Testing
+└── load/                            # k6
 ```
 
 ## Migrations
@@ -140,3 +145,26 @@ The restart test (`Category=Restart`) also runs on its own for the 10-run reliab
 ```bash
 for i in $(seq 10); do dotnet test --project tests/MicroCommerce.IntegrationTests -- --filter-trait "Category=Restart" || break; done
 ```
+
+### Load test
+
+[tests/load/flash-sale.js](tests/load/flash-sale.js) lets 200 Buyers race for 10 Flash Sale units while 50
+people keep reloading the Product page. It fails unless exactly 10 are sold and the p95 stays within the
+specs. It creates hundreds of Accounts, so run it against a throwaway Marketplace. Start one:
+
+```bash
+aspire run -- --EphemeralResources=true --FixedPorts=true
+```
+
+Then, with `keycloak-password` from the dashboard's **Parameters**:
+
+```bash
+export KEYCLOAK_ADMIN_PASSWORD=...
+docker run --rm --network host -v "$PWD/tests/load:/load:ro" \
+  -e API_URL=http://localhost:5455 -e KEYCLOAK_URL=https://localhost:8080 \
+  -e KEYCLOAK_ADMIN_PASSWORD -e K6_INSECURE_SKIP_TLS_VERIFY=true \
+  grafana/k6:2.4.0 run /load/flash-sale.js
+```
+
+The first run after a start also measures the warm-up, so go by the second one. `BUYERS`, `UNITS` and
+`VIEWERS` change the size.

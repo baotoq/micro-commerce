@@ -18,7 +18,7 @@ public sealed class UpdateProductEndpoint(MerchantCatalog catalog) : Endpoint<Up
             s.Responses[401] = "Not signed in.";
             s.Responses[403] = "merchant-required: the Account owns no Merchant.";
             s.Responses[404] = "No such Product among the Merchant's own.";
-            s.Responses[409] = "product-version-conflict (stale version) or product-removed.";
+            s.Responses[409] = "product-version-conflict (stale version), product-removed or flash-sale-price.";
         });
     }
 
@@ -34,7 +34,14 @@ public sealed class UpdateProductEndpoint(MerchantCatalog catalog) : Endpoint<Up
         var (options, variants) = req.ToDomain();
         var categoryId = CategoryId.From(req.CategoryId);
         var moving = product.CategoryId != categoryId;
+        var previous = product.Variants.ToDictionary(v => v.Id, v => v.Price);
         product.Edit(req.Name, req.Description, categoryId, options, variants);
+
+        if (await catalog.UndercutsFlashSaleAsync(product, previous, ct))
+        {
+            await Send.ResultAsync(Infrastructure.Problems.Conflict(Infrastructure.Problems.FlashSalePrice));
+            return;
+        }
 
         if (moving)
         {
