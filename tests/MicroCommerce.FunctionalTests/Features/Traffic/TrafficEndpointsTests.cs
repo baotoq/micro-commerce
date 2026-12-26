@@ -23,7 +23,7 @@ public sealed record TrafficDto(
 
 /// <summary>
 /// Views and searches go through the public operations into PostgreSQL, ClickHouse replicates them for
-/// real, and the Merchant reads its figures from there (029, User Stories 1 to 3).
+/// real, and the Merchant reads its figures from there (030, User Stories 1 to 3).
 /// </summary>
 public class TrafficEndpointsTests(ApiFixture App) : TestBase<ApiFixture>
 {

@@ -36,7 +36,7 @@ builder.AddNpgsqlDbContext<TrafficDbContext>("micro-commerce-db",
     configureDbContextOptions: o => o.UseNpgsql(TrafficDbContext.ConfigureNpgsql));
 
 // ClickHouse's copy of the Traffic tables (constitution 1.4.0). Not a health check: without it, only the
-// Traffic Overview is unavailable (029 research R5).
+// Traffic Overview is unavailable (030 research R5).
 builder.Services.AddSingleton<IClickHouseClient>(sp => new ClickHouseClient(
     sp.GetRequiredService<IConfiguration>().GetConnectionString("clickhouse")
         ?? throw new InvalidOperationException("The clickhouse connection string is missing.")));

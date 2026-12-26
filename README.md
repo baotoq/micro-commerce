@@ -57,7 +57,7 @@ delete the Keycloak volume. **Coming from the 001 skeleton?** The realm gained t
 delete the Keycloak volume once.
 
 The Traffic Overview (Product views and Search keywords, replicated from PostgreSQL to ClickHouse) is walked
-through in [specs/029-traffic-overview/quickstart.md](specs/029-traffic-overview/quickstart.md).
+through in [specs/030-traffic-overview/quickstart.md](specs/030-traffic-overview/quickstart.md).
 
 The Catalog (open a Merchant, list Products, browse, Categories, moderation) is walked through in
 [specs/002-product-catalog/quickstart.md](specs/002-product-catalog/quickstart.md).

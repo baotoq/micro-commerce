@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace MicroCommerce.ApiService.Features.Traffic.Data;
 
 // ClickHouse sorts its copy of a table by the primary key, so each key starts with what the figures
-// filter on (029 research R4).
+// filter on (030 research R4).
 
 internal sealed class ProductViewConfiguration : IEntityTypeConfiguration<ProductView>
 {

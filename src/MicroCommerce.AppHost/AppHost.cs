@@ -23,7 +23,7 @@ var daprAppApiToken = AddSecret("dapr-app-api-token");
 
 var clickhousePassword = AddSecret("clickhouse-password");
 
-// Logical replication feeds ClickHouse (029 research R1). The limit keeps a ClickHouse that is gone for
+// Logical replication feeds ClickHouse (030 research R1). The limit keeps a ClickHouse that is gone for
 // long from filling the disk with WAL: it loses its replication slot instead (R2).
 var postgres = builder.AddPostgres("postgres")
     .WithArgs("-c", "wal_level=logical", "-c", "max_slot_wal_keep_size=1GB");

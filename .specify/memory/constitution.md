@@ -1,7 +1,7 @@
 <!--
 Sync Impact Report
 - Version: 1.3.0 → 1.4.0 (MINOR: Technology Constraints adds ClickHouse for analytics)
-- Why: the Traffic Overview (029) reads its figures from a ClickHouse copy of PostgreSQL tables.
+- Why: the Traffic Overview (030) reads its figures from a ClickHouse copy of PostgreSQL tables.
 - Templates: none affected.
 -->
 # MicroCommerce Constitution

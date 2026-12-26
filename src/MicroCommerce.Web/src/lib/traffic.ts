@@ -3,7 +3,7 @@ import { sendJson } from '../api'
 /** Router state a Product link carries when it is opened from search results. */
 export type FromSearch = { searchQuery?: string } | null
 
-// Recording is best effort: a visitor never sees it fail (029 FR-009).
+// Recording is best effort: a visitor never sees it fail (030 FR-009).
 const ignore = () => {}
 
 /** Counts one submitted search. */

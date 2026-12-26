@@ -8,7 +8,7 @@ namespace MicroCommerce.ApiService.Features.Catalog;
 
 /// <summary>
 /// The contract Catalog publishes so other areas (Traffic) learn about Products without touching
-/// Catalog data (Principle II, 029 research R3).
+/// Catalog data (Principle II, 030 research R3).
 /// </summary>
 public interface IProductDirectory
 {

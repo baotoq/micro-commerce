@@ -70,7 +70,7 @@ public class CatalogSmokeTests(AppHostFixture fixture)
         image.StatusCode.ShouldBe(HttpStatusCode.OK);
         image.Content.Headers.ContentType!.MediaType.ShouldBe("image/png");
 
-        // The visitor's view reaches the Merchant's Traffic Overview through ClickHouse (029).
+        // The visitor's view reaches the Merchant's Traffic Overview through ClickHouse (030).
         (await api.PostAsJsonAsync($"/api/marketplace/products/{product.Id}/views", new { }, ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
         using var arrival = CancellationTokenSource.CreateLinkedTokenSource(ct);
         arrival.CancelAfter(TimeSpan.FromSeconds(30));

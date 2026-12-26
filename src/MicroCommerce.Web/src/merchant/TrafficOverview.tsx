@@ -20,7 +20,7 @@ const PERIODS = [7, 30, 90]
 
 const number = { textAlign: 'right', fontVariantNumeric: 'tabular-nums' } as const
 
-/** The Traffic Overview: views of the Merchant's Products and what Buyers search for (029). */
+/** The Traffic Overview: views of the Merchant's Products and what Buyers search for (030). */
 export function TrafficOverview() {
   const { token } = useSession()
   const [days, setDays] = useState(30)

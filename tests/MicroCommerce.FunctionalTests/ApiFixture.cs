@@ -55,7 +55,7 @@ public class ApiFixture : AppFixture<Program>
 
     protected override async ValueTask PreSetupAsync()
     {
-        // ClickHouse subscribes to PostgreSQL itself, so the two share a network (029 research R1).
+        // ClickHouse subscribes to PostgreSQL itself, so the two share a network (030 research R1).
         _network = new NetworkBuilder().Build();
         _postgres = new PostgreSqlBuilder("postgres:18-alpine")
             .WithNetwork(_network)
