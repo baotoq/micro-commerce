@@ -39,7 +39,7 @@ public sealed class PublishProductEndpoint(MerchantCatalog catalog) : Endpoint<P
         product.Publish();
         if (!await ProductEndpointSupport.TrySaveAsync(HttpContext, catalog.Db, ct)) return;
 
-        await Send.OkAsync(MerchantProductResponse.From(product), ct);
+        await Send.OkAsync(await catalog.ToResponseAsync(product, ct), ct);
     }
 }
 
@@ -70,6 +70,6 @@ public sealed class UnpublishProductEndpoint(MerchantCatalog catalog) : Endpoint
         product.Unpublish();
         if (!await ProductEndpointSupport.TrySaveAsync(HttpContext, catalog.Db, ct)) return;
 
-        await Send.OkAsync(MerchantProductResponse.From(product), ct);
+        await Send.OkAsync(await catalog.ToResponseAsync(product, ct), ct);
     }
 }

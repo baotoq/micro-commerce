@@ -18,6 +18,7 @@ public sealed class VogenIdSchemaTransformer : IOpenApiSchemaTransformer
         typeof(AccountId),
         typeof(SampleProcessId),
         typeof(MerchantId),
+        typeof(CheckoutId),
         typeof(CategoryId),
         typeof(ProductId),
         typeof(VariantId),

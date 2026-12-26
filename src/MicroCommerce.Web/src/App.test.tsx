@@ -50,6 +50,7 @@ describe('App', () => {
       '/health': () => ok(),
       '/api/me': () =>
         ok({ accountId: '6f0c4f3e-2b1a-4d6e-9a51-0c8e1d7b2a10', displayName: 'Bea Buyer', email: 'buyer@micro-commerce.test', isPlatformOperator: false }),
+      '/api/cart': () => ok({ lines: [{}, {}], itemsTotal: 0, shippingTotal: 0, total: 0 }),
     })
 
     render(
@@ -60,6 +61,7 @@ describe('App', () => {
 
     expect(await screen.findByText('Bea Buyer')).toBeTruthy()
     expect(screen.getByText('Platform Operator: no')).toBeTruthy()
+    expect(await screen.findByRole('link', { name: 'Cart (2)' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Open your Shop' })).toBeTruthy()
     const meCall = vi.mocked(fetch).mock.calls.find(([url]) => url === '/api/me')

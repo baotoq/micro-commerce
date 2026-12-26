@@ -53,6 +53,6 @@ public sealed class ReorderImagesEndpoint(MerchantCatalog catalog) : Endpoint<Re
         product.ReorderImages(req.ImageIds.Select(ProductImageId.From).ToList());
         if (!await ProductEndpointSupport.TrySaveAsync(HttpContext, catalog.Db, ct)) return;
 
-        await Send.OkAsync(MerchantProductResponse.From(product), ct);
+        await Send.OkAsync(await catalog.ToResponseAsync(product, ct), ct);
     }
 }

@@ -1,0 +1,59 @@
+using System.Linq.Expressions;
+using MicroCommerce.Domain.SharedKernel;
+
+namespace MicroCommerce.Domain.Catalog;
+
+/// <summary>
+/// Stock of a Variant held for a placed Checkout. It names its Variant by ID only, so a Merchant can
+/// still edit a reserved Variant away. One past its deadline stops counting by itself (007 FR-005).
+/// </summary>
+public sealed class Reservation
+{
+    private Reservation()
+    {
+    }
+
+    public CheckoutId CheckoutId { get; private init; }
+
+    public VariantId VariantId { get; private init; }
+
+    public int Quantity { get; private init; }
+
+    public ReservationState State { get; private set; }
+
+    /// <summary>When it stops counting even if nobody releases it.</summary>
+    public DateTimeOffset HoldUntil { get; private init; }
+
+    public static Reservation Hold(CheckoutId checkoutId, VariantId variantId, int quantity, DateTimeOffset holdUntil)
+    {
+        if (quantity <= 0) throw new DomainRuleViolation("A Reservation needs a quantity above 0");
+        return new Reservation
+        {
+            CheckoutId = checkoutId,
+            VariantId = variantId,
+            Quantity = quantity,
+            State = ReservationState.Reserved,
+            HoldUntil = holdUntil,
+        };
+    }
+
+    /// <summary>Frees the stock. Repeating it changes nothing.</summary>
+    public void Release() => State = ReservationState.Released;
+
+    /// <summary>The Reservations that count against Availability at <paramref name="now"/>.</summary>
+    public static Expression<Func<Reservation, bool>> ActiveAt(DateTimeOffset now) =>
+        r => r.State == ReservationState.Reserved && r.HoldUntil > now;
+}
+
+/// <summary>Reserved → Released.</summary>
+public enum ReservationState
+{
+    Reserved,
+    Released,
+}
+
+public static class Availability
+{
+    /// <summary>Stock less what is reserved, never below 0: a Merchant can lower stock below what is held (007 FR-004).</summary>
+    public static int Of(int stock, int reserved) => Math.Max(0, stock - reserved);
+}

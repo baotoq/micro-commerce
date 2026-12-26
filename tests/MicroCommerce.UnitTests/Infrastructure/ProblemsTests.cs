@@ -16,6 +16,11 @@ public class ProblemsTests
     [InlineData(Problems.CategoryHasChildren)]
     [InlineData(Problems.CategoryNameTaken)]
     [InlineData(Problems.ImageLimitReached)]
+    [InlineData(Problems.CartConflict)]
+    [InlineData(Problems.CartEmpty)]
+    [InlineData(Problems.CartLinesNotBuyable)]
+    [InlineData(Problems.CheckoutOpen)]
+    [InlineData(Problems.CheckoutTotalChanged)]
     public void Every_conflict_type_is_a_409_with_that_type_and_a_title(string type)
     {
         var problem = Problems.Conflict(type).ShouldBeOfType<ProblemHttpResult>().ProblemDetails;

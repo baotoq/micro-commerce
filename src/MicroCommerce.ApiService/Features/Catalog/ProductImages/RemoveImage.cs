@@ -52,6 +52,6 @@ public sealed class RemoveImageEndpoint(MerchantCatalog catalog, IProductImageSt
         if (!await store.TryDeleteAsync(product.Id, imageId, CancellationToken.None))
             logger.LogWarning("Orphaned image blob {ProductId}/{ImageId} could not be deleted", product.Id, imageId);
 
-        await Send.OkAsync(MerchantProductResponse.From(product), ct);
+        await Send.OkAsync(await catalog.ToResponseAsync(product, ct), ct);
     }
 }

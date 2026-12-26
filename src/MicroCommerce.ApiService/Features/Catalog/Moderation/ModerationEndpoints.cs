@@ -22,9 +22,10 @@ public sealed record OperatorProductResponse(
     Guid MerchantId,
     string? ShopName)
 {
-    public static async Task<OperatorProductResponse> FromAsync(Product p, IMerchantDirectory merchants, CancellationToken ct)
+    public static async Task<OperatorProductResponse> FromAsync(
+        Product p, CatalogDbContext db, IMerchantDirectory merchants, TimeProvider timeProvider, CancellationToken ct)
     {
-        var m = MerchantProductResponse.From(p, imageBase: "/api/ops");
+        var m = MerchantProductResponse.From(p, await db.ReservedAsync(p, timeProvider.GetUtcNow(), ct), imageBase: "/api/ops");
         var shops = await merchants.GetShopsAsync([p.MerchantId], ct);
         return new OperatorProductResponse(
             m.Id, m.Name, m.Description, m.CategoryId, m.Status, m.Options, m.Variants, m.Images, m.CreatedAt, m.Version,
@@ -33,7 +34,7 @@ public sealed record OperatorProductResponse(
 }
 
 /// <summary>Any Product, whatever its status or Merchant, for review (FR-037).</summary>
-public sealed class GetOperatorProductEndpoint(CatalogDbContext db, IMerchantDirectory merchants)
+public sealed class GetOperatorProductEndpoint(CatalogDbContext db, IMerchantDirectory merchants, TimeProvider timeProvider)
     : Endpoint<ProductIdRequest, OperatorProductResponse>
 {
     public override void Configure()
@@ -57,7 +58,7 @@ public sealed class GetOperatorProductEndpoint(CatalogDbContext db, IMerchantDir
             return;
         }
 
-        await Send.OkAsync(await OperatorProductResponse.FromAsync(product, merchants, ct), ct);
+        await Send.OkAsync(await OperatorProductResponse.FromAsync(product, db, merchants, timeProvider, ct), ct);
     }
 }
 
@@ -69,6 +70,7 @@ public sealed class GetOperatorProductEndpoint(CatalogDbContext db, IMerchantDir
 public sealed class RemoveProductEndpoint(
     CatalogDbContext db,
     IMerchantDirectory merchants,
+    TimeProvider timeProvider,
     ICurrentAccount currentAccount,
     ILogger<RemoveProductEndpoint> logger) : Endpoint<ProductIdRequest, OperatorProductResponse>
 {
@@ -108,7 +110,7 @@ public sealed class RemoveProductEndpoint(
 
             currentAccount.TryGet(out var account);
             logger.LogInformation("Product {ProductId} removed by Platform Operator {AccountId}", product.Id, account?.Id);
-            await Send.OkAsync(await OperatorProductResponse.FromAsync(product, merchants, ct), ct);
+            await Send.OkAsync(await OperatorProductResponse.FromAsync(product, db, merchants, timeProvider, ct), ct);
             return;
         }
     }

@@ -15,6 +15,12 @@ public static class Problems
     public const string CategoryHasChildren = "category-has-children";
     public const string CategoryNameTaken = "category-name-taken";
     public const string ImageLimitReached = "image-limit-reached";
+    public const string CartConflict = "cart-conflict";
+    public const string CartEmpty = "cart-empty";
+    public const string CartLinesNotBuyable = "cart-lines-not-buyable";
+    public const string CheckoutOpen = "checkout-open";
+    public const string CheckoutTotalChanged = "checkout-total-changed";
+    public const string CheckoutUnavailable = "checkout-unavailable";
     public const string MerchantRequired = "merchant-required";
 
     private static readonly Dictionary<string, string> Titles = new()
@@ -28,11 +34,23 @@ public static class Problems
         [CategoryHasChildren] = "The Category has child Categories.",
         [CategoryNameTaken] = "A sibling Category already has that name.",
         [ImageLimitReached] = "A Product can have at most 9 images.",
+        [CartConflict] = "The Cart changed since it was read. Reload and try again.",
+        [CartEmpty] = "The Cart is empty.",
+        [CartLinesNotBuyable] = "Some Cart lines can't be bought. Review the Cart and try again.",
+        [CheckoutOpen] = "This Account already has a Checkout awaiting payment.",
+        [CheckoutTotalChanged] = "The total changed. Review the Cart and try again.",
     };
 
     /// <summary>A 409 Conflict with one of the contract's conflict types.</summary>
-    public static IResult Conflict(string type) =>
-        TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: Titles[type], type: type);
+    public static IResult Conflict(string type, Dictionary<string, object?>? extensions = null) =>
+        TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: Titles[type], type: type, extensions: extensions);
+
+    /// <summary>A 503: the payment window can't be started now, so nothing was placed.</summary>
+    public static IResult CheckoutUnavailableResult() =>
+        TypedResults.Problem(
+            statusCode: StatusCodes.Status503ServiceUnavailable,
+            title: "Checkouts can't be placed right now. Try again in a moment.",
+            type: CheckoutUnavailable);
 
     /// <summary>A 403 for a signed-in Account that owns no Merchant.</summary>
     public static IResult MerchantRequiredResult() =>

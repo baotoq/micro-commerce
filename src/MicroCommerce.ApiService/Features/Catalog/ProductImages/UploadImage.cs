@@ -106,6 +106,6 @@ public sealed class UploadImageEndpoint(
             return;
         }
 
-        await Send.ResponseAsync(MerchantProductResponse.From(product), StatusCodes.Status201Created, ct);
+        await Send.ResponseAsync(await catalog.ToResponseAsync(product, ct), StatusCodes.Status201Created, ct);
     }
 }

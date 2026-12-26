@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError, getJson } from '../api'
+import { AddToCart } from '../buying/AddToCart'
 import { errorMessage } from '../lib/forms'
 import { formatPrice } from '../lib/price'
 import type { ProductDetail } from './types'
@@ -65,6 +66,7 @@ export function ProductPage() {
           {formatPrice(variant.price)} · {variant.availability > 0 ? `${variant.availability} available` : 'Sold out'}
         </p>
       )}
+      {variant && <AddToCart key={variant.id} variantId={variant.id} availability={variant.availability} />}
       {product.variants.length > 1 && (
         <table>
           <thead>
