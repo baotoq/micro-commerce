@@ -1,4 +1,5 @@
 using System.Data.Common;
+using System.Globalization;
 using ClickHouse.Driver;
 using ClickHouse.Driver.ADO.Parameters;
 using MicroCommerce.Domain.Catalog;
@@ -73,7 +74,7 @@ public sealed class TrafficReport(IClickHouseClient clickHouse)
         try
         {
             var viewsByDay = QueryAsync(ViewsByDay, merchantId, period.Previous.Start, period.End,
-                r => (Day: DateOnly.ParseExact(r.GetString(0), "yyyy-MM-dd"), Views: r.GetInt64(1)), ct);
+                r => (Day: DateOnly.ParseExact(r.GetString(0), "yyyy-MM-dd", CultureInfo.InvariantCulture), Views: r.GetInt64(1)), ct);
             var topProducts = QueryAsync(TopProducts, merchantId, period.Start, period.End,
                 r => (ProductId.From(r.GetGuid(0)), r.GetInt64(1)), ct);
             var topKeywords = QueryAsync(TopKeywords, merchantId, period.Start, period.End,

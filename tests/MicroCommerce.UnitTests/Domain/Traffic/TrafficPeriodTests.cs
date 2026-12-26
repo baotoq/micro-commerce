@@ -19,8 +19,8 @@ public class TrafficPeriodTests
 
         (period.From, period.To, period.Days).ShouldBe((new DateOnly(2026, 12, 20), new DateOnly(2026, 12, 26), 7));
         period.EachDay().Count().ShouldBe(7);
-        period.Start.UtcDateTime.ShouldBe(new DateTime(2026, 12, 19, 17, 0, 0));
-        period.End.UtcDateTime.ShouldBe(new DateTime(2026, 12, 26, 17, 0, 0));
+        period.Start.UtcDateTime.ShouldBe(new DateTime(2026, 12, 19, 17, 0, 0, DateTimeKind.Utc));
+        period.End.UtcDateTime.ShouldBe(new DateTime(2026, 12, 26, 17, 0, 0, DateTimeKind.Utc));
     }
 
     [Fact]
