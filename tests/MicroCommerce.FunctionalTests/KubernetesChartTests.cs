@@ -17,8 +17,9 @@ public class KubernetesChartTests : IAsyncLifetime
         var bin = Path.GetRelativePath(Path.GetFullPath("../../..", AppContext.BaseDirectory), AppContext.BaseDirectory);
         var appHost = Path.GetFullPath("../../../../../src/MicroCommerce.AppHost", AppContext.BaseDirectory);
         // Not `dotnet run`: that goes through the Aspire CLI, which only starts the AppHost locally.
-        using var process = Process.Start(new ProcessStartInfo("dotnet",
-            [Path.Combine(appHost, bin, "MicroCommerce.AppHost.dll"), "--operation", "publish", "--step", "publish", "--output-path", _output])
+        var executable = Path.Combine(appHost, bin, OperatingSystem.IsWindows() ? "MicroCommerce.AppHost.exe" : "MicroCommerce.AppHost");
+        using var process = Process.Start(new ProcessStartInfo(executable,
+            ["--operation", "publish", "--step", "publish", "--output-path", _output])
         {
             WorkingDirectory = appHost,
             RedirectStandardOutput = true,

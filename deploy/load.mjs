@@ -40,7 +40,7 @@ function get() {
       response.on('end', () => done(response.statusCode === 200 ? undefined : response.statusCode))
       response.on('error', (e) => done(e.code))
     })
-    request.on('timeout', () => request.destroy(Object.assign(new Error(), { code: 'TIMEOUT' })))
+    request.on('timeout', () => request.destroy(Object.assign(new Error('No answer within 10 s'), { code: 'TIMEOUT' })))
     request.on('error', (e) => done(e.code))
   })
 }
