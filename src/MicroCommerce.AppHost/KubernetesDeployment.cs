@@ -163,6 +163,12 @@ internal static class KubernetesDeployment
         // The home page shows whether the API is up. Vite's dev server proxies this path too.
         .WithEnvironment("REVERSEPROXY__ROUTES__health__CLUSTERID", "api")
         .WithEnvironment("REVERSEPROXY__ROUTES__health__MATCH__PATH", "/health")
+        // The browser's telemetry (035). The dashboard takes it over plain HTTP inside the cluster.
+        .WithEnvironment("REVERSEPROXY__ROUTES__otlp__CLUSTERID", "otlp")
+        .WithEnvironment("REVERSEPROXY__ROUTES__otlp__MATCH__PATH", "/otlp/{**path}")
+        .WithEnvironment("REVERSEPROXY__ROUTES__otlp__MATCH__METHODS__0", "POST")
+        .WithEnvironment("REVERSEPROXY__ROUTES__otlp__TRANSFORMS__0__PathRemovePrefix", "/otlp")
+        .WithEnvironment("REVERSEPROXY__CLUSTERS__otlp__DESTINATIONS__dashboard__ADDRESS", "http://k8s-dashboard-service:18890")
         // The static file server has no fallback for client-side routes such as /products/{id}, so every
         // path without a file is proxied back to it as index.html.
         .WithEnvironment("REVERSEPROXY__ROUTES__spa__CLUSTERID", "spa")

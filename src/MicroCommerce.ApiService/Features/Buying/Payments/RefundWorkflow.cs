@@ -35,7 +35,7 @@ public sealed class RefundWorkflow
     }
 }
 
-public sealed class RefundActivities(IPaymentProvider provider, BuyingDbContext db, TimeProvider timeProvider, ILogger<RefundActivities> logger)
+public sealed class RefundActivities(IPaymentProvider provider, BuyingDbContext db, TimeProvider timeProvider, BuyingMetrics metrics, ILogger<RefundActivities> logger)
 {
     [Activity]
     public Task RequestRefundAsync(RefundOrder refund) =>
@@ -46,8 +46,10 @@ public sealed class RefundActivities(IPaymentProvider provider, BuyingDbContext 
     {
         var id = CheckoutId.From(refund.CheckoutId);
         var checkout = await db.Checkouts.SingleAsync(c => c.Id == id, CancellationToken);
+        var before = CheckoutProgress.Of(checkout);
         checkout.CompleteRefund(RefundId.From(refund.RefundId), timeProvider.GetUtcNow());
         await db.SaveChangesAsync(CancellationToken);
+        metrics.Changed(before, checkout);
         logger.LogInformation("Refund {RefundId} for Checkout {CheckoutId} is complete", refund.RefundId, refund.CheckoutId);
     }
 

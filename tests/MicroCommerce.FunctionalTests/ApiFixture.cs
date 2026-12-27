@@ -13,6 +13,8 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Trace;
 using Testcontainers.Azurite;
 using Testcontainers.PostgreSql;
 
@@ -40,7 +42,8 @@ public class ApiFixture : AppFixture<Program>
     /// <summary>What the sidecar sends as <c>dapr-api-token</c>; random per test run.</summary>
     public string DaprApiToken => AppApiToken;
 
-    private static readonly string ClickHousePassword = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+    /// <summary>Random per test run.</summary>
+    internal static readonly string ClickHousePassword = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
 
     /// <summary>What the payment provider signs its confirmations with; random per test run.</summary>
     public static string PaymentConfirmationKey { get; } = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
@@ -51,6 +54,10 @@ public class ApiFixture : AppFixture<Program>
 
     private static readonly CapturedLogs SharedLogs = new();
 
+    private static readonly CapturedSpans SharedSpans = new();
+
+    private static readonly CapturedCounters SharedCounters = new();
+
     private static readonly IIntegrationEventPublisher SharedPublisher = Substitute.For<IIntegrationEventPublisher>();
 
     /// <summary>Receives the integration events the app publishes; shared by every test class, like the app.</summary>
@@ -58,6 +65,12 @@ public class ApiFixture : AppFixture<Program>
 
     /// <summary>The app's warning-and-above log entries; shared like the app.</summary>
     public CapturedLogs Logs => SharedLogs;
+
+    /// <summary>The spans the app recorded; shared like the app.</summary>
+    public CapturedSpans Spans => SharedSpans;
+
+    /// <summary>The app's counters, once its MeterProvider is flushed; shared like the app.</summary>
+    public CapturedCounters Counters => SharedCounters;
 
     /// <summary>Makes the inbox fail once for a chosen message; shared like the app.</summary>
     public InboxFaults InboxFaults => SharedInboxFaults;
@@ -120,6 +133,8 @@ public class ApiFixture : AppFixture<Program>
     {
         s.AddSingleton(Publisher);
         s.AddSingleton<ILoggerProvider>(SharedLogs);
+        s.ConfigureOpenTelemetryTracerProvider(t => t.AddProcessor(SharedSpans));
+        s.ConfigureOpenTelemetryMeterProvider(m => m.AddReader(new BaseExportingMetricReader(SharedCounters)));
         s.AddScoped<Inbox>();
         s.AddScoped<IInbox>(sp => new FaultInjectingInbox(sp.GetRequiredService<Inbox>(), SharedInboxFaults));
 

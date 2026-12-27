@@ -50,6 +50,7 @@ public sealed class PlaceCheckoutEndpoint(
     ITemporalClient temporal,
     IOptions<BuyingOptions> options,
     TimeProvider timeProvider,
+    BuyingMetrics metrics,
     ILogger<PlaceCheckoutEndpoint> logger) : Endpoint<PlaceCheckoutRequest, CheckoutResponse>
 {
     // Cleaning up must finish even when the Buyer has gone, but never hang.
@@ -162,6 +163,7 @@ public sealed class PlaceCheckoutEndpoint(
             return;
         }
 
+        metrics.Placed();
         logger.LogInformation("Checkout {CheckoutId} placed for Account {AccountId}", checkout.Id, account.Id);
         HttpContext.Response.Headers.Location = $"/api/checkouts/{checkout.Id.Value}";
         await Send.ResponseAsync(CheckoutResponse.From(checkout), StatusCodes.Status201Created, ct);

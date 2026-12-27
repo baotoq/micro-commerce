@@ -22,6 +22,7 @@
     <PackageReference Include="Scalar.AspNetCore" />
     <PackageReference Include="Temporalio" />
     <PackageReference Include="Temporalio.Extensions.Hosting" />
+    <PackageReference Include="Temporalio.Extensions.OpenTelemetry" />
     <PackageReference Include="Vogen" />
   </ItemGroup>
 

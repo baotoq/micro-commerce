@@ -60,7 +60,7 @@ public sealed class CheckoutWorkflow
 }
 
 /// <summary>The workflow's side effects. Temporal can run each more than once, so each is idempotent (Principle V).</summary>
-public sealed class CheckoutActivities(BuyingDbContext db, IStockReservations reservations, ILogger<CheckoutActivities> logger)
+public sealed class CheckoutActivities(BuyingDbContext db, IStockReservations reservations, BuyingMetrics metrics, ILogger<CheckoutActivities> logger)
 {
     /// <summary>Returns false when the Checkout is Paid, so its stock must not be released.</summary>
     [Activity]
@@ -74,9 +74,11 @@ public sealed class CheckoutActivities(BuyingDbContext db, IStockReservations re
             return true;
         }
 
+        var before = CheckoutProgress.Of(checkout);
         checkout.Expire();
         // A Payment at the same moment makes this fail, and Temporal runs it again.
         await db.SaveChangesAsync(CancellationToken);
+        metrics.Changed(before, checkout);
         if (checkout.Status == CheckoutStatus.Paid) return false;
         logger.LogInformation("Checkout {CheckoutId} expired", checkoutId);
         return true;

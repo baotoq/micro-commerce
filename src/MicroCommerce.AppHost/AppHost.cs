@@ -140,6 +140,13 @@ var web = builder.AddViteApp("web", "../MicroCommerce.Web")
     .WaitFor(api)
     .WaitFor(keycloak);
 
+if (!publishing)
+{
+    // The browser's telemetry goes through Vite's proxy to the dashboard (035). Browsers can't speak gRPC. Test
+    // runs have no dashboard, and so no browser telemetry.
+    web.WithOtlpExporterIfEndpointAvailable(OtlpProtocol.HttpProtobuf);
+}
+
 if (ephemeral)
 {
     // Vite allows one dev server per project. Test runs start next to each other and next to a dev Marketplace.
