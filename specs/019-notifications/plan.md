@@ -19,8 +19,8 @@ Built for the events that exist: 5 minutes left to pay, Checkout Paid or Expired
 Flash Sale on a Product in the Cart. Orders, Returns, Payouts and suspending a Merchant don't exist yet. Each adds one event
 and one entry in `internal/biz/event.go`.
 
-It runs with `aspire run` and in the tests. The cluster gets it in a later change, so there the bell stays
-hidden, because the service doesn't answer.
+It runs with `aspire run`, in the tests, and on the cluster with two copies. A copy hears of every change through
+PostgreSQL, whichever copy received the event, so it doesn't matter which one holds a browser's stream.
 
 ## Technical Context
 
@@ -29,7 +29,7 @@ hidden, because the service doesn't answer.
 **Primary Dependencies**: Kratos v3 (HTTP server, configuration, middleware), protobuf with buf, pgx, goose for
 migrations, the Temporal Go SDK, go-oidc, go-mail and OpenTelemetry. For the AppHost, `Aspire.Hosting.Go` and the Mailpit image.
 
-**Testing**: Go tests, about 30% unit and 70% integration. The integration tests run the whole service against PostgreSQL,
+**Testing**: Go tests, mostly integration. The integration tests run the whole service against PostgreSQL,
 Temporal, Keycloak and Mailpit in containers (Testcontainers), wired as in production and with the dev realm. Functional tests for what the
 API publishes, an integration test from Checkout to email, and browser tests for the bell.
 

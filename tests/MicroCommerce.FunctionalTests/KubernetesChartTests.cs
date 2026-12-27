@@ -20,6 +20,7 @@ public class KubernetesChartTests : IAsyncLifetime
         "MICRO_COMMERCE_DB_DATABASENAME", "MICRO_COMMERCE_DB_URI", "MICRO_COMMERCE_DB_JDBCCONNECTIONSTRING",
         "NODE_ENV", "APISERVICE_HTTP", "APISERVICE_HTTPS", "services__apiservice__http__0",
         "VITE_OIDC_AUTHORITY", "VITE_OIDC_CLIENT_ID", // Built into the bundle: .env.production.
+        "HOST", // The notification service listens on every address.
     ];
 
     private readonly string _output = Directory.CreateTempSubdirectory("marketplace-chart-").FullName;
@@ -96,6 +97,7 @@ public class KubernetesChartTests : IAsyncLifetime
     // change to the AppHost that is missing there fails.
     [Theory]
     [InlineData("apiservice", "marketplace/base/api/config.env", "marketplace/overlays/dev/api.env")]
+    [InlineData("notifications", "marketplace/base/notifications/config.env", "marketplace/overlays/dev/notifications.env")]
     [InlineData("web", "marketplace/base/web/config.env")]
     [InlineData("keycloak", "infra/keycloak/config.env")]
     public void Kustomize_sets_what_the_AppHost_sets(string component, params string[] files)

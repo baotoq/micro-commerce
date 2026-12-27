@@ -31,6 +31,11 @@ locals {
         ConnectionStrings__blobs             = "DefaultEndpointsProtocol=http;AccountName=marketplace;AccountKey=${local.password.storage};BlobEndpoint=http://storage.infra:10000/marketplace;"
         Payments__ConfirmationKey            = local.password.payment
       }
+      notifications-secrets = {
+        APP_API_TOKEN          = local.password.dapr
+        DATABASE_URL           = "postgresql://postgres:${local.password.postgres}@postgres.infra:5432/micro-commerce-db"
+        KEYCLOAK_CLIENT_SECRET = local.password.notifications
+      }
       dapr-secrets = {
         REDIS_PASSWORD = local.password.redis
       }

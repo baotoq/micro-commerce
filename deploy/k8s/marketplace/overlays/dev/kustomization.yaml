@@ -11,6 +11,9 @@ images:
   - name: api
     newName: ghcr.io/baotoq/micro-commerce/apiservice
     newTag: f3478f76cabd98ae504694cb8d63c9e3d8cf2cbd
+  - name: notifications
+    newName: ghcr.io/baotoq/micro-commerce/notifications
+    newTag: 1.0.11
   - name: web
     newName: ghcr.io/baotoq/micro-commerce/web
     newTag: f3478f76cabd98ae504694cb8d63c9e3d8cf2cbd
@@ -19,6 +22,9 @@ configMapGenerator:
   - name: api-config
     behavior: merge
     envs: [api.env]
+  - name: notifications-config
+    behavior: merge
+    envs: [notifications.env]
 
 patches:
   - path: web-node-port.yaml
