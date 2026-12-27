@@ -167,7 +167,7 @@ internal static class FlashSaleResponses
             .Where(x => variantIds.Contains(x.VariantId))
             .ToDictionaryAsync(x => x.VariantId, ct);
         var sold = await catalog.Db.Reservations.AsNoTracking()
-            .Where(Reservation.ActiveAt(now))
+            .Where(Reservation.SoldAt(now))
             .Where(r => saleIds.Contains(r.FlashSaleId))
             .GroupBy(r => new { r.FlashSaleId, r.VariantId })
             .Select(g => new { g.Key.FlashSaleId, g.Key.VariantId, Quantity = g.Sum(r => r.Quantity) })

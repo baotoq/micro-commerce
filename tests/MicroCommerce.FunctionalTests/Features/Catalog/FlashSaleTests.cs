@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using System.Net.ServerSentEvents;
 using System.Text.Json;
 using MicroCommerce.ApiService.Features.Buying;
+using MicroCommerce.ApiService.Features.Catalog;
+using MicroCommerce.Domain.Catalog;
 using MicroCommerce.Domain.SharedKernel;
 using Microsoft.Extensions.DependencyInjection;
 using Temporalio.Client;
@@ -105,6 +107,34 @@ public class FlashSaleTests(ApiFixture app) : TestBase<ApiFixture>
 
         (await VariantAsync(product)).FlashSale!.Remaining.ShouldBe(2);
     }
+
+    [Fact]
+    public async Task Paid_units_stay_sold_and_stay_on_the_accounts_limit()
+    {
+        var (merchant, _, _) = await app.NewMerchantAsync();
+        var product = await merchant.PublishedAsync(price: 100_000, stock: 50);
+        await ScheduledAsync(merchant, product, price: 60_000, units: 5, limitPerAccount: 2);
+        var buyer = NewBuyer();
+        await buyer.AddedToCartAsync(product.Variants[0].Id, 2);
+        var checkout = await buyer.PlacedAsync();
+
+        using (var scope = app.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<IStockReservations>().ConsumeAsync(CheckoutId.From(checkout.Id), Ct);
+
+        var variant = await VariantAsync(product);
+        (variant.Availability, variant.FlashSale!.Remaining).ShouldBe((48, 3));
+        (await merchant.GetFromJsonAsync<PageDto<FlashSaleDto>>("/api/merchant/flash-sales", Ct))!.Items.Single().Offers.Single().Sold.ShouldBe(2);
+        var other = NewBuyer();
+        (await other.AddedToCartAsync(product.Variants[0].Id)).Lines.Single().Reason.ShouldBeNull();
+        // The Account that paid has used up its limit.
+        using var again = app.Services.CreateScope();
+        var offers = await again.ServiceProvider.GetRequiredService<ICatalogLookup>()
+            .GetOffersAsync([VariantId.From(product.Variants[0].Id)], await AccountOfAsync(buyer), Ct);
+        offers.Values.Single().FlashSale!.CanBuy.ShouldBe(0);
+    }
+
+    private static async Task<AccountId> AccountOfAsync(HttpClient client) =>
+        AccountId.From((await client.GetFromJsonAsync<JsonElement>("/api/me", Ct)).GetProperty("accountId").GetGuid());
 
     [Fact]
     public async Task More_than_what_is_left_or_than_the_limit_per_account_is_refused_not_split()

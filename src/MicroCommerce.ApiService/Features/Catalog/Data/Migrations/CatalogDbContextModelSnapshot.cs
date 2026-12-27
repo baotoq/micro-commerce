@@ -18,7 +18,7 @@ partial class CatalogDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226192005_AddFlashSales";
+    public override string LastMigrationId => "20261227141849_AddFlashSaleSoldIndex";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -203,6 +203,10 @@ partial class CatalogDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("VariantId")
                     .HasDatabaseName("ix_reservations_variant_id_reserved")
                     .HasFilter("state = 'Reserved'");
+
+                b.HasIndex("FlashSaleId", "VariantId")
+                    .HasDatabaseName("ix_reservations_flash_sale_id_variant_id")
+                    .HasFilter("flash_sale_id IS NOT NULL");
 
                 b.ToTable("reservations", "catalog");
             });

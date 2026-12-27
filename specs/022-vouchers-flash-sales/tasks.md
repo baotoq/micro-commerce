@@ -8,5 +8,5 @@
 - [x] T006 Browser journey: a page that is already open follows the Flash Sale
 - [x] T007 k6 load test, and the fix for what it found (plan R5)
 - [x] T008 Glossary, constitution and README
-- [ ] T009 Count consumed Reservations as sold (with 010)
+- [x] T009 Count consumed Reservations as sold (with 007)
 - [ ] T010 User Stories 1 and 2: Vouchers (after 010 and 012)

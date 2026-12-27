@@ -51,6 +51,31 @@ public class ProductTests
         product.Version.ShouldBe(3);
     }
 
+    [Theory]
+    [InlineData(10, 4, 6)]
+    [InlineData(2, 4, 0)]
+    public void Sold_units_leave_stock_but_never_below_zero(int stock, int sold, int left)
+    {
+        var product = Simple(stock: stock);
+        product.Remove();
+
+        product.DeductStock(product.Variants.Single().Id, sold);
+
+        product.Variants.Single().Stock.ShouldBe(left);
+        product.Version.ShouldBe(3);
+    }
+
+    [Fact]
+    public void Selling_a_variant_that_was_edited_away_changes_nothing()
+    {
+        var product = Simple();
+
+        product.DeductStock(VariantId.New(), 1);
+
+        (product.Variants.Single().Stock, product.Version).ShouldBe((10, 1));
+        Should.Throw<DomainRuleViolation>(() => product.DeductStock(product.Variants.Single().Id, 0));
+    }
+
     [Fact]
     public void Publishing_twice_or_unpublishing_a_draft_changes_nothing()
     {
