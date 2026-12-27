@@ -31,9 +31,19 @@ class FakeEventSource extends EventTarget {
 
 const normal: MarketplaceVariant = { id: 'v1', optionValues: [], price: 100_000, availability: 50, flashSale: null }
 const product: ProductDetail = {
-  id: 'p1', name: 'Mug', description: null, category: { id: 'c', name: 'Kitchen' }, options: [], images: [], variants: [normal],
-  shop: { id: 's1', shopName: 'Sunny Mugs' }, serverTime: new Date().toISOString(),
+  id: 'p1',
+  name: 'Mug',
+  description: null,
+  category: { id: 'c', name: 'Kitchen' },
+  options: [],
+  images: [],
+  variants: [normal],
+  shop: { id: 's1', shopName: 'Sunny Mugs' },
+  serverTime: new Date().toISOString(),
 }
+
+/** Matches the paragraph as a whole: the price inside it has its own element. */
+const offer = (text: string) => (_: string, element: Element | null) => element?.tagName === 'P' && element.textContent === text
 
 describe('a Flash Sale on the Product page', () => {
   afterEach(() => {
@@ -44,7 +54,10 @@ describe('a Flash Sale on the Product page', () => {
   it('starts, counts down by the server clock, sells and ends live', async () => {
     vi.mocked(useAuth).mockReturnValue({ isAuthenticated: false } as unknown as ReturnType<typeof useAuth>)
     vi.stubGlobal('EventSource', FakeEventSource)
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(product)))))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify(product)))),
+    )
     const { unmount } = render(
       <MemoryRouter initialEntries={['/products/p1']}>
         <Routes>
@@ -52,17 +65,19 @@ describe('a Flash Sale on the Product page', () => {
         </Routes>
       </MemoryRouter>,
     )
-    expect(await screen.findByText('100,000 · 50 available', {}, { timeout: 4000 })).toBeTruthy()
+    expect(await screen.findByText(offer('100,000 · 50 available'), {}, { timeout: 4000 })).toBeTruthy()
     const source = FakeEventSource.last
     expect(source.url).toBe('/api/marketplace/products/p1/live')
 
     // This computer's clock is an hour behind.
     const server = Date.now() + 3_600_000
     const onSale = (remaining: number): MarketplaceVariant => ({
-      ...normal, price: 60_000, flashSale: { normalPrice: 100_000, remaining, endsAt: new Date(server + 90_000).toISOString() },
+      ...normal,
+      price: 60_000,
+      flashSale: { normalPrice: 100_000, remaining, endsAt: new Date(server + 90_000).toISOString() },
     })
     source.send(server, onSale(10))
-    expect(screen.getByText('60,000 · 50 available')).toBeTruthy()
+    expect(screen.getByText(offer('60,000 · 50 available'))).toBeTruthy()
     expect(screen.getByText(/10 left · ends in 1:(30|2\d)/)).toBeTruthy()
 
     source.send(server, onSale(3))
@@ -70,7 +85,7 @@ describe('a Flash Sale on the Product page', () => {
 
     source.send(server, normal)
     expect(screen.queryByText(/Flash Sale/)).toBeNull()
-    expect(screen.getByText('100,000 · 50 available')).toBeTruthy()
+    expect(screen.getByText(offer('100,000 · 50 available'))).toBeTruthy()
 
     unmount()
     expect(source.closed).toBe(true)

@@ -1,6 +1,22 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from 'react-oidc-context'
+import { CircleUserRoundIcon, FingerprintIcon, LogOutIcon, ReceiptTextIcon, ShieldIcon, ShoppingBagIcon, ShoppingCartIcon, StoreIcon } from 'lucide-react'
 import { Link } from 'react-router'
+import { ButtonLink } from '@/components/button-link'
+import { ErrorAlert } from '@/components/page'
+import { ThemeToggle } from '@/components/theme'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { CartCountProvider, useCartCount } from './buying/cartCount'
 import { AppRoutes } from './router'
 import { SessionProvider, useSession } from './session'
@@ -26,75 +42,129 @@ function useApiStatus(): ApiStatus {
 function Account() {
   const auth = useAuth()
   const { me, meError } = useSession()
-  const { count } = useCartCount()
-  // Read on load, before the sign-in callback clears the query string. Keycloak adds it when an action it was
-  // asked for (kc_action below) ends: "success", "cancelled" or "error".
-  const [passkeyAdded] = useState(() => new URLSearchParams(window.location.search).get('kc_action_status') === 'success')
 
-  if (auth.isLoading) return <p>Checking your session…</p>
+  if (auth.isLoading) return <p className="text-sm text-muted-foreground">Checking your session…</p>
 
   if (auth.error) {
     // Usually Keycloak is still starting (spec edge case): let the Account try again.
-    return (
-      <div>
-        <p role="alert">Sign-in isn't available yet. The identity provider may still be starting.</p>
-        <button onClick={() => void auth.signinRedirect()}>Try again</button>
-      </div>
-    )
+    return <Button onClick={() => void auth.signinRedirect()}>Try again</Button>
   }
 
-  if (!auth.isAuthenticated) {
-    return <button onClick={() => void auth.signinRedirect()}>Sign in</button>
-  }
+  if (!auth.isAuthenticated) return <Button onClick={() => void auth.signinRedirect()}>Sign in</Button>
 
   return (
-    <div>
-      {meError && <p role="alert">Couldn't load your Account: {meError}</p>}
-      {me && (
-        <>
-          <dl>
-            <dt>Signed in as</dt>
-            <dd>{me.displayName}</dd>
-            <dt>Account ID</dt>
-            <dd>{me.accountId}</dd>
-          </dl>
-          <p>Platform Operator: {me.isPlatformOperator ? 'yes' : 'no'}</p>
-          <nav>
-            <Link to="/cart">Cart{count !== null && ` (${count})`}</Link> · <Link to="/checkouts">Checkouts</Link> ·{' '}
-            {me.merchant ? <Link to="/merchant">Merchant Centre</Link> : <Link to="/open-shop">Open your Shop</Link>}
-            {me.isPlatformOperator && (
-              <>
-                {' · '}
-                <Link to="/ops">Platform operations</Link>
-              </>
-            )}
-          </nav>
-        </>
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="outline" />}>
+        <CircleUserRoundIcon />
+        <span className="max-w-32 truncate max-sm:sr-only">{me?.displayName ?? 'Account'}</span>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-72">
+        {me && (
+          <>
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>
+                Account ID
+                <span className="block font-mono text-[0.7rem] font-normal">{me.accountId}</span>
+                {me.isPlatformOperator && (
+                  <Badge variant="secondary" className="mt-1.5">
+                    Platform Operator
+                  </Badge>
+                )}
+              </DropdownMenuLabel>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+          </>
+        )}
+        {meError && <p className="px-1.5 py-1 text-xs text-destructive">Couldn't load your Account.</p>}
+        {/* Keycloak registers the passkey on its own page, then returns here. The web app never sees it. */}
+        <DropdownMenuItem onClick={() => void auth.signinRedirect({ extraQueryParams: { kc_action: 'webauthn-register-passwordless' } })}>
+          <FingerprintIcon /> Add a passkey
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => void auth.signoutRedirect()}>
+          <LogOutIcon /> Sign out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+/** Where the signed-in Account can go, by what it is: Buyer, Merchant or Platform Operator. */
+function HeaderNav() {
+  const { me } = useSession()
+  const { count } = useCartCount()
+  if (!me) return null
+
+  return (
+    <nav className="flex flex-wrap items-center gap-1 max-sm:-mx-2.5 max-sm:w-full max-sm:[&_svg]:hidden">
+      {me.isPlatformOperator && (
+        <ButtonLink variant="ghost" to="/ops">
+          <ShieldIcon /> Platform operations
+        </ButtonLink>
       )}
-      {passkeyAdded && <p role="status">Passkey added. You can use it the next time you sign in.</p>}
-      {/* Keycloak registers the passkey on its own page, then returns here. The web app never sees it. */}
-      <button onClick={() => void auth.signinRedirect({ extraQueryParams: { kc_action: 'webauthn-register-passwordless' } })}>
-        Add a passkey
-      </button>
-      <button onClick={() => void auth.signoutRedirect()}>Sign out</button>
+      {me.merchant ? (
+        <ButtonLink variant="ghost" to="/merchant">
+          <StoreIcon /> Merchant Centre
+        </ButtonLink>
+      ) : (
+        <ButtonLink variant="ghost" to="/open-shop">
+          <StoreIcon /> Open your Shop
+        </ButtonLink>
+      )}
+      <ButtonLink variant="ghost" to="/checkouts">
+        <ReceiptTextIcon /> Checkouts
+      </ButtonLink>
+      <ButtonLink variant="ghost" to="/cart">
+        <ShoppingCartIcon /> Cart{count !== null && ` (${count})`}
+      </ButtonLink>
+    </nav>
+  )
+}
+
+/** What the visitor should know before anything else on the page. */
+function Notices() {
+  const auth = useAuth()
+  const { meError } = useSession()
+  const apiStatus = useApiStatus()
+  // Read on load, before the sign-in callback clears the query string. Keycloak adds it when an action it was
+  // asked for (kc_action above) ends: "success", "cancelled" or "error".
+  const [passkeyAdded] = useState(() => new URLSearchParams(window.location.search).get('kc_action_status') === 'success')
+
+  return (
+    <div className="flex flex-col gap-4 not-empty:mb-6">
+      {apiStatus === 'unreachable' && <ErrorAlert>MicroCommerce can't be reached right now. Try again in a moment.</ErrorAlert>}
+      {auth.error && <ErrorAlert>Sign-in isn't available yet. The identity provider may still be starting.</ErrorAlert>}
+      {auth.isAuthenticated && meError && <ErrorAlert>Couldn't load your Account: {meError}</ErrorAlert>}
+      {auth.isAuthenticated && passkeyAdded && (
+        <Alert role="status">
+          <FingerprintIcon />
+          <AlertDescription>Passkey added. You can use it the next time you sign in.</AlertDescription>
+        </Alert>
+      )}
     </div>
   )
 }
 
 export function App() {
-  const apiStatus = useApiStatus()
-
   return (
     <SessionProvider>
       <CartCountProvider>
-        <header>
-          <h1>
-            <Link to="/">MicroCommerce</Link>
-          </h1>
-          <p>API: {apiStatus}</p>
-          <Account />
+        <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+            <h1 className="mr-auto text-lg font-semibold tracking-tight">
+              <Link to="/" className="flex items-center gap-2">
+                <ShoppingBagIcon className="size-5 text-primary" />
+                MicroCommerce
+              </Link>
+            </h1>
+            <div className="flex items-center gap-2 sm:order-last">
+              <ThemeToggle />
+              <Account />
+            </div>
+            <HeaderNav />
+          </div>
         </header>
-        <main>
+        <main className="mx-auto max-w-6xl px-4 py-8">
+          <Notices />
           <AppRoutes />
         </main>
       </CartCountProvider>

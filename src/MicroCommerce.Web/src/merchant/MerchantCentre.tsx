@@ -1,4 +1,7 @@
-import { Link, Navigate, Route, Routes } from 'react-router'
+import { ExternalLinkIcon, StoreIcon } from 'lucide-react'
+import { Navigate, Route, Routes } from 'react-router'
+import { ButtonLink } from '@/components/button-link'
+import { AreaNav, EmptyState, Loading } from '@/components/page'
 import { useSession } from '../session'
 import { FlashSales } from './FlashSales'
 import { ProductForm } from './ProductForm'
@@ -10,19 +13,26 @@ import { TrafficOverview } from './TrafficOverview'
 export function MerchantCentre() {
   const { token, me } = useSession()
 
-  if (!token) return <p>Sign in to use the Merchant Centre.</p>
-  if (!me) return <p>Loading…</p>
+  if (!token) return <EmptyState icon={<StoreIcon />}>Sign in to use the Merchant Centre.</EmptyState>
+  if (!me) return <Loading />
   if (!me.merchant) return <Navigate to="/open-shop" replace />
 
   return (
-    <section>
-      <h2>Merchant Centre: {me.merchant.shopName}</h2>
-      <nav>
-        <Link to="/merchant">Products</Link> · <Link to="/merchant/flash-sales">Flash Sales</Link> ·{' '}
-        <Link to="/merchant/traffic">Traffic</Link> ·{' '}
-        <Link to="/merchant/shop">Shop profile</Link> ·{' '}
-        <Link to={`/shops/${me.merchant.merchantId}`}>View Shop page</Link>
-      </nav>
+    <section className="flex flex-col gap-6">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-2xl font-semibold tracking-tight">Merchant Centre: {me.merchant.shopName}</h2>
+        <ButtonLink variant="outline" to={`/shops/${me.merchant.merchantId}`}>
+          View Shop page <ExternalLinkIcon />
+        </ButtonLink>
+      </header>
+      <AreaNav
+        links={[
+          { to: '/merchant', label: 'Products', end: true },
+          { to: '/merchant/flash-sales', label: 'Flash Sales' },
+          { to: '/merchant/traffic', label: 'Traffic' },
+          { to: '/merchant/shop', label: 'Shop profile' },
+        ]}
+      />
       <Routes>
         <Route index element={<ProductList />} />
         <Route path="products/new" element={<ProductForm />} />

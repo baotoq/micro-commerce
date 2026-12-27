@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
+import { ErrorAlert, Loading } from '@/components/page'
 import { ApiError, getJson, sendJson } from '../api'
 import { errorMessage, fieldErrors } from '../lib/forms'
 import { useSession } from '../session'
@@ -11,7 +13,6 @@ export function ShopProfile() {
   const { token, reloadMe } = useSession()
   const [shop, setShop] = useState<ShopProfileResponse | null>(null)
   const [error, setError] = useState<unknown>(null)
-  const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -19,12 +20,11 @@ export function ShopProfile() {
     getJson<ShopProfileResponse>('/api/merchant/shop', token).then(setShop, setError)
   }, [token])
 
-  if (!shop) return error ? <p role="alert">{errorMessage(error)}</p> : <p>Loading…</p>
+  if (!shop) return error ? <ErrorAlert>{errorMessage(error)}</ErrorAlert> : <Loading />
 
   const save = async (values: ShopFormValues) => {
     setBusy(true)
     setError(null)
-    setSaved(false)
     try {
       const updated = await sendJson<ShopProfileResponse>('/api/merchant/shop', {
         token,
@@ -32,7 +32,7 @@ export function ShopProfile() {
         body: { ...values, description: values.description || null, version: shop.version },
       })
       setShop(updated)
-      setSaved(true)
+      toast.success('Saved.')
       reloadMe()
     } catch (e) {
       setError(e)
@@ -51,10 +51,9 @@ export function ShopProfile() {
           : null
 
   return (
-    <section>
-      <h3>Shop profile</h3>
-      {message && <p role="alert">{message}</p>}
-      {saved && <p>Saved.</p>}
+    <section className="flex flex-col gap-6">
+      <h3 className="text-lg font-semibold tracking-tight">Shop profile</h3>
+      {message && <ErrorAlert>{message}</ErrorAlert>}
       <ShopForm
         key={shop.version}
         initial={{ shopName: shop.shopName, description: shop.description ?? '', pickupAddress: shop.pickupAddress }}

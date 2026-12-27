@@ -42,7 +42,7 @@ describe('App', () => {
     )
 
     expect(await screen.findByRole('button', { name: 'Sign in' })).toBeTruthy()
-    expect(await screen.findByText('API: reachable')).toBeTruthy()
+    expect(screen.queryByText(/can't be reached/)).toBeNull()
   })
 
   it('shows the signed-in Account from /api/me', async () => {
@@ -61,10 +61,12 @@ describe('App', () => {
     )
 
     expect(await screen.findByText('Bea Buyer')).toBeTruthy()
-    expect(screen.getByText('Platform Operator: no')).toBeTruthy()
     expect(await screen.findByRole('link', { name: 'Cart (2)' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Open your Shop' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Bea Buyer' }))
+    expect(await screen.findByText('6f0c4f3e-2b1a-4d6e-9a51-0c8e1d7b2a10')).toBeTruthy()
+    expect(screen.getByRole('menuitem', { name: 'Sign out' })).toBeTruthy()
+    expect(screen.queryByText('Platform Operator')).toBeNull()
     const meCall = vi.mocked(fetch).mock.calls.find(([url]) => url === '/api/me')
     expect(meCall?.[1]?.headers).toEqual({ Authorization: 'Bearer token-123' })
   })
@@ -102,7 +104,8 @@ describe('App', () => {
         <App />
       </MemoryRouter>,
     )
-    fireEvent.click(await screen.findByRole('button', { name: 'Add a passkey' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Account' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Add a passkey' }))
 
     expect(signinRedirect).toHaveBeenCalledWith({ extraQueryParams: { kc_action: 'webauthn-register-passwordless' } })
   })
@@ -121,7 +124,7 @@ describe('App', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByRole('button', { name: 'Add a passkey' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Account' })).toBeTruthy()
     expect(screen.queryByText(/^Passkey added/) !== null).toBe(shown)
   })
 
@@ -135,6 +138,6 @@ describe('App', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByText('API: unreachable')).toBeTruthy()
+    expect(await screen.findByText(/can't be reached/)).toBeTruthy()
   })
 })

@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react'
+import { cn } from 'cn'
+import { ChevronLeftIcon, ChevronRightIcon, PackageSearchIcon, ZapIcon } from 'lucide-react'
 import { Link } from 'react-router'
+import { EmptyState, ErrorAlert } from '@/components/page'
+import { Picture } from '@/components/picture'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { getJson } from '../api'
 import { errorMessage } from '../lib/forms'
 import { formatPriceRange } from '../lib/price'
@@ -7,6 +14,8 @@ import type { FromSearch } from '../lib/traffic'
 import type { Page, ProductCard } from './types'
 
 const PAGE_SIZE = 20
+
+const GRID = 'grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4'
 
 /** A paged grid of Product cards for a Marketplace query (search, Category, Shop). */
 export function ProductGrid({ query, categoryId, shopId }: { query?: string; categoryId?: string; shopId?: string }) {
@@ -35,41 +44,69 @@ export function ProductGrid({ query, categoryId, shopId }: { query?: string; cat
     }
   }, [query, categoryId, shopId, page])
 
-  if (error) return <p role="alert">{errorMessage(error)}</p>
-  if (!result) return <p>Loading…</p>
-  if (result.items.length === 0) return <p>No Products found.</p>
+  if (error) return <ErrorAlert>{errorMessage(error)}</ErrorAlert>
+  if (!result) return <GridSkeleton />
+  if (result.items.length === 0) return <EmptyState icon={<PackageSearchIcon />}>No Products found.</EmptyState>
 
   const fromSearch: FromSearch = query ? { searchQuery: query } : null
   const pages = Math.max(1, Math.ceil(result.totalCount / result.pageSize))
   return (
     <>
-      <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '1rem' }}>
+      <ul className={GRID}>
         {result.items.map((p) => (
-          <li key={p.id}>
-            <Link to={`/products/${p.id}`} state={fromSearch}>
-              {p.coverImageUrl ? (
-                <img src={p.coverImageUrl} alt="" width={180} height={180} style={{ objectFit: 'cover' }} />
-              ) : (
-                <div aria-label="No image" style={{ width: 180, height: 180, background: '#eee' }} />
-              )}
-              <div>{p.name}</div>
+          <li key={p.id} className="group flex flex-col gap-1">
+            <Link
+              to={`/products/${p.id}`}
+              state={fromSearch}
+              className="flex flex-col gap-3 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <div className="relative overflow-hidden rounded-xl">
+                <Picture src={p.coverImageUrl} className={cn('w-full transition-transform duration-300 group-hover:scale-105', !p.available && 'opacity-50')} />
+                {p.onFlashSale && (
+                  <Badge className="absolute top-2 left-2 bg-sale text-background">
+                    <ZapIcon /> Flash Sale
+                  </Badge>
+                )}
+                {!p.available && (
+                  <Badge variant="secondary" className="absolute top-2 right-2">
+                    Sold out
+                  </Badge>
+                )}
+              </div>
+              <span className="line-clamp-2 text-sm font-medium group-hover:underline">{p.name}</span>
             </Link>
-            <div>{formatPriceRange(p.minPrice, p.maxPrice)}</div>
-            {p.onFlashSale && <div style={{ color: 'crimson', fontWeight: 'bold' }}>Flash Sale</div>}
-            {!p.available && <div>Sold out</div>}
-            <Link to={`/shops/${p.shop.id}`}>{p.shop.shopName}</Link>
+            <span className={cn('font-semibold tabular-nums', p.onFlashSale && 'text-sale')}>{formatPriceRange(p.minPrice, p.maxPrice)}</span>
+            <Link to={`/shops/${p.shop.id}`} className="w-fit text-xs text-muted-foreground hover:text-foreground hover:underline">
+              {p.shop.shopName}
+            </Link>
           </li>
         ))}
       </ul>
-      <nav>
-        <button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-          Previous
-        </button>{' '}
-        Page {page} of {pages}{' '}
-        <button disabled={page >= pages} onClick={() => setPage(page + 1)}>
-          Next
-        </button>
+      <nav className="mt-4 flex items-center justify-center gap-4 text-sm text-muted-foreground">
+        <Button variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+          <ChevronLeftIcon /> Previous
+        </Button>
+        <span>
+          Page {page} of {pages}
+        </span>
+        <Button variant="outline" disabled={page >= pages} onClick={() => setPage(page + 1)}>
+          Next <ChevronRightIcon />
+        </Button>
       </nav>
     </>
+  )
+}
+
+function GridSkeleton() {
+  return (
+    <div className={GRID} aria-busy="true" aria-label="Loading…">
+      {Array.from({ length: 8 }, (_, i) => (
+        <div key={i} className="flex flex-col gap-3">
+          <Skeleton className="aspect-square w-full rounded-xl" />
+          <Skeleton className="h-4 w-3/4" />
+          <Skeleton className="h-4 w-1/3" />
+        </div>
+      ))}
+    </div>
   )
 }

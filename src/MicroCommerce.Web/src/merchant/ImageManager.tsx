@@ -1,6 +1,12 @@
 import { useState, type ChangeEvent } from 'react'
+import { ArrowLeftIcon, ArrowRightIcon, Trash2Icon } from 'lucide-react'
+import { ErrorAlert } from '@/components/page'
+import { AuthPicture } from '@/components/picture'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
 import { ApiError, sendJson, uploadFile } from '../api'
-import { useAuthImage } from '../lib/authImage'
 import { errorMessage } from '../lib/forms'
 import { moveImage } from '../lib/imageOrder'
 import { useSession } from '../session'
@@ -9,11 +15,6 @@ import { conflictMessages, type ImageRef, type MerchantProduct } from './product
 const MAX_IMAGES = 9
 const MAX_BYTES = 5 * 1024 * 1024
 const ACCEPTED = ['image/jpeg', 'image/png', 'image/webp']
-
-function Thumbnail({ image, token }: { image: ImageRef; token: string | undefined }) {
-  const src = useAuthImage(image.url, token)
-  return src ? <img src={src} alt="" width={96} height={96} style={{ objectFit: 'cover' }} /> : <div style={{ width: 96, height: 96, background: '#eee' }} />
-}
 
 /** Upload, reorder and remove a Product's images; the first is the cover (User Story 5). */
 export function ImageManager({ product, onChange }: { product: MerchantProduct; onChange: (p: MerchantProduct) => void }) {
@@ -55,40 +56,60 @@ export function ImageManager({ product, onChange }: { product: MerchantProduct; 
       from,
       to,
     )
-    void run(() => sendJson<MerchantProduct>(`/api/merchant/products/${product.id}/images/order`, { token, method: 'PUT', body: { imageIds: ids, version: product.version } }))
+    void run(() =>
+      sendJson<MerchantProduct>(`/api/merchant/products/${product.id}/images/order`, {
+        token,
+        method: 'PUT',
+        body: { imageIds: ids, version: product.version },
+      }),
+    )
   }
 
   const remove = (image: ImageRef) =>
     void run(() => sendJson<MerchantProduct>(`/api/merchant/products/${product.id}/images/${image.id}?version=${product.version}`, { token, method: 'DELETE' }))
 
   return (
-    <section>
-      <h4>Images ({product.images.length} of {MAX_IMAGES})</h4>
-      {error && <p role="alert">{error}</p>}
-      <ol style={{ display: 'flex', gap: '0.5rem', listStyle: 'none', padding: 0 }}>
-        {product.images.map((image, i) => (
-          <li key={image.id}>
-            <Thumbnail image={image} token={token} />
-            <div>
-              {i === 0 && <strong>Cover </strong>}
-              <button type="button" disabled={busy || i === 0} onClick={() => move(i, i - 1)} aria-label="Move left">
-                ←
-              </button>
-              <button type="button" disabled={busy || i === product.images.length - 1} onClick={() => move(i, i + 1)} aria-label="Move right">
-                →
-              </button>
-              <button type="button" disabled={busy} onClick={() => remove(image)}>
-                Delete
-              </button>
-            </div>
-          </li>
-        ))}
-      </ol>
-      {product.images.length < MAX_IMAGES && (
-        <label>
-          Add an image <input type="file" accept={ACCEPTED.join(',')} disabled={busy} onChange={upload} />
-        </label>
-      )}
-    </section>
+    <Card>
+      <CardContent className="flex flex-col gap-4">
+        <h4 className="text-base font-medium">
+          Images ({product.images.length} of {MAX_IMAGES})
+        </h4>
+        {error && <ErrorAlert>{error}</ErrorAlert>}
+        <ol className="grid grid-cols-2 gap-3">
+          {product.images.map((image, i) => (
+            <li key={image.id} className="flex flex-col gap-1">
+              <div className="relative">
+                <AuthPicture url={image.url} token={token} className="w-full" />
+                {i === 0 && <Badge className="absolute top-1.5 left-1.5">Cover</Badge>}
+              </div>
+              <div className="flex items-center">
+                <Button type="button" variant="ghost" size="icon-sm" disabled={busy || i === 0} onClick={() => move(i, i - 1)} aria-label="Move left">
+                  <ArrowLeftIcon />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  disabled={busy || i === product.images.length - 1}
+                  onClick={() => move(i, i + 1)}
+                  aria-label="Move right"
+                >
+                  <ArrowRightIcon />
+                </Button>
+                <Button type="button" variant="ghost" size="icon-sm" className="ml-auto" disabled={busy} onClick={() => remove(image)} aria-label="Delete">
+                  <Trash2Icon />
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ol>
+        {product.images.length < MAX_IMAGES && (
+          <label className="flex flex-col gap-2 font-medium">
+            Add an image
+            <Input type="file" accept={ACCEPTED.join(',')} disabled={busy} onChange={upload} />
+          </label>
+        )}
+      </CardContent>
+    </Card>
   )
 }

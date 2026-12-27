@@ -13,10 +13,9 @@ public class SignInTests(MarketplaceFixture fixture) : BrowserTest(fixture)
     {
         await SignInAsync(Accounts.Buyer);
 
-        await Expect(Page.GetByText("Signed in as")).ToBeVisibleAsync();
         await Expect(Page.GetByText("Bea Buyer", new() { Exact = true })).ToBeVisibleAsync();
-        await Expect(Page.GetByText("Platform Operator: no")).ToBeVisibleAsync();
         await Expect(Page.GetByRole(AriaRole.Link, new() { Name = "Open your Shop" })).ToBeVisibleAsync();
+        await Expect(Page.GetByRole(AriaRole.Link, new() { Name = "Platform operations" })).ToHaveCountAsync(0);
     }
 
     // US1 #2
@@ -26,7 +25,8 @@ public class SignInTests(MarketplaceFixture fixture) : BrowserTest(fixture)
         await SignInAsync(Accounts.Operator);
 
         await Expect(Page.GetByText("Olive Operator", new() { Exact = true })).ToBeVisibleAsync();
-        await Expect(Page.GetByText("Platform Operator: yes")).ToBeVisibleAsync();
         await Expect(Page.GetByRole(AriaRole.Link, new() { Name = "Platform operations" })).ToBeVisibleAsync();
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Olive Operator" }).ClickAsync();
+        await Expect(Page.GetByText("Platform Operator", new() { Exact = true })).ToBeVisibleAsync();
     }
 }

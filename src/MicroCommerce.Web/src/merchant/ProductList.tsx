@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
+import { PackageIcon, PlusIcon } from 'lucide-react'
 import { Link } from 'react-router'
+import { toast } from 'sonner'
+import { ButtonLink } from '@/components/button-link'
+import { EmptyState, ErrorAlert, Loading } from '@/components/page'
+import { AuthPicture } from '@/components/picture'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ApiError, getJson, sendJson } from '../api'
-import { useAuthImage } from '../lib/authImage'
 import { errorMessage } from '../lib/forms'
 import { formatPriceRange } from '../lib/price'
 import { useSession } from '../session'
 import { conflictMessages, type MerchantProduct, type MerchantProductSummary, type Page } from './products'
-
-function Cover({ url, token }: { url: string | null; token: string | undefined }) {
-  const src = useAuthImage(url, token)
-  return src ? <img src={src} alt="" width={48} height={48} style={{ objectFit: 'cover' }} /> : <span aria-hidden>▢</span>
-}
 
 /** Every one of the Merchant's own Products, in every status (User Story 2). */
 export function ProductList() {
@@ -31,60 +33,80 @@ export function ProductList() {
       // The list has no version; read the Product's current one first.
       const current = await getJson<MerchantProduct>(`/api/merchant/products/${product.id}`, token)
       await sendJson(`/api/merchant/products/${product.id}/${action}`, { token, body: { version: current.version } })
+      toast.success(`${product.name} is ${action === 'publish' ? 'published' : 'unpublished'}.`)
       load()
     } catch (e) {
       setError(e)
     }
   }
 
-  if (!page) return error ? <p role="alert">{errorMessage(error)}</p> : <p>Loading…</p>
+  if (!page) return error ? <ErrorAlert>{errorMessage(error)}</ErrorAlert> : <Loading />
 
   return (
-    <section>
-      <h3>Products</h3>
-      <p>
-        <Link to="/merchant/products/new">New Product</Link>
-      </p>
+    <section className="flex flex-col gap-4">
+      <header className="flex items-center justify-between">
+        <h3 className="text-lg font-semibold tracking-tight">Products</h3>
+        <ButtonLink to="/merchant/products/new">
+          <PlusIcon /> New Product
+        </ButtonLink>
+      </header>
       {error !== null && (
-        <p role="alert">{error instanceof ApiError && error.type ? (conflictMessages[error.type] ?? errorMessage(error)) : errorMessage(error)}</p>
+        <ErrorAlert>{error instanceof ApiError && error.type ? (conflictMessages[error.type] ?? errorMessage(error)) : errorMessage(error)}</ErrorAlert>
       )}
       {page.items.length === 0 ? (
-        <p>You have no Products yet.</p>
+        <EmptyState icon={<PackageIcon />}>You have no Products yet.</EmptyState>
       ) : (
-        <table>
-          <thead>
-            <tr>
-              <th />
-              <th>Name</th>
-              <th>Status</th>
-              <th>Variants</th>
-              <th>Price</th>
-              <th>Total stock</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead />
+              <TableHead>Name</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="text-right">Variants</TableHead>
+              <TableHead className="text-right">Price</TableHead>
+              <TableHead className="text-right">Total stock</TableHead>
+              <TableHead />
+            </TableRow>
+          </TableHeader>
+          <TableBody className="tabular-nums">
             {page.items.map((p) => (
-              <tr key={p.id}>
-                <td>
-                  <Cover url={p.coverImageUrl} token={token} />
-                </td>
-                <td>
-                  <Link to={`/merchant/products/${p.id}`}>{p.name}</Link>
-                </td>
-                <td>{p.status === 'Removed' ? 'Removed by a Platform Operator' : p.status}</td>
-                <td>{p.variantCount}</td>
-                <td>{formatPriceRange(p.minPrice, p.maxPrice)}</td>
-                <td>{p.totalStock}</td>
-                <td>
-                  {p.status === 'Draft' && <button onClick={() => void changeStatus(p, 'publish')}>Publish</button>}
-                  {p.status === 'Published' && <button onClick={() => void changeStatus(p, 'unpublish')}>Unpublish</button>}
-                </td>
-              </tr>
+              <TableRow key={p.id}>
+                <TableCell className="w-14">
+                  <AuthPicture url={p.coverImageUrl} token={token} className="size-12" />
+                </TableCell>
+                <TableCell>
+                  <Link to={`/merchant/products/${p.id}`} className="font-medium underline-offset-4 hover:underline">
+                    {p.name}
+                  </Link>
+                </TableCell>
+                <TableCell>
+                  <ProductStatus status={p.status} />
+                </TableCell>
+                <TableCell className="text-right">{p.variantCount}</TableCell>
+                <TableCell className="text-right">{formatPriceRange(p.minPrice, p.maxPrice)}</TableCell>
+                <TableCell className="text-right">{p.totalStock}</TableCell>
+                <TableCell className="text-right">
+                  {p.status === 'Draft' && (
+                    <Button size="sm" onClick={() => void changeStatus(p, 'publish')}>
+                      Publish
+                    </Button>
+                  )}
+                  {p.status === 'Published' && (
+                    <Button variant="outline" size="sm" onClick={() => void changeStatus(p, 'unpublish')}>
+                      Unpublish
+                    </Button>
+                  )}
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       )}
     </section>
   )
+}
+
+export function ProductStatus({ status }: { status: MerchantProduct['status'] }) {
+  if (status === 'Removed') return <Badge variant="destructive">Removed by a Platform Operator</Badge>
+  return <Badge variant={status === 'Published' ? 'default' : 'secondary'}>{status}</Badge>
 }
