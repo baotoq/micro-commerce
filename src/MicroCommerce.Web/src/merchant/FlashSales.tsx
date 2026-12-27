@@ -31,7 +31,7 @@ export function FlashSales() {
       {sales?.items.length === 0 && <EmptyState icon={<ZapIcon />}>You have no Flash Sales yet.</EmptyState>}
       <ul className="flex flex-col gap-3">
         {sales?.items.map((sale) => (
-          <li key={sale.id} className="flex flex-col gap-3 rounded-xl border p-4 text-sm">
+          <li key={sale.id} className="flex flex-col gap-3 rounded-4xl bg-card p-6 text-sm shadow-md ring-1 ring-foreground/5 dark:ring-foreground/10">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <Badge variant={sale.status === 'Scheduled' ? 'outline' : 'secondary'} className={cn(sale.status === 'Running' && 'bg-sale text-background')}>
                 {sale.status}

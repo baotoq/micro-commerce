@@ -17,7 +17,7 @@ export function ShopPage() {
 
   return (
     <section className="flex flex-col gap-6">
-      <header className="flex items-center gap-4 rounded-xl bg-muted p-6">
+      <header className="flex items-center gap-4 rounded-4xl bg-muted p-6">
         <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
           <StoreIcon className="size-6" />
         </span>

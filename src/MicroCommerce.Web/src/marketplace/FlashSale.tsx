@@ -14,7 +14,7 @@ export function FlashSale({ sale, clockOffset }: { sale: NonNullable<Marketplace
   const left = timeLeft(sale.endsAt, now + clockOffset)
 
   return (
-    <p className="rounded-lg bg-sale/10 px-3 py-2 text-sm text-sale tabular-nums">
+    <p className="rounded-2xl bg-sale/10 px-4 py-3 text-sm text-sale tabular-nums">
       <ZapIcon className="mr-1.5 inline size-4 align-text-bottom" />
       <strong>Flash Sale</strong> · instead of <s>{formatPrice(sale.normalPrice)}</s> · {sale.remaining} left · {left ? `ends in ${left}` : 'ending…'}
     </p>

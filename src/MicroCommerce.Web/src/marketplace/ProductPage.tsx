@@ -84,7 +84,7 @@ function Product({ product }: { product: ProductDetail }) {
               onValueChange={([value]) => value !== undefined && setSelected(selected.map((s, j) => (j === i ? String(value) : s)))}
             >
               {option.values.map((value) => (
-                <ToggleGroupItem key={value} value={value} className="px-4 aria-pressed:border-primary aria-pressed:bg-primary/10">
+                <ToggleGroupItem key={value} value={value} className="px-4 aria-pressed:border-brand aria-pressed:bg-brand/10">
                   {value}
                 </ToggleGroupItem>
               ))}
@@ -123,7 +123,7 @@ function Gallery({ images, name }: { images: ProductDetail['images']; name: stri
   const [shown, setShown] = useState(0)
   return (
     <div className="flex flex-col gap-3">
-      <Picture src={images[shown]?.url} alt={name} className="w-full rounded-xl" />
+      <Picture src={images[shown]?.url} alt={name} className="w-full rounded-4xl" />
       {images.length > 1 && (
         <div className="flex flex-wrap gap-2">
           {images.map((image, i) => (
@@ -133,7 +133,7 @@ function Gallery({ images, name }: { images: ProductDetail['images']; name: stri
               aria-label={`Show image ${i + 1}`}
               aria-pressed={i === shown}
               onClick={() => setShown(i)}
-              className="rounded-lg ring-offset-2 ring-offset-background outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:ring-2 aria-pressed:ring-primary"
+              className="rounded-2xl ring-offset-2 ring-offset-background outline-none focus-visible:ring-3 focus-visible:ring-ring/30 aria-pressed:ring-2 aria-pressed:ring-brand"
             >
               <Picture src={image.url} className="size-16" />
             </button>

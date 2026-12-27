@@ -38,17 +38,20 @@ export function ProductGrid({ query, categoryId, shopId }: ProductFilter) {
             <Link
               to={`/products/${p.id}`}
               state={fromSearch}
-              className="flex flex-col gap-3 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="flex flex-col gap-3 rounded-3xl outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
             >
-              <div className="relative overflow-hidden rounded-xl">
-                <Picture src={p.coverImageUrl} className={cn('w-full transition-transform duration-300 group-hover:scale-105', !p.available && 'opacity-50')} />
+              <div className="relative overflow-hidden rounded-3xl">
+                <Picture
+                  src={p.coverImageUrl}
+                  className={cn('w-full rounded-none transition-transform duration-300 group-hover:scale-105', !p.available && 'opacity-50')}
+                />
                 {p.onFlashSale && (
-                  <Badge className="absolute top-2 left-2 bg-sale text-background">
+                  <Badge className="absolute top-3 left-3 bg-sale text-background">
                     <ZapIcon /> Flash Sale
                   </Badge>
                 )}
                 {!p.available && (
-                  <Badge variant="secondary" className="absolute top-2 right-2">
+                  <Badge variant="secondary" className="absolute top-3 right-3">
                     Sold out
                   </Badge>
                 )}
@@ -82,7 +85,7 @@ function GridSkeleton() {
     <div className={GRID} aria-busy="true" aria-label="Loading…">
       {Array.from({ length: 8 }, (_, i) => (
         <div key={i} className="flex flex-col gap-3">
-          <Skeleton className="aspect-square w-full rounded-xl" />
+          <Skeleton className="aspect-square w-full rounded-3xl" />
           <Skeleton className="h-4 w-3/4" />
           <Skeleton className="h-4 w-1/3" />
         </div>

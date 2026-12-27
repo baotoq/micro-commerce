@@ -47,7 +47,7 @@ export function Home() {
             </NativeSelectOption>
           ))}
         </NativeSelect>
-        <Button type="submit" className="h-10 px-4">
+        <Button type="submit" size="lg">
           Search
         </Button>
       </form>
