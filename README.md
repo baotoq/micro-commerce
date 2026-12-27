@@ -69,6 +69,20 @@ of the ApiService change it:
 | `Buying:ReservationGrace` | `00:05:00` | How much longer its stock stays held if nothing releases it |
 | `Buying:ShippingFee` | `30000` | The flat Shipping Fee per Merchant |
 
+## Run on Kubernetes
+
+The same AppHost deploys to a local [kind](https://kind.sigs.k8s.io/) cluster, where the API scales from
+2 to 6 copies with load. It needs Docker, `kubectl`, `kind` and Helm 4, and the ports `aspire run` uses
+(5173 and 8080), so stop that first.
+
+```bash
+deploy/cluster.sh          # three nodes, an image registry and metrics-server
+aspire deploy              # builds the images, generates the Helm chart and installs it
+```
+
+Then open <http://localhost:5173>. To put load on it, kill copies and see what survives, follow
+[the quickstart](specs/031-kubernetes-deployment/quickstart.md). `deploy/cluster.sh delete` removes everything.
+
 ## Layout
 
 ```text
@@ -89,6 +103,8 @@ src/
 │   │   └── Catalog/                 # Categories, Products, images, Marketplace, Reservations (own DbContext, schema catalog)
 │   └── Infrastructure/              # Data (EF Core), Messaging (Dapr), Mapping (Mapperly), OpenApi
 └── MicroCommerce.Web/               # React + Vite + TypeScript (pnpm)
+
+deploy/                              # local Kubernetes cluster (kind) and a load generator
 
 tests/
 ├── MicroCommerce.UnitTests/         # no infrastructure
@@ -114,7 +130,7 @@ dotnet ef migrations add <Name> --context CatalogDbContext  -o Features/Catalog/
 | Suite | Covers | Needs |
 |-------|--------|-------|
 | `tests/MicroCommerce.UnitTests` | Domain rules, validators, the Mapperly response mappings, request context, exception handling, activities with NSubstitute doubles, and the workflow on Temporal's time-skipping test server | No database, container or running service. The Temporal test server binary is downloaded on first use and cached. |
-| `tests/MicroCommerce.FunctionalTests` | Every endpoint in process (FastEndpoints.Testing) with signed test tokens: success, validation, 401 and 403. Also the inbox de-duplication, and the workflow against a real Temporal server | A container runtime (Testcontainers: PostgreSQL, Temporal and Azurite) |
+| `tests/MicroCommerce.FunctionalTests` | Every endpoint in process (FastEndpoints.Testing) with signed test tokens: success, validation, 401 and 403. Also the inbox de-duplication, and the workflow against a real Temporal server. Also the Helm chart that `aspire deploy` installs | A container runtime (Testcontainers: PostgreSQL, Temporal and Azurite) |
 | `tests/MicroCommerce.IntegrationTests` | The whole AppHost (Aspire.Hosting.Testing): every resource healthy, real Keycloak tokens against `/api/me`, the sample process end to end through the real Dapr sidecar, and an API restart while a process or a Checkout waits | A container runtime and the Dapr CLI (`dapr init --slim`) |
 | `src/MicroCommerce.Web` (Vitest) | The home page signed out, signed in, and with the API unreachable; the Variant grid, price, image order and authenticated image helpers | Nothing |
 
