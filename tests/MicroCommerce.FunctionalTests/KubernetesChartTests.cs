@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 
 namespace MicroCommerce.FunctionalTests;
 
@@ -8,6 +9,8 @@ namespace MicroCommerce.FunctionalTests;
 /// </summary>
 public class KubernetesChartTests : IAsyncLifetime
 {
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
+
     private readonly string _output = Directory.CreateTempSubdirectory("marketplace-chart-").FullName;
 
     public async ValueTask InitializeAsync()
@@ -78,11 +81,29 @@ public class KubernetesChartTests : IAsyncLifetime
         secrets.Split('\n').Where(l => l.StartsWith("    ")).ShouldAllBe(l => l.EndsWith("\"\""));
     }
 
+    // 036 FR-004: with GitOps, Terraform creates the Secrets that the chart would otherwise bring.
+    [Fact]
+    public void Terraform_creates_every_secret_the_chart_expects()
+    {
+        var expected = Directory.GetFiles(Path.Combine(_output, "templates"), "secrets.yaml", SearchOption.AllDirectories)
+            .Select(File.ReadAllText)
+            .SelectMany(s => Keys(s.Split("stringData:")[1], "^  (\\w+):").Select(key => $"{Keys(s, "^  name: \"(.+)\"").Single()}/{key}"));
+
+        var terraform = File.ReadAllText(Path.GetFullPath("../../../../../deploy/terraform/secrets.tf", AppContext.BaseDirectory));
+        var created = Regex.Matches(terraform, @"^    ([\w-]+-secrets) = \{\r?\n(.*?)^    \}", RegexOptions.Multiline | RegexOptions.Singleline, Timeout)
+            .SelectMany(m => Keys(m.Groups[2].Value, @"^      (\w+)\s+=").Select(key => $"{m.Groups[1].Value}/{key}"));
+
+        created.ShouldBe(expected, ignoreOrder: true);
+    }
+
     public ValueTask DisposeAsync()
     {
         Directory.Delete(_output, recursive: true);
         return ValueTask.CompletedTask;
     }
+
+    private static IEnumerable<string> Keys(string text, string pattern) =>
+        Regex.Matches(text, pattern, RegexOptions.Multiline, Timeout).Select(m => m.Groups[1].Value);
 
     private string Read(params string[] files) =>
         string.Concat(files.Select(f => Path.Combine(_output, f)).Where(File.Exists).Select(File.ReadAllText));

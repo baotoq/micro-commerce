@@ -1,6 +1,6 @@
 <!--
 Sync Impact Report
-- Version: 1.9.0 → 1.10.0 (MINOR: OpenTelemetry joins the approved stack, now in the browser too)
+- Version: 1.11.0 → 1.12.0 (MINOR: OpenTelemetry joins the approved stack, now in the browser too). 1.10.0 was kept for this and never used.
 - Why: traces ended at workflows and didn't reach the browser (035), requested on 2026-12-27.
 - Templates: none affected.
 -->
@@ -121,7 +121,8 @@ The approved stack. Changing an item here is a constitution amendment.
   treated as errors.
 - **Local orchestration**: .NET Aspire. One AppHost command starts every component.
 - **Cluster deployment**: Kubernetes with Helm, generated from the AppHost by Aspire. Local clusters (kind)
-  only, until a spec justifies more.
+  only, until a spec justifies more. Terraform creates the cluster, and Argo CD deploys to it what the `gitops`
+  branch says. GitHub Actions writes that branch and pushes the images to GHCR; it has no access to a cluster.
 - **Backend operations**: FastEndpoints, with validators in the endpoint's file and ProblemDetails
   errors. OpenAPI is browsable through Scalar.
 - **Persistence**: EF Core on PostgreSQL. Schema changes go through migrations.
@@ -168,4 +169,4 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Compliance**: `/speckit-plan` runs the Constitution Check gate. `/speckit-analyze` flags
   violations in spec, plan and tasks. Code review confirms them before merge.
 
-**Version**: 1.10.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-27
+**Version**: 1.12.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-27

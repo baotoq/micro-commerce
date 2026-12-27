@@ -21,6 +21,8 @@ namespace MicroCommerce.ApiService.Infrastructure.Data;
 [EfCoreConverter<Domain.Catalog.ProductImageId>]
 [EfCoreConverter<Domain.Catalog.FlashSaleId>]
 [EfCoreConverter<Domain.Catalog.Money>]
+[EfCoreConverter<Domain.Buying.VoucherId>]
+[EfCoreConverter<Domain.Buying.VoucherCode>]
 [EfCoreConverter<Domain.Traffic.ProductViewId>]
 [EfCoreConverter<Domain.Traffic.ProductSearchId>]
 [EfCoreConverter<Domain.Traffic.SearchKeyword>]

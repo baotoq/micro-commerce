@@ -12,7 +12,7 @@ namespace MicroCommerce.AppHost;
 /// </summary>
 internal static class KubernetesDeployment
 {
-    // deploy/kind.yaml maps these node ports to localhost:5173 and localhost:8080, the addresses the
+    // deploy/terraform/kind.tf maps these node ports to localhost:5173 and localhost:8080, the addresses the
     // Keycloak realm and the web app's .env.production expect.
     private const int WebNodePort = 30173;
     private const int KeycloakNodePort = 30080;
@@ -82,7 +82,8 @@ internal static class KubernetesDeployment
         EndpointReference? telemetry = null;
         k8s.WithDashboard(dashboard => telemetry = dashboard.GetEndpoint("otlp-http"));
 
-        // The registry that deploy/cluster.sh starts next to the cluster.
+        // The registry that Terraform starts next to the cluster. Only `aspire deploy` pushes there: images for
+        // Argo CD come from GHCR (036).
 #pragma warning disable ASPIRECOMPUTE003 // Container registries are experimental
         var registry = builder.AddContainerRegistry("registry", "localhost:5001");
         api.WithContainerRegistry(registry);

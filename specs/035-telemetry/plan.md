@@ -49,6 +49,6 @@ what the browser code sends to a collector. The chart test covers the address on
 | **V. Durable and Idempotent** | Repeated work counts once. | Pass |
 | **VI. Observable Behaviour** | No secrets or personal data: FR-001 has tests. | Pass |
 | **VII. Simplicity and Deliberate Dependencies** | The owner asked for these four. | Pass |
-| **Technology Constraints** | OpenTelemetry wasn't named in the approved stack. | Amendment 1.10.0 in this change |
+| **Technology Constraints** | OpenTelemetry wasn't named in the approved stack. | Amendment 1.12.0 in this change |
 
 I isn't affected: the metrics use the glossary's terms.

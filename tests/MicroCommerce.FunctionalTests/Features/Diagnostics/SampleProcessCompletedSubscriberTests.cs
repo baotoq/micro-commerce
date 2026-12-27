@@ -112,8 +112,10 @@ public class SampleProcessCompletedSubscriberTests(ApiFixture App) : TestBase<Ap
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
+    // Only the inbox: other test classes cause database errors of their own at the same time.
     private int DatabaseErrorCount() =>
-        App.Logs.Entries.Count(e => e.Level >= LogLevel.Error && e.Category.StartsWith("Microsoft.EntityFrameworkCore"));
+        App.Logs.Entries.Count(e =>
+            e.Level >= LogLevel.Error && e.Category.StartsWith("Microsoft.EntityFrameworkCore") && e.Message.Contains("processed_events"));
 
     private async Task<int> InboxRowsAsync(string messageId, CancellationToken ct)
     {

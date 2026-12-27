@@ -89,19 +89,30 @@ A Merchant schedules a Flash Sale under **Merchant Centre › Flash Sales**. It 
 clock, and Product pages that are already open show the price, the countdown and what is left without a
 reload.
 
+A Merchant creates Vouchers under **Merchant Centre › Vouchers** and hands out their codes. A Buyer types one
+at Checkout, at most one per Shop.
+
 ## Run on Kubernetes
 
-The same AppHost deploys to a local [kind](https://kind.sigs.k8s.io/) cluster, where the API scales from
-2 to 6 copies with load. It needs Docker, `kubectl`, `kind` and Helm 4, and the ports `aspire run` uses
-(5173 and 8080), so stop that first.
+The same AppHost also runs on a local [kind](https://kind.sigs.k8s.io/) cluster, where the API scales from 2 to 6 copies
+with load. Git decides what runs there: after a merge to `master`, the Deliver workflow pushes the images to GHCR and the
+generated Helm chart to the `gitops` branch, and [Argo CD](https://argo-cd.readthedocs.io/) in the cluster deploys it.
+
+It needs Docker, Terraform 1.11 or later and `kubectl`, and the ports `aspire run` uses (5173 and 8080), so stop
+that first.
 
 ```bash
-deploy/cluster.sh          # three nodes, an image registry and metrics-server
-aspire deploy              # builds the images, generates the Helm chart and installs it
+terraform -chdir=deploy/terraform init
+terraform -chdir=deploy/terraform apply                      # the cluster, Argo CD and the Marketplace
+terraform -chdir=deploy/terraform output account_passwords   # to sign in
 ```
 
-Then open <http://localhost:5173>. To put load on it, kill copies and see what survives, follow
-[the quickstart](specs/031-kubernetes-deployment/quickstart.md). `deploy/cluster.sh delete` removes everything.
+Then open <http://localhost:5173>, or Argo CD at <http://localhost:8081>. [The quickstart](specs/036-gitops/quickstart.md)
+shows how to roll back and how to try work that isn't merged with `aspire deploy`. To put load on it, kill copies and see
+what survives, follow [031's quickstart](specs/031-kubernetes-deployment/quickstart.md) from scenario 2.
+`terraform -chdir=deploy/terraform destroy` removes everything.
+
+A Secret added to the AppHost also goes in `deploy/terraform/secrets.tf`; a test fails until it does.
 
 The cluster has no ClickHouse, so the Traffic Overview reports itself as unavailable there.
 
@@ -122,7 +133,7 @@ src/
 ├── MicroCommerce.ApiService/
 │   ├── Features/                    # vertical slices: endpoints, validators, workflows, handlers
 │   │   ├── Accounts/                # Merchants (own DbContext, schema accounts)
-│   │   ├── Buying/                  # Carts, Checkouts, Payments and Refunds (own DbContext, schema buying)
+│   │   ├── Buying/                  # Carts, Checkouts, Vouchers, Payments and Refunds (own DbContext, schema buying)
 │   │   ├── Catalog/                 # Categories, Products, images, Marketplace, Reservations, Flash Sales (own DbContext, schema catalog)
 │   │   ├── SimulatedProvider/       # stands in for a payment provider; development only
 │   │   └── Traffic/                 # Product views, searches, Traffic Overview (own DbContext, schema traffic)
@@ -130,12 +141,13 @@ src/
 └── MicroCommerce.Web/               # React + Vite + TypeScript (pnpm), Tailwind CSS
     └── src/components/              # shared components; ui/ holds shadcn/ui's
 
-deploy/                              # local Kubernetes cluster (kind) and a load generator
+deploy/                              # Terraform for the local cluster (kind) with Argo CD, chart rendering, a load generator
 
 tests/
 ├── MicroCommerce.UnitTests/         # no infrastructure
 ├── MicroCommerce.FunctionalTests/   # API in process, Testcontainers
 ├── MicroCommerce.IntegrationTests/  # whole AppHost, Aspire.Hosting.Testing
+├── MicroCommerce.E2ETests/          # whole AppHost in a real browser, Playwright
 └── load/                            # k6
 ```
 
@@ -181,17 +193,35 @@ background read can't change the version below the edits. Tests render with `ren
 | `tests/MicroCommerce.UnitTests` | Domain rules, validators, the Mapperly response mappings, request context, exception handling, activities with NSubstitute doubles, and the workflow on Temporal's time-skipping test server | No database, container or running service. The Temporal test server binary is downloaded on first use and cached. |
 | `tests/MicroCommerce.FunctionalTests` | Every endpoint in process (FastEndpoints.Testing) with signed test tokens: success, validation, 401 and 403. Also the inbox de-duplication, and the workflow against a real Temporal server. Also the Helm chart that `aspire deploy` installs | A container runtime (Testcontainers: PostgreSQL, ClickHouse, Temporal and Azurite) |
 | `tests/MicroCommerce.IntegrationTests` | The whole AppHost (Aspire.Hosting.Testing): every resource healthy, real Keycloak tokens against `/api/me`, the sample process end to end through the real Dapr sidecar, and an API restart while a process or a Checkout waits | A container runtime and the Dapr CLI (`dapr init --slim`) |
+| `tests/MicroCommerce.E2ETests` | What a person does in Chromium against the whole AppHost: sign-in and passkeys, a Buyer's browsing, Cart and Checkout, a Merchant's Shop, Products, Flash Sales, Vouchers and Traffic Overview, and the Platform Operator area | What the integration tests need, and port 5174 free. Chromium downloads itself on the first run |
 | `src/MicroCommerce.Web` (Vitest) | The home page signed out, signed in, and with the API unreachable; the theme and the Category dialogs; the Variant grid, price, image order and authenticated image helpers | Nothing |
 
 ```bash
 dotnet test --solution MicroCommerce.slnx             # every .NET suite
 dotnet test --project tests/MicroCommerce.UnitTests   # unit tests only
+dotnet test --project tests/MicroCommerce.E2ETests    # browser tests only
 pnpm --dir src/MicroCommerce.Web test                 # web app unit tests
 ```
 
 Integration tests start the AppHost with `--EphemeralResources=true`: they use throwaway containers
 on random ports and random seeded passwords, and remove everything when the run ends. They never
 touch your dev containers or data.
+
+### Browser tests
+
+They run next to your own `aspire run`, with their own throwaway containers. Run one journey (`SignIn`, `Buyer`,
+`Merchant` or `PlatformOperator`) or one test, and set `HEADED=1` to watch the browser:
+
+```bash
+dotnet test --project tests/MicroCommerce.E2ETests -- --filter-trait "Journey=Merchant"
+HEADED=1 dotnet test --project tests/MicroCommerce.E2ETests -- --filter-method "*A_merchant_publishes_a_product*"
+```
+
+The HTML report is in `TestResults/`. A failed test also leaves a screenshot and a trace in `TestResults/e2e/`, which
+the report names. Replay a trace with `npx playwright show-trace <zip>`. Tokens are removed from it, and it never
+contains a password.
+
+### Performance checks
 
 The performance checks (Marketplace with 10,000 Products, Cart and placement with 50 lines) are explicit
 tests, so they only run when asked for. So is the one that pays 1,000 Checkouts at random and compares the money:

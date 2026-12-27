@@ -18,6 +18,20 @@ export type CartLine = {
 
 export type Cart = { lines: CartLine[]; itemsTotal: number; shippingTotal: number; total: number }
 
+export type VoucherChoice = { merchantId: string; code: string }
+
+/** Why a Voucher can't be used. */
+export type VoucherRefusal = 'Unknown' | 'NotStarted' | 'Ended' | 'UsedUp' | 'AlreadyUsed' | 'BelowMinimum'
+
+/** What the Cart would cost with some Vouchers. The minimum is there only when it isn't reached. */
+export type CheckoutPreview = {
+  itemsTotal: number
+  discountTotal: number
+  shippingTotal: number
+  total: number
+  vouchers: { merchantId: string; code: string; discount: number; reason: VoucherRefusal | null; minimumSpend: number | null }[]
+}
+
 export type DeliveryAddress = { recipientName: string; phone: string; street: string; ward: string; province: string }
 
 export type OrderLine = {
@@ -39,9 +53,18 @@ export type Checkout = {
   paidAt: string | null
   deliveryAddress: DeliveryAddress
   itemsTotal: number
+  discountTotal: number
   shippingTotal: number
   total: number
-  merchants: { merchantId: string; shopName: string; subtotal: number; shippingFee: number; lines: OrderLine[] }[]
+  merchants: {
+    merchantId: string
+    shopName: string
+    subtotal: number
+    voucherCode: string | null
+    discount: number
+    shippingFee: number
+    lines: OrderLine[]
+  }[]
   /** Oldest first. */
   attempts: { id: string; status: 'InProgress' | 'Succeeded' | 'Failed' | 'Abandoned'; startedAt: string }[]
   refunds: { id: string; amount: number; cause: RefundCause; requestedAt: string; completedAt: string | null }[]

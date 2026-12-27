@@ -16,6 +16,8 @@ public class BuyingDbContext(DbContextOptions<BuyingDbContext> options) : DbCont
 
     public DbSet<Checkout> Checkouts => Set<Checkout>();
 
+    public DbSet<Voucher> Vouchers => Set<Voucher>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);

@@ -23,6 +23,9 @@ public static class Problems
     public const string CheckoutOpen = "checkout-open";
     public const string CheckoutTotalChanged = "checkout-total-changed";
     public const string CheckoutUnavailable = "checkout-unavailable";
+    public const string VoucherCodeTaken = "voucher-code-taken";
+    public const string VoucherVersionConflict = "voucher-version-conflict";
+    public const string VouchersNotUsable = "vouchers-not-usable";
     public const string CheckoutPaid = "checkout-paid";
     public const string CheckoutExpired = "checkout-expired";
     public const string PaymentUnavailable = "payment-unavailable";
@@ -47,6 +50,9 @@ public static class Problems
         [CartEmpty] = "The Cart is empty.",
         [CartLinesNotBuyable] = "Some Cart lines can't be bought. Review the Cart and try again.",
         [CheckoutOpen] = "This Account already has a Checkout awaiting payment.",
+        [VoucherCodeTaken] = "Another of your Vouchers has that code.",
+        [VoucherVersionConflict] = "The Voucher changed since it was read. Reload and try again.",
+        [VouchersNotUsable] = "A Voucher can't be used. Remove it and try again.",
         [CheckoutTotalChanged] = "The total changed. Review the Cart and try again.",
         [CheckoutPaid] = "This Checkout is already Paid.",
         [CheckoutExpired] = "The payment window has closed, so this Checkout can't be paid any more.",

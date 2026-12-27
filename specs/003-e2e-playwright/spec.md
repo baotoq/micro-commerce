@@ -290,9 +290,11 @@ names the failing step and includes a screenshot and a step-by-step record for t
 - **Starting the Marketplace**: The suite reuses the local orchestration's existing throwaway mode
   (ephemeral resources with fixed ports for browser sign-in), the same way the integration tests
   start the Marketplace.
-- **Journeys covered**: Only what exists today: browser sign-in (feature 001) and the Product catalog
-  (feature 002). Cart, Checkout, Payment and Orders do not exist yet; each later feature adds its own
-  browser tests.
+- **Journeys covered**: Browser sign-in (feature 001) and the Product catalog (feature 002), as this spec
+  lists them. Each later feature adds its own browser tests. On 2026-12-27 the suite caught up with the
+  features built since: Cart (006), Reservations (007), Checkout (008), Flash Sales (022), passkeys (029),
+  the Traffic Overview (030) and the theme choice (032). The mapping is in
+  [data-model.md](data-model.md#browser-test--scenario-mapping).
 - **Browser scope**: One desktop browser engine at a desktop window size. Other browsers, mobile
   sizes, visual comparison against reference screenshots, accessibility audits and performance
   measurement are out of scope.

@@ -56,10 +56,26 @@ SC-003's 100% mapping is checked.
 | `Merchant` | US3 #1–#5 | `MerchantSellingTests` |
 | `PlatformOperator` | US4 #1–#3 | `PlatformOperatorTests` |
 
+Later features, by the spec that defines the scenario:
+
+| Journey trait | Spec scenarios | Test class |
+|---------------|----------------|-----------|
+| `Buyer` | 006 US1 #1–#3 and #5, US2 #1–#3, US3 #1–#5 | `BuyerCartTests` |
+| `Buyer` | 006 US1 #4; 008 US1 #1 | `BuyerCheckoutTests` |
+| `Buyer` | 008 US1 #1–#3, US2 #1–#4, US3 #1 and #3, US4 #1–#2 | `CheckoutRulesTests` |
+| `Merchant` | 007: the reserved stock a Merchant sees | `MerchantSellingTests` |
+| `Merchant` | 022 US1 #1, #2 and #4, US2 #3, FR-003, and paying the total after the discount | `VoucherTests` |
+| `Merchant` | 022 US3 #1 | `FlashSaleTests` |
+| `Merchant` | 022 US3 #2–#4, the limit per Account and overlaps | `FlashSaleRulesTests` |
+| `SignIn` | 029 US1 #1–#2, US2 #1 | `PasskeyTests` |
+| `Merchant` | 030 US1 #1–#4, US2 #1–#2, US3 #1–#3 | `TrafficTests` |
+
+008 US3 #2 (an API restart during the payment window) stays in the integration tests, because it needs no browser.
+
 ## Failure evidence
 
 | Artefact | Path | Kept when |
 |----------|------|-----------|
-| Screenshot (full page) | `tests/MicroCommerce.E2ETests/bin/**/TestResults/e2e/<Class>.<Method>.png` | Test failed |
-| Trace (replayable steps) | `…/TestResults/e2e/<Class>.<Method>.zip` | Test failed; starts after sign-in |
-| HTML and TRX report | `…/TestResults/` | Every run |
+| Screenshot (full page) | `TestResults/e2e/<Class>.<Method>.png` in the repository root | Test failed |
+| Trace (replayable steps) | `TestResults/e2e/<Class>.<Method>.zip` | Test failed; starts after sign-in |
+| HTML and TRX report | `TestResults/` | Every run |
