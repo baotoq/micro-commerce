@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { getJson } from '../api'
 import { errorMessage } from '../lib/forms'
 import { formatPriceRange } from '../lib/price'
+import type { FromSearch } from '../lib/traffic'
 import type { Page, ProductCard } from './types'
 
 const PAGE_SIZE = 20
@@ -38,13 +39,14 @@ export function ProductGrid({ query, categoryId, shopId }: { query?: string; cat
   if (!result) return <p>Loading…</p>
   if (result.items.length === 0) return <p>No Products found.</p>
 
+  const fromSearch: FromSearch = query ? { searchQuery: query } : null
   const pages = Math.max(1, Math.ceil(result.totalCount / result.pageSize))
   return (
     <>
       <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '1rem' }}>
         {result.items.map((p) => (
           <li key={p.id}>
-            <Link to={`/products/${p.id}`}>
+            <Link to={`/products/${p.id}`} state={fromSearch}>
               {p.coverImageUrl ? (
                 <img src={p.coverImageUrl} alt="" width={180} height={180} style={{ objectFit: 'cover' }} />
               ) : (

@@ -23,6 +23,7 @@
   </ItemGroup>
 
   <ItemGroup Label="API">
+    <PackageVersion Include="ClickHouse.Driver" Version="1.7.0" />
     <PackageVersion Include="FastEndpoints" Version="9.0.0" />
     <PackageVersion Include="FastEndpoints.OpenApi" Version="9.0.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.1" />

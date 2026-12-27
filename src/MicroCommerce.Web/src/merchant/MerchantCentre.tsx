@@ -3,8 +3,9 @@ import { useSession } from '../session'
 import { ProductForm } from './ProductForm'
 import { ProductList } from './ProductList'
 import { ShopProfile } from './ShopProfile'
+import { TrafficOverview } from './TrafficOverview'
 
-/** The Merchant Centre: the signed-in Account's own Shop and Products. */
+/** The Merchant Centre: the signed-in Account's own Shop, Products and traffic. */
 export function MerchantCentre() {
   const { token, me } = useSession()
 
@@ -16,13 +17,15 @@ export function MerchantCentre() {
     <section>
       <h2>Merchant Centre: {me.merchant.shopName}</h2>
       <nav>
-        <Link to="/merchant">Products</Link> · <Link to="/merchant/shop">Shop profile</Link> ·{' '}
+        <Link to="/merchant">Products</Link> · <Link to="/merchant/traffic">Traffic</Link> ·{' '}
+        <Link to="/merchant/shop">Shop profile</Link> ·{' '}
         <Link to={`/shops/${me.merchant.merchantId}`}>View Shop page</Link>
       </nav>
       <Routes>
         <Route index element={<ProductList />} />
         <Route path="products/new" element={<ProductForm />} />
         <Route path="products/:id" element={<ProductForm key="edit" />} />
+        <Route path="traffic" element={<TrafficOverview />} />
         <Route path="shop" element={<ShopProfile />} />
       </Routes>
     </section>

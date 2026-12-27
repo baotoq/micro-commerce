@@ -89,6 +89,40 @@ var api = builder.AddDotnetProject("apiservice", "../MicroCommerce.ApiService/Mi
     .WithEnvironment("Authentication__Schemes__Bearer__Authority", keycloakIssuer)
     .WaitFor(keycloak);
 
+// The Traffic Overview's figures (constitution 1.6.0). ClickHouse subscribes to PostgreSQL itself, with the
+// address and credentials below; the API tells it which tables (TrafficReplication). Local runs only: the
+// bind mounts can't be published, and without ClickHouse only the Traffic Overview is unavailable.
+if (!publishing)
+{
+    // Logical replication feeds ClickHouse (030 research R1). The limit keeps a ClickHouse that is gone for
+    // long from filling the disk with WAL: it loses its replication slot instead (R2).
+    postgres.WithArgs("-c", "wal_level=logical", "-c", "max_slot_wal_keep_size=1GB");
+
+    var clickhousePassword = AddSecret("clickhouse-password");
+    var postgresEndpoint = postgres.GetEndpoint("tcp");
+    var clickhouse = builder.AddContainer("clickhouse", "clickhouse/clickhouse-server", "26.12.8.12")
+        .WithHttpEndpoint(targetPort: 8123, name: "http")
+        .WithHttpHealthCheck("/ping")
+        .WithBindMount("./ClickHouse/marketplace-postgres.xml", "/etc/clickhouse-server/config.d/marketplace-postgres.xml", isReadOnly: true)
+        .WithBindMount("./ClickHouse/traffic-user.xml", "/etc/clickhouse-server/users.d/traffic-user.xml", isReadOnly: true)
+        .WithEnvironment("CLICKHOUSE_USER", "traffic")
+        .WithEnvironment("CLICKHOUSE_PASSWORD", clickhousePassword)
+        .WithEnvironment("MC_POSTGRES_HOST", postgresEndpoint.Property(EndpointProperty.Host))
+        .WithEnvironment("MC_POSTGRES_PORT", postgresEndpoint.Property(EndpointProperty.Port))
+        .WithEnvironment("MC_POSTGRES_DATABASE", db.Resource.DatabaseName)
+        .WithEnvironment("MC_POSTGRES_USER", "postgres")
+        .WithEnvironment("MC_POSTGRES_PASSWORD", postgres.Resource.PasswordParameter);
+    if (!ephemeral)
+    {
+        clickhouse.WithVolume("clickhouse-data", "/var/lib/clickhouse").WithLifetime(ContainerLifetime.Persistent);
+    }
+
+    // No WaitFor: the API starts without ClickHouse and keeps trying to reach it.
+    var clickhouseHttp = clickhouse.GetEndpoint("http");
+    api.WithEnvironment("ConnectionStrings__clickhouse", ReferenceExpression.Create(
+        $"Host={clickhouseHttp.Property(EndpointProperty.Host)};Port={clickhouseHttp.Property(EndpointProperty.Port)};Username=traffic;Password={clickhousePassword};Timeout=5"));
+}
+
 var web = builder.AddViteApp("web", "../MicroCommerce.Web")
     .WithPnpm()
     .WithReference(api)

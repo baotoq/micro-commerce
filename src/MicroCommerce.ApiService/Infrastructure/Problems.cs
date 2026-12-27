@@ -1,7 +1,7 @@
 namespace MicroCommerce.ApiService.Infrastructure;
 
 /// <summary>
-/// The 409 and 403 problems the contract names. Each carries a <c>type</c> the web app branches on
+/// The 409, 403 and 503 problems the contract names. Each carries a <c>type</c> the web app branches on
 /// (contracts/http-api.md, "Conflict types").
 /// </summary>
 public static class Problems
@@ -22,6 +22,7 @@ public static class Problems
     public const string CheckoutTotalChanged = "checkout-total-changed";
     public const string CheckoutUnavailable = "checkout-unavailable";
     public const string MerchantRequired = "merchant-required";
+    public const string TrafficUnavailable = "traffic-unavailable";
 
     private static readonly Dictionary<string, string> Titles = new()
     {
@@ -58,4 +59,11 @@ public static class Problems
             statusCode: StatusCodes.Status403Forbidden,
             title: "Open a Merchant to use the Merchant Centre.",
             type: MerchantRequired);
+
+    /// <summary>A 503 while the Traffic Overview's figures can't be read (030 FR-009).</summary>
+    public static IResult TrafficUnavailableResult() =>
+        TypedResults.Problem(
+            statusCode: StatusCodes.Status503ServiceUnavailable,
+            title: "Traffic figures aren't available right now. Try again in a moment.",
+            type: TrafficUnavailable);
 }
