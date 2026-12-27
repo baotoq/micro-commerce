@@ -7,8 +7,7 @@
 One plan for three specs: a Cart is of no use without a Checkout, and Reservations have no caller
 without one. Not built here, because nothing calls it yet:
 
-- Confirming a Reservation (007 FR-006): with Payment, 009.
-- Releasing or consuming one Merchant's lines (007 FR-007 in part, FR-008): with Orders, 010.
+- Consuming a Paid Checkout's Reservations (007 FR-006, FR-008): see the [007 plan](../007-stock-reservations/plan.md).
 - Suspended Merchants (005 isn't built). `Visibility.VisibleToBuyers` is the one place for that rule, and
   Cart and placement already go through it.
 

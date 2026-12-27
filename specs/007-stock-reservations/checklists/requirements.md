@@ -31,6 +31,6 @@
 
 ## Notes
 
-- Follows issue #147. Consuming on shipping was added so the whole life of a Reservation is defined
-  here.
+- Follows issue #147. Consuming was added so the whole life of a Reservation is defined here. Since
+  2026-12-27 it happens on payment instead of on shipping.
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`

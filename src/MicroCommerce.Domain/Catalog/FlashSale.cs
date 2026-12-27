@@ -8,7 +8,7 @@ public sealed record FlashSaleOfferSpec(VariantId VariantId, Money NormalPrice, 
 
 /// <summary>
 /// A lower price for some of one Merchant's Variants, for a set time and number of units (022 FR-008).
-/// It starts and ends by the clock alone. The units sold are the Reservations made at its price, so an
+/// It starts and ends by the clock alone. The units sold are the Reservations made at its price, held or paid, so an
 /// expired Checkout gives them back without this aggregate changing (022 FR-011).
 /// </summary>
 public sealed class FlashSale : AggregateRoot<FlashSaleId>

@@ -45,14 +45,14 @@ held.
 
 ### User Story 2 - A Reservation ends (Priority: P1)
 
-A Reservation is released when its Checkout expires or its Order is cancelled, and consumed when its
-Order ships. One that was never paid for stops counting by itself.
+A Reservation is released when its Checkout expires, and consumed when its Checkout is Paid. One that was
+never paid for stops counting by itself.
 
 **Why this priority**: Stock that is never given back is lost to the Merchant.
 
 **Independent Test**: Reserve units and let the deadline pass without any further action. Confirm
-that Availability recovers. Then reserve, confirm for a paid Checkout, and check it no longer
-lapses.
+that Availability recovers. Then reserve, consume for a paid Checkout, and check that stock dropped by
+the quantity and Availability did not change.
 
 **Acceptance Scenarios**:
 
@@ -60,10 +60,10 @@ lapses.
    quantity.
 2. **Given** a Reservation whose Checkout was never paid, **When** its deadline passes, **Then** it
    no longer reduces Availability, even if nothing released it.
-3. **Given** a Reservation whose Checkout is Paid, **When** the deadline passes, **Then** it still
-   holds.
-4. **Given** a paid Checkout's Reservation, **When** the Order with those units ships, **Then**
-   stock drops by the quantity and the Reservation ends, leaving Availability unchanged.
+3. **Given** a Checkout Paid in time, **When** that is handled only after the Reservation's deadline,
+   **Then** its units still leave stock.
+4. **Given** an active Reservation, **When** its Checkout is Paid, **Then** stock drops by the quantity
+   and the Reservation ends, leaving Availability unchanged.
 5. **Given** a Reservation that already ended, **When** it is released or consumed again, **Then**
    nothing changes.
 
@@ -100,8 +100,10 @@ that the Merchant sees the stock and the reserved quantity.
 - Two Checkouts reserve the same Variants in a different order. Both finish; neither blocks the
   other forever.
 - Stock is lowered below what is reserved. Availability is 0, never negative.
-- An Order ships after stock was lowered below its quantity. Stock becomes 0, never negative.
-- A Merchant saves stock at the same moment an Order ships. Neither change is lost.
+- A Checkout is Paid after stock was lowered below its quantity. Stock becomes 0, never negative.
+- A Merchant saves stock at the same moment a Checkout is Paid. Neither change is lost: a Merchant who read
+  the stock before the sale is asked to reload.
+- Units bought in a Flash Sale stay counted as sold, and against the Account's limit, once they are Paid.
 
 ## Requirements *(mandatory)*
 
@@ -117,13 +119,12 @@ that the Merchant sees the stock and the reserved quantity.
   0.
 - **FR-005**: A Reservation MUST be active until it is released, consumed or, while its Checkout is
   not Paid, its deadline passes.
-- **FR-006**: Confirming a Reservation for a Paid Checkout MUST remove its deadline.
-- **FR-007**: Releasing MUST return the units to Availability. Releasing MUST be possible for one
-  Merchant's lines without touching the rest of the Checkout.
-- **FR-008**: Consuming MUST lower stock by the reserved quantity and end the Reservation. It MUST
-  also be possible for one Merchant's lines alone.
+- **FR-006**: A Paid Checkout's Reservations MUST be consumed, also when their deadline has passed
+  meanwhile.
+- **FR-007**: Releasing MUST return the units to Availability.
+- **FR-008**: Consuming MUST lower stock by the reserved quantity and end the Reservation.
 - **FR-009**: Repeating any of these operations MUST have no further effect.
-- **FR-010**: Reserving MUST NOT change stock. Only shipping and the Merchant do.
+- **FR-010**: Reserving MUST NOT change stock. Only a Paid Checkout and the Merchant do.
 - **FR-011**: Reservations MUST NOT prevent a Merchant from editing a Product, its Variants or
   stock.
 - **FR-012**: Browsing, Product pages, Shop pages and the Cart MUST use Availability as defined
@@ -151,7 +152,8 @@ that the Merchant sees the stock and the reserved quantity.
 
 - **Earlier design**: The rules follow issue #147 and the earlier decision that the Catalog owns
   stock and Reservations.
-- **Consuming**: Issue #147 left it to shipping. It is specified here so the life of a Reservation
-  is defined in one place; feature 010 is the first to use it.
-- **Out of scope**: Placing a Checkout (008), shipping and cancelling (010).
+- **Consuming** (changed on 2026-12-27): First specified for when the Order ships. Now it happens when the
+  Checkout is Paid, so that stock is right before shipping exists. An Order cancelled before shipping
+  must therefore put its units back into stock (010), since there is no Reservation left to release.
+- **Out of scope**: Placing a Checkout (008), paying (009), shipping and cancelling (010).
 - **Dependencies**: Feature 006, so that the Cart follows Availability.

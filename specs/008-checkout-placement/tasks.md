@@ -11,6 +11,6 @@
 - [x] T009 AppHost test: a Checkout expires after an API restart
 - [x] T010 Browser journeys, and explicit speed checks for 006 SC-002, 007 SC-004 and 008 SC-002
 - [x] T011 README
-- [ ] T012 [007] Confirm a Paid Checkout's Reservations (with 009)
-- [ ] T013 [007] Release and consume one Merchant's lines (with 010)
+- [x] T012 [007] Consume a Paid Checkout's Reservations in Catalog; 009 calls it
+- [ ] T013 [007] Put a cancelled Order's units back into stock (with 010)
 - [ ] T014 [005] Hide Suspended Merchants in `VisibleToBuyers` (with 005)
