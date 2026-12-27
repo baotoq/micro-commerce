@@ -4,8 +4,9 @@ import { AreaNav, EmptyState, Loading } from '@/components/page'
 import { useSession } from '../session'
 import { CategoryTree } from './CategoryTree'
 import { ProductModeration } from './ProductModeration'
+import { RefundList } from './RefundList'
 
-/** The Platform Operator area: Categories and Product moderation. */
+/** The Platform Operator area: Categories, Product moderation and Refunds. */
 export function OpsArea() {
   const { token, me } = useSession()
 
@@ -20,11 +21,13 @@ export function OpsArea() {
         links={[
           { to: '/ops', label: 'Categories', end: true },
           { to: '/ops/products', label: 'Products' },
+          { to: '/ops/refunds', label: 'Refunds' },
         ]}
       />
       <Routes>
         <Route index element={<CategoryTree />} />
         <Route path="products" element={<ProductModeration />} />
+        <Route path="refunds" element={<RefundList />} />
       </Routes>
     </section>
   )

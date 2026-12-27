@@ -1,5 +1,6 @@
 using System.Text.Json;
 using MicroCommerce.ApiService.Infrastructure.OpenApi;
+using MicroCommerce.Domain.Buying;
 using MicroCommerce.Domain.Catalog;
 using MicroCommerce.Domain.SharedKernel;
 using Microsoft.AspNetCore.OpenApi;
@@ -18,6 +19,8 @@ public class VogenIdSchemaTransformerTests
     [InlineData(typeof(AccountId?))]
     [InlineData(typeof(MerchantId))]
     [InlineData(typeof(CheckoutId))]
+    [InlineData(typeof(PaymentAttemptId))]
+    [InlineData(typeof(RefundId))]
     [InlineData(typeof(CategoryId))]
     [InlineData(typeof(CategoryId?))]
     [InlineData(typeof(ProductId))]

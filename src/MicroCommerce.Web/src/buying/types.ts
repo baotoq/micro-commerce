@@ -29,16 +29,22 @@ export type OrderLine = {
   quantity: number
 }
 
+export type RefundCause = 'CheckoutExpired' | 'AlreadyPaid' | 'WrongAmount'
+
 export type Checkout = {
   id: string
-  status: 'AwaitingPayment' | 'Expired'
+  status: 'AwaitingPayment' | 'Paid' | 'Expired'
   placedAt: string
   expiresAt: string
+  paidAt: string | null
   deliveryAddress: DeliveryAddress
   itemsTotal: number
   shippingTotal: number
   total: number
   merchants: { merchantId: string; shopName: string; subtotal: number; shippingFee: number; lines: OrderLine[] }[]
+  /** Oldest first. */
+  attempts: { id: string; status: 'InProgress' | 'Succeeded' | 'Failed' | 'Abandoned'; startedAt: string }[]
+  refunds: { id: string; amount: number; cause: RefundCause; requestedAt: string; completedAt: string | null }[]
 }
 
 /** The 34 provinces since the 2025 reorganisation, as the API accepts them (DeliveryAddress.Provinces). */

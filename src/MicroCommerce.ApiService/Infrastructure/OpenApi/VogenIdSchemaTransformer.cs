@@ -1,3 +1,4 @@
+using MicroCommerce.Domain.Buying;
 using MicroCommerce.Domain.Catalog;
 using MicroCommerce.Domain.Diagnostics;
 using MicroCommerce.Domain.SharedKernel;
@@ -20,6 +21,8 @@ public sealed class VogenIdSchemaTransformer : IOpenApiSchemaTransformer
         typeof(SampleProcessId),
         typeof(MerchantId),
         typeof(CheckoutId),
+        typeof(PaymentAttemptId),
+        typeof(RefundId),
         typeof(CategoryId),
         typeof(ProductId),
         typeof(VariantId),
