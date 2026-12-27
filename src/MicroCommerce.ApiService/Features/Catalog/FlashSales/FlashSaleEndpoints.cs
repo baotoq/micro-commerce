@@ -68,12 +68,10 @@ public sealed class ScheduleFlashSaleEndpoint(
         var (startsAt, endsAt) = (req.StartsAt!.Value.ToUniversalTime(), req.EndsAt!.Value.ToUniversalTime());
         var ids = req.Offers.Select(o => VariantId.From(o.VariantId)).ToList();
 
-        FlashSale? sale = null;
-        var overlaps = false;
-        await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        // Neither when a Variant isn't the Merchant's to sell.
+        var (sale, overlaps) = await db.Database.CreateExecutionStrategy().ExecuteAsync(async Task<(FlashSale? Sale, bool Overlaps)> () =>
         {
             db.ChangeTracker.Clear();
-            (sale, overlaps) = (null, false);
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
             // One at a time per Variant, so two overlapping Flash Sales can't both pass the check below.
@@ -83,19 +81,20 @@ public sealed class ScheduleFlashSaleEndpoint(
                 .SelectMany(p => p.Variants)
                 .Where(v => ids.Contains(v.Id))
                 .ToDictionaryAsync(v => v.Id, v => v.Price, ct);
-            if (prices.Count != ids.Count) return;
+            if (prices.Count != ids.Count) return (null, false);
 
-            overlaps = await db.FlashSales.Where(FlashSale.Overlapping(startsAt, endsAt)).AnyAsync(s => s.Offers.Any(o => ids.Contains(o.VariantId)), ct);
-            if (overlaps) return;
+            if (await db.FlashSales.Where(FlashSale.Overlapping(startsAt, endsAt)).AnyAsync(s => s.Offers.Any(o => ids.Contains(o.VariantId)), ct))
+                return (null, true);
 
-            sale = FlashSale.Schedule(
+            var scheduled = FlashSale.Schedule(
                 FlashSaleId.New(), currentMerchant.Id, startsAt, endsAt, req.LimitPerAccount,
                 req.Offers.Select(o => new FlashSaleOfferSpec(
                     VariantId.From(o.VariantId), prices[VariantId.From(o.VariantId)], Money.From(o.Price!.Value), o.Units!.Value)).ToList(),
                 timeProvider.GetUtcNow());
-            db.FlashSales.Add(sale);
+            db.FlashSales.Add(scheduled);
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
+            return (scheduled, false);
         });
 
         if (overlaps)

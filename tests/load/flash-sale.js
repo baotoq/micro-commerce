@@ -40,7 +40,7 @@ export const options = {
 
 export function setup() {
   const run = Date.now().toString(36)
-  const accounts = Array.from({ length: buyers + 1 }, (_, i) => ({ username: `load-${run}-${i}`, password: `${run}-${Math.random().toString(36).slice(2)}` }))
+  const accounts = Array.from({ length: buyers + 1 }, (_, i) => ({ username: `load-${run}-${i}`, password: crypto.randomUUID() }))
   const tokens = []
   // In small batches: hashing passwords is slow on purpose, and the admin token lasts a minute.
   for (let i = 0; i < accounts.length; i += 20) {
