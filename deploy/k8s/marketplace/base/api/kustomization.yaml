@@ -14,5 +14,3 @@ resources:
 configMapGenerator:
   - name: api-config
     envs: [config.env]
-  - name: api-dapr-components
-    files: [pubsub.yaml]

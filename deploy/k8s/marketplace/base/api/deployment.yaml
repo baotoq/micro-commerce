@@ -70,4 +70,4 @@ spec:
       volumes:
         - name: components
           configMap:
-            name: api-dapr-components
+            name: dapr-components

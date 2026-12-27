@@ -1,4 +1,5 @@
 using Aspire.Hosting.Dotnet;
+using Aspire.Hosting.Go;
 using Aspire.Hosting.JavaScript;
 using Aspire.Hosting.Kubernetes;
 using Aspire.Hosting.Kubernetes.Resources;
@@ -17,6 +18,7 @@ internal static class KubernetesDeployment
     private const int WebNodePort = 30173;
     private const int KeycloakNodePort = 30080;
     private const string KeycloakPublicUrl = "http://localhost:8080";
+    private const string WebPublicUrl = "http://localhost:5173";
 
     private const string DaprImage = "daprio/daprd:1.19.3";
 
@@ -70,6 +72,7 @@ internal static class KubernetesDeployment
     public static void AddMarketplaceKubernetes(
         this IDistributedApplicationBuilder builder,
         IResourceBuilder<DotnetProjectResource> api,
+        IResourceBuilder<GoAppResource> notifications,
         IResourceBuilder<ViteAppResource> web,
         IResourceBuilder<PostgresServerResource> postgres,
         IResourceBuilder<RedisResource> redis,
@@ -87,6 +90,7 @@ internal static class KubernetesDeployment
 #pragma warning disable ASPIRECOMPUTE003 // Container registries are experimental
         var registry = builder.AddContainerRegistry("registry", "localhost:5001");
         api.WithContainerRegistry(registry);
+        notifications.WithContainerRegistry(registry);
         web.WithContainerRegistry(registry);
 #pragma warning restore ASPIRECOMPUTE003
 
@@ -102,7 +106,8 @@ internal static class KubernetesDeployment
 
         ConfigureKeycloak(keycloak.WithPersistentVolume(k8s.AddPersistentVolume("keycloak-data").WithCapacity("1Gi")), builder.AppHostDirectory);
         ConfigureApi(api);
-        ConfigureWeb(web, api, telemetry!);
+        ConfigureNotifications(notifications);
+        ConfigureWeb(web, api, notifications, telemetry!);
     }
 
     private static void ConfigureKeycloak(IResourceBuilder<KeycloakResource> keycloak, string appHostDirectory) => keycloak
@@ -130,12 +135,10 @@ internal static class KubernetesDeployment
         .PublishAsKubernetesService(k =>
         {
             var container = Container(k);
-            container.StartupProbe = HttpProbe("/alive", 8080, period: 2, failures: 60);
-            container.LivenessProbe = HttpProbe("/alive", 8080, period: 10, failures: 3);
-            container.ReadinessProbe = HttpProbe("/health", 8080, period: 5, failures: 2);
+            AddServiceProbes(container);
             container.Resources = Resources(cpu: "250m", memory: "256Mi", memoryLimit: "768Mi");
 
-            AddDaprSidecar(k);
+            AddDaprSidecar(k, "apiservice");
             RunSeveralCopies(k);
             // Load, not the chart, decides the number of copies: a redeploy must not reset it.
             ((Deployment)k.Workload!).Spec.Replicas = null;
@@ -161,9 +164,27 @@ internal static class KubernetesDeployment
             });
         });
 
+    private static void ConfigureNotifications(IResourceBuilder<GoAppResource> notifications) => notifications
+        // Where the links in the emails go.
+        .WithEnvironment("WEB_URL", WebPublicUrl)
+        .PublishAsKubernetesService(k =>
+        {
+            var container = Container(k);
+            AddServiceProbes(container);
+            container.Resources = Resources(cpu: "50m", memory: "64Mi");
+
+            AddDaprSidecar(k, "notifications");
+            RunSeveralCopies(k);
+        });
+
     private static void ConfigureWeb(
-        IResourceBuilder<ViteAppResource> web, IResourceBuilder<DotnetProjectResource> api, EndpointReference telemetry) => web
+        IResourceBuilder<ViteAppResource> web, IResourceBuilder<DotnetProjectResource> api,
+        IResourceBuilder<GoAppResource> notifications, EndpointReference telemetry) => web
         .PublishAsStaticWebsite("/api", api)
+        // More specific than /api, so it wins.
+        .WithEnvironment("REVERSEPROXY__ROUTES__notifications__CLUSTERID", "notifications")
+        .WithEnvironment("REVERSEPROXY__ROUTES__notifications__MATCH__PATH", "/api/notifications/{**catch-all}")
+        .WithEnvironment("REVERSEPROXY__CLUSTERS__notifications__DESTINATIONS__destination1__ADDRESS", notifications.GetEndpoint("http"))
         // The home page shows whether the API is up. Vite's dev server proxies this path too.
         .WithEnvironment("REVERSEPROXY__ROUTES__health__CLUSTERID", "api")
         .WithEnvironment("REVERSEPROXY__ROUTES__health__MATCH__PATH", "/health")
@@ -187,16 +208,16 @@ internal static class KubernetesDeployment
             var port = web.GetEndpoint("http").TargetPort!.Value;
             container.LivenessProbe = HttpProbe("/", port, period: 10, failures: 3);
             container.ReadinessProbe = HttpProbe("/", port, period: 5, failures: 2);
-            container.Resources = Resources(cpu: "50m", memory: "64Mi", memoryLimit: "256Mi");
+            container.Resources = Resources(cpu: "50m", memory: "64Mi");
             RunSeveralCopies(k);
             ExposeOnNode(k, WebNodePort);
         });
 
     /// <summary>
-    /// daprd as a native sidecar: it starts before the API and stops after it. Only pub/sub is used, so the
+    /// daprd as a native sidecar: it starts before the service and stops after it. Only pub/sub is used, so the
     /// Dapr control plane isn't needed.
     /// </summary>
-    private static void AddDaprSidecar(KubernetesResource k)
+    private static void AddDaprSidecar(KubernetesResource k, string appId)
     {
         var sidecar = new ContainerV1
         {
@@ -206,18 +227,18 @@ internal static class KubernetesDeployment
             Command = { "/daprd" },
             Args =
             {
-                "--app-id", "apiservice", "--app-port", "8080", "--resources-path", "/components",
+                "--app-id", appId, "--app-port", "8080", "--resources-path", "/components",
                 "--placement-host-address", "", "--scheduler-host-address", "",
             },
             Env =
             {
-                new() { Name = "APP_API_TOKEN", ValueFrom = new() { SecretKeyRef = new() { Name = "apiservice-secrets", Key = "APP_API_TOKEN" } } },
+                new() { Name = "APP_API_TOKEN", ValueFrom = new() { SecretKeyRef = new() { Name = $"{appId}-secrets", Key = "APP_API_TOKEN" } } },
                 new() { Name = "REDIS_PASSWORD", ValueFrom = new() { SecretKeyRef = new() { Name = "redis-secrets", Key = "REDIS_PASSWORD" } } },
             },
-            Resources = Resources(cpu: "50m", memory: "64Mi", memoryLimit: "256Mi"),
+            Resources = Resources(cpu: "50m", memory: "64Mi"),
         };
         k.Workload!.PodTemplate.Spec.InitContainers.Add(sidecar);
-        AddConfigMap(k, "apiservice-dapr-components", "components", "/components", new() { ["pubsub.yaml"] = PubSubComponent }, sidecar);
+        AddConfigMap(k, $"{appId}-dapr-components", "components", "/components", new() { ["pubsub.yaml"] = PubSubComponent }, sidecar);
     }
 
     /// <summary>Two copies on different nodes where possible, replaced one at a time and drained before they stop.</summary>
@@ -266,6 +287,14 @@ internal static class KubernetesDeployment
 
     private static ContainerV1 Container(KubernetesResource k) => k.Workload!.PodTemplate.Spec.Containers.Single();
 
+    private static void AddServiceProbes(ContainerV1 container)
+    {
+        const string alive = "/alive";
+        container.StartupProbe = HttpProbe(alive, 8080, period: 2, failures: 60);
+        container.LivenessProbe = HttpProbe(alive, 8080, period: 10, failures: 3);
+        container.ReadinessProbe = HttpProbe("/health", 8080, period: 5, failures: 2);
+    }
+
     private static ProbeV1 TcpProbe(int port) => Probe(p => p.TcpSocket = new() { Port = port });
 
     private static ProbeV1 HttpProbe(string path, int port, int period = 5, int failures = 3) => Probe(p =>
@@ -282,7 +311,7 @@ internal static class KubernetesDeployment
         return probe;
     }
 
-    private static ResourceRequirementsV1 Resources(string cpu, string memory, string memoryLimit) => new()
+    private static ResourceRequirementsV1 Resources(string cpu, string memory, string memoryLimit = "256Mi") => new()
     {
         Requests = { ["cpu"] = cpu, ["memory"] = memory },
         Limits = { ["memory"] = memoryLimit },

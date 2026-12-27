@@ -8,4 +8,10 @@ labels:
 
 resources:
   - api
+  - notifications
   - web
+
+# The API and the notification service talk through it.
+configMapGenerator:
+  - name: dapr-components
+    files: [pubsub.yaml]
