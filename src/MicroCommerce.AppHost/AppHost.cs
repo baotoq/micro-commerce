@@ -25,6 +25,7 @@ var buyerPassword = AddSecret("dev-buyer-password");
 var operatorPassword = AddSecret("dev-operator-password");
 var merchantPassword = AddSecret("dev-merchant-password");
 var daprAppApiToken = AddSecret("dapr-app-api-token");
+var paymentConfirmationKey = AddSecret("payment-confirmation-key");
 
 var postgres = builder.AddPostgres("postgres");
 // Plain TCP: the Dapr pub/sub component below doesn't enable TLS, and Redis is only reached locally.
@@ -88,6 +89,11 @@ var api = builder.AddDotnetProject("apiservice", "../MicroCommerce.ApiService/Mi
     .WaitFor(temporal)
     .WithEnvironment("Authentication__Schemes__Bearer__Authority", keycloakIssuer)
     .WaitFor(keycloak);
+
+// Payment (009): the key that signs the payment provider's confirmations. The simulated provider runs inside
+// the API and sends them to it over HTTP, as a real one would.
+api.WithEnvironment("Payments__ConfirmationKey", paymentConfirmationKey)
+    .WithEnvironment("SimulatedProvider__ConfirmationUrl", api.GetEndpoint("http"));
 
 // The Traffic Overview's figures (constitution 1.6.0). ClickHouse subscribes to PostgreSQL itself, with the
 // address and credentials below; the API tells it which tables (TrafficReplication). Local runs only: the

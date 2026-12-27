@@ -2,9 +2,8 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ReceiptTextIcon } from 'lucide-react'
 import { Link, useParams } from 'react-router'
-import { EmptyState, ErrorAlert, Loading } from '@/components/page'
+import { EmptyState, ErrorAlert, Loading, Pager } from '@/components/page'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { ApiError } from '../api'
 import { errorMessage } from '../lib/forms'
@@ -12,10 +11,11 @@ import { formatPrice } from '../lib/price'
 import { useSession } from '../session'
 import { Totals } from './CartPage'
 import { timeLeft } from './countdown'
+import { Pay, Refunds } from './Payment'
 import { checkoutQuery, checkoutsQuery } from './queries'
 import type { Checkout } from './types'
 
-const statusText = { AwaitingPayment: 'Awaiting Payment', Expired: 'Expired' } as const
+const statusText = { AwaitingPayment: 'Awaiting Payment', Paid: 'Paid', Expired: 'Expired' } as const
 
 /** The signed-in Buyer's Checkouts, newest first. */
 export function CheckoutList() {
@@ -47,14 +47,7 @@ export function CheckoutList() {
               ))}
             </ul>
           </Card>
-          <nav className="flex justify-center gap-2">
-            <Button variant="outline" disabled={page === 1} onClick={() => setPage(page - 1)}>
-              Newer
-            </Button>
-            <Button variant="outline" disabled={page * result.pageSize >= result.totalCount} onClick={() => setPage(page + 1)}>
-              Older
-            </Button>
-          </nav>
+          <Pager page={page} result={result} onChange={setPage} />
         </>
       )}
     </section>
@@ -62,7 +55,7 @@ export function CheckoutList() {
 }
 
 function StatusBadge({ status }: { status: Checkout['status'] }) {
-  return <Badge variant={status === 'AwaitingPayment' ? 'default' : 'secondary'}>{statusText[status]}</Badge>
+  return <Badge variant={({ AwaitingPayment: 'default', Paid: 'secondary', Expired: 'outline' } as const)[status]}>{statusText[status]}</Badge>
 }
 
 function TimeLeft({ expiresAt }: { expiresAt: string }) {
@@ -75,7 +68,7 @@ function TimeLeft({ expiresAt }: { expiresAt: string }) {
   return <span className="text-muted-foreground tabular-nums">{left ? `${left} left to pay` : 'expiring…'}</span>
 }
 
-/** One Checkout, counting down its payment window (008). */
+/** One Checkout: counts down its payment window (008), and shows its Payment and Refunds (009). */
 export function CheckoutPage() {
   const id = useParams().id!
   const { token } = useSession()
@@ -105,13 +98,15 @@ export function CheckoutPage() {
           {left && `expires in ${left}`}
           {overdue && 'expiring…'}
         </p>
-        {waiting && <p className="text-sm text-muted-foreground">Your stock is held until then. Paying isn't available yet.</p>}
+        {waiting && <p className="text-sm text-muted-foreground">Your stock is held until then.</p>}
+        {checkout.paidAt && <p className="text-sm text-muted-foreground">Thank you. Your payment arrived on {new Date(checkout.paidAt).toLocaleString()}.</p>}
         {checkout.status === 'Expired' && (
           <p className="text-sm text-muted-foreground">
             It wasn't paid in time, so its stock was released.{' '}
             <Link to="/" className="underline underline-offset-4">
               Browse Products
             </Link>
+            {checkout.attempts.length > 0 && checkout.refunds.length === 0 && ' If a payment still arrives, it is refunded in full.'}
           </p>
         )}
       </header>
@@ -132,10 +127,12 @@ export function CheckoutPage() {
               </CardContent>
             </Card>
           ))}
+          <Refunds refunds={checkout.refunds} />
         </div>
         <Card>
           <CardContent className="flex flex-col gap-6">
             <Totals items={checkout.itemsTotal} shipping={checkout.shippingTotal} total={checkout.total} />
+            {left && <Pay checkout={checkout} />}
             <div>
               <h3 className="mb-1 font-medium">Delivery Address</h3>
               <address className="text-muted-foreground not-italic">

@@ -16,9 +16,13 @@ public sealed record OrderLineDto(Guid VariantId, Guid ProductId, string Product
 
 public sealed record CheckoutMerchantDto(Guid MerchantId, string ShopName, long Subtotal, long ShippingFee, List<OrderLineDto> Lines);
 
+public sealed record PaymentAttemptDto(Guid Id, string Status, DateTimeOffset StartedAt);
+
+public sealed record RefundDto(Guid Id, long Amount, string Cause, DateTimeOffset RequestedAt, DateTimeOffset? CompletedAt);
+
 public sealed record CheckoutDto(
-    Guid Id, string Status, DateTimeOffset PlacedAt, DateTimeOffset ExpiresAt, DeliveryDto DeliveryAddress,
-    long ItemsTotal, long ShippingTotal, long Total, List<CheckoutMerchantDto> Merchants);
+    Guid Id, string Status, DateTimeOffset PlacedAt, DateTimeOffset ExpiresAt, DateTimeOffset? PaidAt, DeliveryDto DeliveryAddress,
+    long ItemsTotal, long ShippingTotal, long Total, List<CheckoutMerchantDto> Merchants, List<PaymentAttemptDto> Attempts, List<RefundDto> Refunds);
 
 public sealed record LineProblemDto(Guid VariantId, string Reason, int? Availability);
 
@@ -59,6 +63,9 @@ public static class BuyingHelpers
         response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
         return (await response.Content.ReadFromJsonAsync<CheckoutDto>(Ct))!;
     }
+
+    public static async Task<CheckoutDto> CheckoutAsync(this HttpClient buyer, Guid id) =>
+        (await buyer.GetFromJsonAsync<CheckoutDto>($"/api/checkouts/{id}", Ct))!;
 
     public static async Task<int> AvailabilityAsync(this HttpClient client, MerchantProductDto product) =>
         (await client.GetFromJsonAsync<ProductDetailDto>($"/api/marketplace/products/{product.Id}", Ct))!.Variants.Single().Availability;

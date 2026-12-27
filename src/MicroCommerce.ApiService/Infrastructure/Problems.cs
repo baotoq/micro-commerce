@@ -23,6 +23,10 @@ public static class Problems
     public const string CheckoutOpen = "checkout-open";
     public const string CheckoutTotalChanged = "checkout-total-changed";
     public const string CheckoutUnavailable = "checkout-unavailable";
+    public const string CheckoutPaid = "checkout-paid";
+    public const string CheckoutExpired = "checkout-expired";
+    public const string PaymentUnavailable = "payment-unavailable";
+    public const string SimulatedPaymentDecided = "simulated-payment-decided";
     public const string MerchantRequired = "merchant-required";
     public const string TrafficUnavailable = "traffic-unavailable";
 
@@ -44,6 +48,9 @@ public static class Problems
         [CartLinesNotBuyable] = "Some Cart lines can't be bought. Review the Cart and try again.",
         [CheckoutOpen] = "This Account already has a Checkout awaiting payment.",
         [CheckoutTotalChanged] = "The total changed. Review the Cart and try again.",
+        [CheckoutPaid] = "This Checkout is already Paid.",
+        [CheckoutExpired] = "The payment window has closed, so this Checkout can't be paid any more.",
+        [SimulatedPaymentDecided] = "This payment was already decided.",
     };
 
     /// <summary>A 409 Conflict with one of the contract's conflict types.</summary>
@@ -56,6 +63,13 @@ public static class Problems
             statusCode: StatusCodes.Status503ServiceUnavailable,
             title: "Checkouts can't be placed right now. Try again in a moment.",
             type: CheckoutUnavailable);
+
+    /// <summary>A 503: the payment provider can't be reached, so nothing was started.</summary>
+    public static IResult PaymentUnavailableResult() =>
+        TypedResults.Problem(
+            statusCode: StatusCodes.Status503ServiceUnavailable,
+            title: "Payment isn't available right now. Try again in a moment.",
+            type: PaymentUnavailable);
 
     /// <summary>A 403 for a signed-in Account that owns no Merchant.</summary>
     public static IResult MerchantRequiredResult() =>
