@@ -1,6 +1,6 @@
 # The images to run, on top of values.yaml.
 parameters:
   apiservice:
-    apiservice_image: "ghcr.io/baotoq/micro-commerce/apiservice:f3478f76cabd98ae504694cb8d63c9e3d8cf2cbd"
+    apiservice_image: "ghcr.io/baotoq/micro-commerce/apiservice:89bc8c0e161fd4464ed526672417f99d97a340d3"
   web:
-    web_image: "ghcr.io/baotoq/micro-commerce/web:f3478f76cabd98ae504694cb8d63c9e3d8cf2cbd"
+    web_image: "ghcr.io/baotoq/micro-commerce/web:89bc8c0e161fd4464ed526672417f99d97a340d3"
