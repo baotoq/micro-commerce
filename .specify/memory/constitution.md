@@ -1,7 +1,7 @@
 <!--
 Sync Impact Report
-- Version: 1.3.0 → 1.4.0 (MINOR: Technology Constraints moves from Mapster to Mapperly)
-- Why: Mapperly checks mappings at build time, without reflection; requested on 2026-12-26.
+- Version: 1.4.0 → 1.5.0 (MINOR: Technology Constraints gains local cluster deployment)
+- Why: feature 031 deploys the Marketplace to a local Kubernetes cluster, requested on 2026-12-26.
 - Templates: none affected.
 -->
 # MicroCommerce Constitution
@@ -120,6 +120,8 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Runtime and language**: .NET 11 and C#, with nullable reference types enabled and warnings
   treated as errors.
 - **Local orchestration**: .NET Aspire. One AppHost command starts every component.
+- **Cluster deployment**: Kubernetes with Helm, generated from the AppHost by Aspire. Local clusters (kind)
+  only, until a spec justifies more.
 - **Backend operations**: FastEndpoints, with validators in the endpoint's file and ProblemDetails
   errors. OpenAPI is browsable through Scalar.
 - **Persistence**: EF Core on PostgreSQL. Schema changes go through migrations.
@@ -160,4 +162,4 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Compliance**: `/speckit-plan` runs the Constitution Check gate. `/speckit-analyze` flags
   violations in spec, plan and tasks. Code review confirms them before merge.
 
-**Version**: 1.4.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-26
+**Version**: 1.5.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-26
