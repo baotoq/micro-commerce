@@ -25,7 +25,8 @@ kubectl config use-context kind-$CLUSTER
 docker network connect kind $REGISTRY 2>/dev/null || true
 for node in $(kind get nodes --name $CLUSTER); do
   docker exec "$node" mkdir -p /etc/containerd/certs.d/localhost:5001
-  echo "[host.\"http://$REGISTRY:5000\"]" |
+  # Plain HTTP is fine here: the registry is only reachable from this machine and kind's own network.
+  echo "[host.\"http://$REGISTRY:5000\"]" | # NOSONAR
     docker exec -i "$node" cp /dev/stdin /etc/containerd/certs.d/localhost:5001/hosts.toml
 done
 
