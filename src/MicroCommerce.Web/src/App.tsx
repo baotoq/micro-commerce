@@ -25,6 +25,9 @@ function useApiStatus(): ApiStatus {
 function Account() {
   const auth = useAuth()
   const { me, meError } = useSession()
+  // Read on load, before the sign-in callback clears the query string. Keycloak adds it when an action it was
+  // asked for (kc_action below) ends: "success", "cancelled" or "error".
+  const [passkeyAdded] = useState(() => new URLSearchParams(window.location.search).get('kc_action_status') === 'success')
 
   if (auth.isLoading) return <p>Checking your session…</p>
 
@@ -65,6 +68,11 @@ function Account() {
           </nav>
         </>
       )}
+      {passkeyAdded && <p role="status">Passkey added. You can use it the next time you sign in.</p>}
+      {/* Keycloak registers the passkey on its own page, then returns here. The web app never sees it. */}
+      <button onClick={() => void auth.signinRedirect({ extraQueryParams: { kc_action: 'webauthn-register-passwordless' } })}>
+        Add a passkey
+      </button>
       <button onClick={() => void auth.signoutRedirect()}>Sign out</button>
     </div>
   )
