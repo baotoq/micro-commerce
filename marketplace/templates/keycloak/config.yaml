@@ -1,0 +1,19 @@
+---
+apiVersion: "v1"
+kind: "ConfigMap"
+metadata:
+  name: "keycloak-config"
+  labels:
+    app.kubernetes.io/name: "{{ .Chart.Name }}"
+    app.kubernetes.io/component: "keycloak"
+    app.kubernetes.io/instance: "{{ .Release.Name }}"
+data:
+  KC_BOOTSTRAP_ADMIN_USERNAME: {{ tpl "{{ .Values.config.keycloak.KC_BOOTSTRAP_ADMIN_USERNAME }}" . | quote }}
+  KC_HEALTH_ENABLED: {{ tpl "{{ .Values.config.keycloak.KC_HEALTH_ENABLED }}" . | quote }}
+  KC_FEATURES: {{ tpl "{{ .Values.config.keycloak.KC_FEATURES }}" . | quote }}
+  KC_HOSTNAME: {{ tpl "{{ .Values.config.keycloak.KC_HOSTNAME }}" . | quote }}
+  KC_HOSTNAME_BACKCHANNEL_DYNAMIC: {{ tpl "{{ .Values.config.keycloak.KC_HOSTNAME_BACKCHANNEL_DYNAMIC }}" . | quote }}
+  KC_HTTP_ENABLED: {{ tpl "{{ .Values.config.keycloak.KC_HTTP_ENABLED }}" . | quote }}
+  OTEL_EXPORTER_OTLP_ENDPOINT: {{ tpl "{{ .Values.config.keycloak.OTEL_EXPORTER_OTLP_ENDPOINT }}" . | quote }}
+  OTEL_EXPORTER_OTLP_PROTOCOL: {{ tpl "{{ .Values.config.keycloak.OTEL_EXPORTER_OTLP_PROTOCOL }}" . | quote }}
+  OTEL_SERVICE_NAME: {{ tpl "{{ .Values.config.keycloak.OTEL_SERVICE_NAME }}" . | quote }}

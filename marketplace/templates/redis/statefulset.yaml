@@ -1,0 +1,54 @@
+---
+apiVersion: "apps/v1"
+kind: "StatefulSet"
+metadata:
+  name: "redis-statefulset"
+  labels:
+    app.kubernetes.io/name: "{{ .Chart.Name }}"
+    app.kubernetes.io/component: "redis"
+    app.kubernetes.io/instance: "{{ .Release.Name }}"
+spec:
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: "{{ .Chart.Name }}"
+        app.kubernetes.io/component: "redis"
+        app.kubernetes.io/instance: "{{ .Release.Name }}"
+    spec:
+      containers:
+        - command:
+            - "/bin/sh"
+          image: "docker.io/library/redis:8.10"
+          name: "redis"
+          readinessProbe:
+            periodSeconds: 5
+            timeoutSeconds: 3
+            tcpSocket:
+              port: 6379
+          envFrom:
+            - secretRef:
+                name: "redis-secrets"
+          args:
+            - "-c"
+            - "redis-server --requirepass $REDIS_PASSWORD --save 60 1"
+          ports:
+            - name: "tcp"
+              protocol: "TCP"
+              containerPort: 6379
+          volumeMounts:
+            - name: "redis-data"
+              mountPath: "/data"
+          imagePullPolicy: "IfNotPresent"
+      volumes:
+        - name: "redis-data"
+          persistentVolumeClaim:
+            claimName: "redis-data"
+      securityContext:
+        fsGroup: 2000
+        fsGroupChangePolicy: "OnRootMismatch"
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: "{{ .Chart.Name }}"
+      app.kubernetes.io/component: "redis"
+      app.kubernetes.io/instance: "{{ .Release.Name }}"
+  replicas: 1

@@ -1,0 +1,6 @@
+# The images to run, on top of values.yaml.
+parameters:
+  apiservice:
+    apiservice_image: "localhost:5001/apiservice:aaaaaaaaaa"
+  web:
+    web_image: "localhost:5001/web:aaaaaaaaaa"

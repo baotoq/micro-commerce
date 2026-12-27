@@ -1,0 +1,56 @@
+---
+apiVersion: "apps/v1"
+kind: "StatefulSet"
+metadata:
+  name: "temporal-statefulset"
+  labels:
+    app.kubernetes.io/name: "{{ .Chart.Name }}"
+    app.kubernetes.io/component: "temporal"
+    app.kubernetes.io/instance: "{{ .Release.Name }}"
+spec:
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: "{{ .Chart.Name }}"
+        app.kubernetes.io/component: "temporal"
+        app.kubernetes.io/instance: "{{ .Release.Name }}"
+    spec:
+      containers:
+        - image: "temporalio/temporal:1.11.0"
+          name: "temporal"
+          readinessProbe:
+            periodSeconds: 5
+            timeoutSeconds: 3
+            tcpSocket:
+              port: 7233
+          args:
+            - "server"
+            - "start-dev"
+            - "--ip"
+            - "0.0.0.0"
+            - "--db-filename"
+            - "/temporal-data/temporal.db"
+          ports:
+            - name: "grpc"
+              protocol: "TCP"
+              containerPort: 7233
+            - name: "ui"
+              protocol: "TCP"
+              containerPort: 8233
+          volumeMounts:
+            - name: "temporal-data"
+              mountPath: "/temporal-data"
+          imagePullPolicy: "IfNotPresent"
+      volumes:
+        - name: "temporal-data"
+          persistentVolumeClaim:
+            claimName: "temporal-data"
+      securityContext:
+        fsGroup: 2000
+        fsGroupChangePolicy: "OnRootMismatch"
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: "{{ .Chart.Name }}"
+      app.kubernetes.io/component: "temporal"
+      app.kubernetes.io/instance: "{{ .Release.Name }}"
+  replicas: 1

@@ -1,0 +1,30 @@
+---
+apiVersion: "v1"
+kind: "ConfigMap"
+metadata:
+  name: "apiservice-config"
+  labels:
+    app.kubernetes.io/name: "{{ .Chart.Name }}"
+    app.kubernetes.io/component: "apiservice"
+    app.kubernetes.io/instance: "{{ .Release.Name }}"
+data:
+  OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY: {{ tpl "{{ .Values.config.apiservice.OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY }}" . | quote }}
+  ASPNETCORE_FORWARDEDHEADERS_ENABLED: {{ tpl "{{ .Values.config.apiservice.ASPNETCORE_FORWARDEDHEADERS_ENABLED }}" . | quote }}
+  HTTP_PORTS: {{ tpl "{{ .Values.parameters.apiservice.port_http | int | toString }}" . | quote }}
+  MICRO_COMMERCE_DB_HOST: {{ tpl "{{ .Values.config.apiservice.MICRO_COMMERCE_DB_HOST }}" . | quote }}
+  MICRO_COMMERCE_DB_PORT: {{ tpl "{{ .Values.config.apiservice.MICRO_COMMERCE_DB_PORT }}" . | quote }}
+  MICRO_COMMERCE_DB_USERNAME: {{ tpl "{{ .Values.config.apiservice.MICRO_COMMERCE_DB_USERNAME }}" . | quote }}
+  MICRO_COMMERCE_DB_JDBCCONNECTIONSTRING: {{ tpl "{{ .Values.config.apiservice.MICRO_COMMERCE_DB_JDBCCONNECTIONSTRING }}" . | quote }}
+  MICRO_COMMERCE_DB_DATABASENAME: {{ tpl "{{ .Values.config.apiservice.MICRO_COMMERCE_DB_DATABASENAME }}" . | quote }}
+  Temporal__Address: {{ tpl "{{ .Values.config.apiservice.Temporal__Address }}" . | quote }}
+  Temporal__Namespace: {{ tpl "{{ .Values.config.apiservice.Temporal__Namespace }}" . | quote }}
+  Authentication__Schemes__Bearer__Authority: {{ tpl "{{ .Values.config.apiservice.Authentication__Schemes__Bearer__Authority }}" . | quote }}
+  SimulatedProvider__ConfirmationUrl: {{ tpl "http://apiservice-service:{{ .Values.parameters.apiservice.port_http }}" . | quote }}
+  Database__MigrateOnStartup: {{ tpl "{{ .Values.config.apiservice.Database__MigrateOnStartup }}" . | quote }}
+  HealthEndpoints__Enabled: {{ tpl "{{ .Values.config.apiservice.HealthEndpoints__Enabled }}" . | quote }}
+  SimulatedProvider__Enabled: {{ tpl "{{ .Values.config.apiservice.SimulatedProvider__Enabled }}" . | quote }}
+  Authentication__Schemes__Bearer__RequireHttpsMetadata: {{ tpl "{{ .Values.config.apiservice.Authentication__Schemes__Bearer__RequireHttpsMetadata }}" . | quote }}
+  Aspire__Azure__Storage__Blobs__DisableHealthChecks: {{ tpl "{{ .Values.config.apiservice.Aspire__Azure__Storage__Blobs__DisableHealthChecks }}" . | quote }}
+  OTEL_EXPORTER_OTLP_ENDPOINT: {{ tpl "{{ .Values.config.apiservice.OTEL_EXPORTER_OTLP_ENDPOINT }}" . | quote }}
+  OTEL_EXPORTER_OTLP_PROTOCOL: {{ tpl "{{ .Values.config.apiservice.OTEL_EXPORTER_OTLP_PROTOCOL }}" . | quote }}
+  OTEL_SERVICE_NAME: {{ tpl "{{ .Values.config.apiservice.OTEL_SERVICE_NAME }}" . | quote }}

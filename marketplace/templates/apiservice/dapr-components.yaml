@@ -1,0 +1,11 @@
+---
+apiVersion: "v1"
+kind: "ConfigMap"
+metadata:
+  name: "apiservice-dapr-components"
+  labels:
+    app.kubernetes.io/name: "{{ .Chart.Name }}"
+    app.kubernetes.io/component: "apiservice"
+    app.kubernetes.io/instance: "{{ .Release.Name }}"
+data:
+  pubsub.yaml: "apiVersion: dapr.io/v1alpha1\nkind: Component\nmetadata:\n  name: secretstore\nspec:\n  type: secretstores.local.env\n  version: v1\n---\napiVersion: dapr.io/v1alpha1\nkind: Component\nmetadata:\n  name: pubsub\nspec:\n  type: pubsub.redis\n  version: v1\n  metadata:\n    - name: redisHost\n      value: redis-service:6379\n    - name: redisPassword\n      secretKeyRef:\n        name: REDIS_PASSWORD\n        key: REDIS_PASSWORD\nauth:\n  secretStore: secretstore"

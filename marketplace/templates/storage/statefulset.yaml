@@ -1,0 +1,56 @@
+---
+apiVersion: "apps/v1"
+kind: "StatefulSet"
+metadata:
+  name: "storage-statefulset"
+  labels:
+    app.kubernetes.io/name: "{{ .Chart.Name }}"
+    app.kubernetes.io/component: "storage"
+    app.kubernetes.io/instance: "{{ .Release.Name }}"
+spec:
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: "{{ .Chart.Name }}"
+        app.kubernetes.io/component: "storage"
+        app.kubernetes.io/instance: "{{ .Release.Name }}"
+    spec:
+      containers:
+        - image: "mcr.microsoft.com/azure-storage/azurite:3.38.0"
+          name: "storage"
+          readinessProbe:
+            periodSeconds: 5
+            timeoutSeconds: 3
+            tcpSocket:
+              port: 10000
+          envFrom:
+            - secretRef:
+                name: "storage-secrets"
+          args:
+            - "azurite-blob"
+            - "--blobHost"
+            - "0.0.0.0"
+            - "--location"
+            - "/data"
+            - "--disableProductStyleUrl"
+          ports:
+            - name: "blob"
+              protocol: "TCP"
+              containerPort: 10000
+          volumeMounts:
+            - name: "storage-data"
+              mountPath: "/data"
+          imagePullPolicy: "IfNotPresent"
+      volumes:
+        - name: "storage-data"
+          persistentVolumeClaim:
+            claimName: "storage-data"
+      securityContext:
+        fsGroup: 2000
+        fsGroupChangePolicy: "OnRootMismatch"
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: "{{ .Chart.Name }}"
+      app.kubernetes.io/component: "storage"
+      app.kubernetes.io/instance: "{{ .Release.Name }}"
+  replicas: 1

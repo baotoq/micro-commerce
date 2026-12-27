@@ -1,0 +1,31 @@
+---
+apiVersion: "v1"
+kind: "ConfigMap"
+metadata:
+  name: "web-config"
+  labels:
+    app.kubernetes.io/name: "{{ .Chart.Name }}"
+    app.kubernetes.io/component: "web"
+    app.kubernetes.io/instance: "{{ .Release.Name }}"
+data:
+  NODE_ENV: {{ tpl "{{ .Values.config.web.NODE_ENV }}" . | quote }}
+  PORT: {{ tpl "{{ .Values.config.web.PORT }}" . | quote }}
+  APISERVICE_HTTP: {{ tpl "http://apiservice-service:{{ .Values.parameters.apiservice.port_http }}" . | quote }}
+  services__apiservice__http__0: {{ tpl "http://apiservice-service:{{ .Values.parameters.apiservice.port_http }}" . | quote }}
+  APISERVICE_HTTPS: {{ tpl "https://apiservice-service:{{ .Values.parameters.apiservice.port_http }}" . | quote }}
+  VITE_OIDC_AUTHORITY: {{ tpl "{{ .Values.config.web.VITE_OIDC_AUTHORITY }}" . | quote }}
+  VITE_OIDC_CLIENT_ID: {{ tpl "{{ .Values.config.web.VITE_OIDC_CLIENT_ID }}" . | quote }}
+  YARP_ENABLE_STATIC_FILES: {{ tpl "{{ .Values.config.web.YARP_ENABLE_STATIC_FILES }}" . | quote }}
+  REVERSEPROXY__ROUTES__api__CLUSTERID: {{ tpl "{{ .Values.config.web.REVERSEPROXY__ROUTES__api__CLUSTERID }}" . | quote }}
+  REVERSEPROXY__ROUTES__api__MATCH__PATH: {{ tpl "{{ .Values.config.web.REVERSEPROXY__ROUTES__api__MATCH__PATH }}" . | quote }}
+  REVERSEPROXY__CLUSTERS__api__DESTINATIONS__destination1__ADDRESS: {{ tpl "{{ .Values.config.web.REVERSEPROXY__CLUSTERS__api__DESTINATIONS__destination1__ADDRESS }}" . | quote }}
+  REVERSEPROXY__ROUTES__health__CLUSTERID: {{ tpl "{{ .Values.config.web.REVERSEPROXY__ROUTES__health__CLUSTERID }}" . | quote }}
+  REVERSEPROXY__ROUTES__health__MATCH__PATH: {{ tpl "{{ .Values.config.web.REVERSEPROXY__ROUTES__health__MATCH__PATH }}" . | quote }}
+  REVERSEPROXY__ROUTES__spa__CLUSTERID: {{ tpl "{{ .Values.config.web.REVERSEPROXY__ROUTES__spa__CLUSTERID }}" . | quote }}
+  REVERSEPROXY__ROUTES__spa__MATCH__PATH: {{ tpl "{{ .Values.config.web.REVERSEPROXY__ROUTES__spa__MATCH__PATH }}" . | quote }}
+  REVERSEPROXY__ROUTES__spa__ORDER: {{ tpl "{{ .Values.config.web.REVERSEPROXY__ROUTES__spa__ORDER }}" . | quote }}
+  REVERSEPROXY__ROUTES__spa__TRANSFORMS__0__PathSet: {{ tpl "{{ .Values.config.web.REVERSEPROXY__ROUTES__spa__TRANSFORMS__0__PathSet }}" . | quote }}
+  REVERSEPROXY__CLUSTERS__spa__DESTINATIONS__self__ADDRESS: {{ tpl "{{ .Values.config.web.REVERSEPROXY__CLUSTERS__spa__DESTINATIONS__self__ADDRESS }}" . | quote }}
+  OTEL_EXPORTER_OTLP_ENDPOINT: {{ tpl "{{ .Values.config.web.OTEL_EXPORTER_OTLP_ENDPOINT }}" . | quote }}
+  OTEL_EXPORTER_OTLP_PROTOCOL: {{ tpl "{{ .Values.config.web.OTEL_EXPORTER_OTLP_PROTOCOL }}" . | quote }}
+  OTEL_SERVICE_NAME: {{ tpl "{{ .Values.config.web.OTEL_SERVICE_NAME }}" . | quote }}

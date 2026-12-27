@@ -1,0 +1,88 @@
+parameters:
+  apiservice:
+    port_http: 8080
+    apiservice_image: "localhost:5001/apiservice:latest"
+  web:
+    web_image: "localhost:5001/web:latest"
+secrets:
+  postgres:
+    postgres_password: ""
+  redis:
+    redis_password: ""
+  keycloak:
+    keycloak_password: ""
+    dev_buyer_password: ""
+    dev_operator_password: ""
+    dev_merchant_password: ""
+  storage:
+    AZURITE_ACCOUNTS: ""
+    storage_account_key: ""
+  apiservice:
+    dapr_app_api_token: ""
+    ConnectionStrings__micro_commerce_db: ""
+    postgres_password: ""
+    MICRO_COMMERCE_DB_URI: ""
+    ConnectionStrings__blobs: ""
+    payment_confirmation_key: ""
+    storage_account_key: ""
+config:
+  k8s_dashboard:
+    ASPIRE_DASHBOARD_TELEMETRY_OPTOUT: "true"
+  postgres:
+    POSTGRES_HOST_AUTH_METHOD: "scram-sha-256"
+    POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=scram-sha-256"
+    POSTGRES_USER: "postgres"
+    POSTGRES_DB: "micro-commerce-db"
+  keycloak:
+    KC_BOOTSTRAP_ADMIN_USERNAME: "admin"
+    KC_HEALTH_ENABLED: "true"
+    KC_FEATURES: "opentelemetry"
+    KC_HOSTNAME: "http://localhost:8080"
+    KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+    KC_HTTP_ENABLED: "true"
+    OTEL_EXPORTER_OTLP_ENDPOINT: "http://k8s-dashboard-service:18889"
+    OTEL_EXPORTER_OTLP_PROTOCOL: "grpc"
+    OTEL_SERVICE_NAME: "keycloak"
+  apiservice:
+    OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY: "in_memory"
+    ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+    HTTP_PORTS: ""
+    MICRO_COMMERCE_DB_HOST: "postgres-service"
+    MICRO_COMMERCE_DB_PORT: "5432"
+    MICRO_COMMERCE_DB_USERNAME: "postgres"
+    MICRO_COMMERCE_DB_JDBCCONNECTIONSTRING: "jdbc:postgresql://postgres-service:5432/micro-commerce-db"
+    MICRO_COMMERCE_DB_DATABASENAME: "micro-commerce-db"
+    Temporal__Address: "temporal-service:7233"
+    Temporal__Namespace: "default"
+    Authentication__Schemes__Bearer__Authority: "http://keycloak-service:8080/realms/micro-commerce"
+    SimulatedProvider__ConfirmationUrl: ""
+    Database__MigrateOnStartup: "true"
+    HealthEndpoints__Enabled: "true"
+    SimulatedProvider__Enabled: "true"
+    Authentication__Schemes__Bearer__RequireHttpsMetadata: "false"
+    Aspire__Azure__Storage__Blobs__DisableHealthChecks: "true"
+    OTEL_EXPORTER_OTLP_ENDPOINT: "http://k8s-dashboard-service:18889"
+    OTEL_EXPORTER_OTLP_PROTOCOL: "grpc"
+    OTEL_SERVICE_NAME: "apiservice"
+  web:
+    NODE_ENV: "production"
+    PORT: "5000"
+    APISERVICE_HTTP: ""
+    services__apiservice__http__0: ""
+    APISERVICE_HTTPS: ""
+    VITE_OIDC_AUTHORITY: "http://keycloak-service:8080/realms/micro-commerce"
+    VITE_OIDC_CLIENT_ID: "micro-commerce-web"
+    YARP_ENABLE_STATIC_FILES: "true"
+    REVERSEPROXY__ROUTES__api__CLUSTERID: "api"
+    REVERSEPROXY__ROUTES__api__MATCH__PATH: "/api/{**catch-all}"
+    REVERSEPROXY__CLUSTERS__api__DESTINATIONS__destination1__ADDRESS: "https+http://apiservice"
+    REVERSEPROXY__ROUTES__health__CLUSTERID: "api"
+    REVERSEPROXY__ROUTES__health__MATCH__PATH: "/health"
+    REVERSEPROXY__ROUTES__spa__CLUSTERID: "spa"
+    REVERSEPROXY__ROUTES__spa__MATCH__PATH: "/{**path}"
+    REVERSEPROXY__ROUTES__spa__ORDER: "1000"
+    REVERSEPROXY__ROUTES__spa__TRANSFORMS__0__PathSet: "/index.html"
+    REVERSEPROXY__CLUSTERS__spa__DESTINATIONS__self__ADDRESS: "http://localhost:5000"
+    OTEL_EXPORTER_OTLP_ENDPOINT: "http://k8s-dashboard-service:18889"
+    OTEL_EXPORTER_OTLP_PROTOCOL: "grpc"
+    OTEL_SERVICE_NAME: "web"
