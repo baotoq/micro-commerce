@@ -41,7 +41,7 @@ const (
 	mailpitImage  = "axllent/mailpit:v1.35.1"
 
 	// The realm that the Marketplace runs with, so a client that lacks a permission there fails here.
-	realmFile = "../../../MicroCommerce.AppHost/Realms/micro-commerce-realm.json"
+	realmFile = "../../../../deploy/k8s/infra/keycloak/realms/micro-commerce-realm.json"
 
 	sidecarToken = "sidecar"
 	patience     = 30 * time.Second
