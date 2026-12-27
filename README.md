@@ -146,6 +146,10 @@ The web app uses [shadcn/ui](https://ui.shadcn.com/docs/components) on Base UI. 
 `src/MicroCommerce.Web` with `pnpm dlx shadcn add <component>`; it is copied into `src/components/ui`. Colours
 are the variables in `src/index.css`, for light and dark, so use classes such as `bg-primary`, never fixed colours.
 
+The style is shadcn/ui's Luma, set in `components.json`, so a new component arrives in it. Use `bg-primary` for filled
+surfaces, and `text-brand` or `border-brand` for text and lines, because the primary colour is too dark for those in the
+dark theme.
+
 ## Web app state
 
 | What | Where |

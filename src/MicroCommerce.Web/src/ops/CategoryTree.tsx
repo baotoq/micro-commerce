@@ -44,7 +44,7 @@ export function CategoryTree() {
     <ul className={cn('flex flex-col', nested && 'ml-4 border-l pl-2')}>
       {nodes.map((node) => (
         <li key={node.id}>
-          <div className="flex items-center gap-1 rounded-lg px-2 py-1 text-sm hover:bg-muted">
+          <div className="flex items-center gap-1 rounded-2xl px-3 py-1 text-sm hover:bg-muted">
             <span className="mr-auto font-medium">{node.name}</span>
             <Button variant="ghost" size="icon-sm" aria-label={`Add a child to ${node.name}`} onClick={() => setDialog({ kind: 'add', parent: node })}>
               <PlusIcon />

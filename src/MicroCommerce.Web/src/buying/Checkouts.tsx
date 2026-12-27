@@ -33,18 +33,20 @@ export function CheckoutList() {
         <EmptyState icon={<ReceiptTextIcon />}>You haven't placed a Checkout yet.</EmptyState>
       ) : (
         <>
-          <ul className="divide-y rounded-xl border">
-            {result.items.map((c) => (
-              <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-sm">
-                <Link to={`/checkouts/${c.id}`} className="font-medium underline-offset-4 hover:underline">
-                  {new Date(c.placedAt).toLocaleString()}
-                </Link>
-                <StatusBadge status={c.status} />
-                {c.status === 'AwaitingPayment' && <TimeLeft expiresAt={c.expiresAt} />}
-                <span className="ml-auto font-semibold tabular-nums">{formatPrice(c.total)}</span>
-              </li>
-            ))}
-          </ul>
+          <Card className="py-2">
+            <ul className="divide-y">
+              {result.items.map((c) => (
+                <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-6 py-4 text-sm">
+                  <Link to={`/checkouts/${c.id}`} className="font-medium underline-offset-4 hover:underline">
+                    {new Date(c.placedAt).toLocaleString()}
+                  </Link>
+                  <StatusBadge status={c.status} />
+                  {c.status === 'AwaitingPayment' && <TimeLeft expiresAt={c.expiresAt} />}
+                  <span className="ml-auto font-semibold tabular-nums">{formatPrice(c.total)}</span>
+                </li>
+              ))}
+            </ul>
+          </Card>
           <nav className="flex justify-center gap-2">
             <Button variant="outline" disabled={page === 1} onClick={() => setPage(page - 1)}>
               Newer

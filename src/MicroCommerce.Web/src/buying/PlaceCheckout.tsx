@@ -55,13 +55,7 @@ export function PlaceCheckout() {
   const errors = fieldErrors(error)
   const text = (part: Exclude<keyof DeliveryAddress, 'province'>, label: string, maxLength: number, autoComplete: string) => (
     <Field label={label} field={`deliveryAddress.${part}`} errors={errors}>
-      <Input
-        value={address[part]}
-        onChange={(e) => change({ [part]: e.target.value })}
-        required
-        maxLength={maxLength}
-        autoComplete={autoComplete}
-      />
+      <Input value={address[part]} onChange={(e) => change({ [part]: e.target.value })} required maxLength={maxLength} autoComplete={autoComplete} />
     </Field>
   )
 
@@ -107,7 +101,7 @@ export function PlaceCheckout() {
               </section>
             ))}
             <Totals items={cart.itemsTotal} shipping={cart.shippingTotal} total={cart.total} />
-            <Button type="submit" className="h-10" disabled={place.isPending}>
+            <Button type="submit" size="lg" disabled={place.isPending}>
               Place Checkout
             </Button>
           </CardContent>

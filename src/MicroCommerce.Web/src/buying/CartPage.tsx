@@ -80,7 +80,7 @@ export function CartPage() {
               {cart.lines.some((l) => l.reason) ? (
                 <p className="text-sm text-destructive">Fix the marked lines to continue.</p>
               ) : (
-                <ButtonLink to="/checkout" className="h-10">
+                <ButtonLink to="/checkout" size="lg">
                   Go to Checkout
                 </ButtonLink>
               )}

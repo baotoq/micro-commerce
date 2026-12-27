@@ -148,7 +148,7 @@ export function App() {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
           <h1 className="mr-auto text-lg font-semibold tracking-tight">
             <Link to="/" className="flex items-center gap-2">
-              <ShoppingBagIcon className="size-5 text-primary" />
+              <ShoppingBagIcon className="size-5 text-brand" />
               MicroCommerce
             </Link>
           </h1>

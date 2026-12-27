@@ -51,7 +51,7 @@ export function ViewsChart({ days }: { days: DayViews[] }) {
               {day.views > 0 && (
                 <path
                   d={`M${x},${baseline}V${top + r}q0,${-r} ${r},${-r}h${barWidth - 2 * r}q${r},0 ${r},${r}V${baseline}Z`}
-                  className={i === active ? 'fill-foreground' : 'fill-chart-1'}
+                  className={i === active ? 'fill-foreground' : 'fill-chart-3'}
                 />
               )}
               {/* The whole band is the target, so a short bar is as easy to reach as a tall one. */}
@@ -88,7 +88,7 @@ export function ViewsChart({ days }: { days: DayViews[] }) {
       {activeDay && active !== null && (
         <div
           aria-hidden
-          className="pointer-events-none absolute top-0 rounded-md border bg-popover px-2 py-1 text-sm whitespace-nowrap text-muted-foreground shadow-md"
+          className="pointer-events-none absolute top-0 rounded-2xl bg-popover px-3 py-1.5 text-sm whitespace-nowrap text-muted-foreground shadow-lg ring-1 ring-foreground/5 dark:ring-foreground/10"
           style={{
             left: `${((PLOT.left + (active + 0.5) * band) / WIDTH) * 100}%`,
             transform: `translateX(${active < days.length / 2 ? '12px' : 'calc(-100% - 12px)'})`,

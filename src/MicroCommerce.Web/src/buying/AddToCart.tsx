@@ -44,7 +44,7 @@ export function AddToCart({ variantId, availability }: { variantId: string; avai
       </div>
       {add.isSuccess && (
         <p role="status" className="flex items-center gap-1.5 text-sm">
-          <CircleCheckIcon className="size-4 text-primary" /> Added.{' '}
+          <CircleCheckIcon className="size-4 text-brand" /> Added.{' '}
           <Link to="/cart" className="font-medium underline underline-offset-4">
             View Cart
           </Link>

@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { CircleAlertIcon } from 'lucide-react'
-import { NavLink } from 'react-router'
+import { NavLink, useLocation } from 'react-router'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from '@/components/ui/empty'
 
@@ -30,16 +30,26 @@ export function Loading() {
   return <p className="py-16 text-center text-sm text-muted-foreground">Loading…</p>
 }
 
-/** The tabs of an area, such as the Merchant Centre. The current one is underlined. */
+/** The tabs of an area, such as the Merchant Centre. The current one is raised. */
 export function AreaNav({ links }: { links: { to: string; label: string; end?: boolean }[] }) {
+  const nav = useRef<HTMLElement>(null)
+  const { pathname } = useLocation()
+
+  // On a narrow screen the bar scrolls sideways: keep the current tab in view.
+  useEffect(() => {
+    const bar = nav.current
+    const current = bar?.querySelector<HTMLElement>('[aria-current=page]')
+    if (bar && current) bar.scrollLeft = current.offsetLeft - (bar.clientWidth - current.offsetWidth) / 2
+  }, [pathname])
+
   return (
-    <nav className="flex gap-1 overflow-x-auto border-b">
+    <nav ref={nav} className="relative flex w-fit max-w-full gap-1 overflow-x-auto rounded-4xl bg-muted p-1">
       {links.map(({ to, label, end }) => (
         <NavLink
           key={to}
           to={to}
           end={end}
-          className="-mb-px border-b-2 border-transparent px-3 py-2 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground"
+          className="rounded-4xl px-4 py-1.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30 aria-[current=page]:bg-background aria-[current=page]:text-foreground aria-[current=page]:shadow-sm dark:aria-[current=page]:bg-input"
         >
           {label}
         </NavLink>
