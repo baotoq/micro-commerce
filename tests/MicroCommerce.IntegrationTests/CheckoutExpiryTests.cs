@@ -8,8 +8,8 @@ namespace MicroCommerce.IntegrationTests;
 /// <summary>
 /// A Checkout through the real AppHost expires on its own Temporal timer and gives its stock back, even
 /// when the API restarts while it waits (008 User Story 3, SC-004). A payment confirmed after that is refunded,
-/// although its confirmation too was still on its way when the API stopped (009 User Story 3, FR-009). The fixture shortens the payment
-/// window to a few seconds.
+/// although its confirmation too was still on its way when the API stopped (009 User Story 3, FR-009). The Buyer is told of both, once each
+/// (019). The fixture shortens the payment window to a few seconds.
 /// </summary>
 public class CheckoutExpiryTests(AppHostFixture fixture)
 {
@@ -26,6 +26,16 @@ public class CheckoutExpiryTests(AppHostFixture fixture)
     private sealed record Checkout(Guid Id, string Status, long Total, DateTimeOffset ExpiresAt, List<Refund> Refunds);
 
     private sealed record Attempt(Guid AttemptId);
+
+    private sealed record Notification(string Kind, string Link);
+
+    private sealed record NotificationPage(List<Notification> Items);
+
+    private sealed record Mailbox(string Address);
+
+    private sealed record Email(string Subject, List<Mailbox> To);
+
+    private sealed record Inbox(List<Email> Messages);
 
     [Fact]
     public async Task After_an_api_restart_an_unpaid_checkout_expires_its_stock_returns_and_late_money_is_refunded()
@@ -91,6 +101,31 @@ public class CheckoutExpiryTests(AppHostFixture fixture)
 
         checkout.Status.ShouldBe("Expired");
         checkout.Refunds.ShouldHaveSingleItem().Amount.ShouldBe(checkout.Total);
+
+        // The Go service learns of both through the real Dapr sidecars, and finds the address in the real Keycloak.
+        await fixture.App.ResourceNotifications.WaitForResourceHealthyAsync("notifications", ct);
+        using var notifications = fixture.App.CreateHttpClient("notifications", "http");
+        using var mailpit = fixture.App.CreateHttpClient("mailpit", "http");
+        var toldBy = DateTimeOffset.UtcNow.AddSeconds(60);
+        List<string> kinds;
+        List<Email> emails;
+        while (true)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/api/notifications?pageSize=100");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", buyer);
+            var response = await notifications.SendAsync(request, ct);
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            var page = (await response.Content.ReadFromJsonAsync<NotificationPage>(JsonSerializerOptions.Web, ct))!;
+            kinds = [.. page.Items.Where(n => n.Link == $"/checkouts/{checkout.Id}").Select(n => n.Kind)];
+            emails = [.. (await mailpit.GetFromJsonAsync<Inbox>("/api/v1/messages", ct))!.Messages.Where(m => m.To.Any(to => to.Address == "buyer@micro-commerce.test"))];
+            if (kinds.Contains("checkout-expired") && kinds.Contains("refund-completed") && emails.Any(e => e.Subject.Contains("Refund", StringComparison.OrdinalIgnoreCase))) break;
+            DateTimeOffset.UtcNow.ShouldBeLessThan(toldBy, "The Buyer should be told that the Checkout expired and its money came back.");
+            await Task.Delay(250, ct);
+        }
+
+        kinds.Count(k => k == "checkout-expired").ShouldBe(1);
+        kinds.Count(k => k == "refund-completed").ShouldBe(1);
+        emails.Count(e => e.Subject.Contains("Refund", StringComparison.OrdinalIgnoreCase)).ShouldBe(1);
 
         async Task<int> AvailabilityAsync() =>
             (await api.GetFromJsonAsync<Product>($"/api/marketplace/products/{product.Id}", ct))!.Variants[0].Availability;

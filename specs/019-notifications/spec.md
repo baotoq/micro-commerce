@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-26
 
-**Status**: Draft
+**Status**: In progress. The events that exist today are built; Orders, Returns and Payouts follow with their features
 
 **Input**: User description: "làm hết đi" (build everything on the suggested feature list; this is
 item 16: in-app and email notifications)
@@ -95,6 +95,7 @@ Notification appears but no email is sent.
   | Buyer | Order Shipped or Delivered | Yes | Yes |
   | Buyer | Order Cancelled | Yes | No |
   | Buyer | Refund complete | Yes | No |
+  | Buyer | A Flash Sale starts on a Product in the Cart | No | n/a |
   | Buyer | Return Request answered or decided | Yes | No |
   | Merchant | New Order To Ship | Yes | Yes |
   | Merchant | 1 day left to ship an Order | Yes | Yes |

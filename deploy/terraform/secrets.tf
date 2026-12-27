@@ -1,5 +1,5 @@
 # The Secrets that the pods read. They are generated here and never reach Git: deploy/k8s only names them.
-# KubernetesManifestTests checks that every Secret and key it needs is here.
+# KubernetesChartTests checks that every Secret and key it needs is here.
 
 locals {
   password = { for name, p in random_password.generated : name => p.result }
@@ -17,10 +17,11 @@ locals {
         AZURITE_ACCOUNTS = "marketplace:${local.password.storage}"
       }
       keycloak-secrets = {
-        KC_BOOTSTRAP_ADMIN_PASSWORD = local.password.keycloak
-        MC_BUYER_PASSWORD           = local.password.buyer
-        MC_OPERATOR_PASSWORD        = local.password.operator
-        MC_MERCHANT_PASSWORD        = local.password.merchant
+        KC_BOOTSTRAP_ADMIN_PASSWORD    = local.password.keycloak
+        MC_BUYER_PASSWORD              = local.password.buyer
+        MC_OPERATOR_PASSWORD           = local.password.operator
+        MC_MERCHANT_PASSWORD           = local.password.merchant
+        MC_NOTIFICATIONS_CLIENT_SECRET = local.password.notifications
       }
     }
     dev = {
@@ -46,7 +47,7 @@ locals {
 }
 
 resource "random_password" "generated" {
-  for_each = toset(["postgres", "redis", "storage", "keycloak", "buyer", "operator", "merchant", "dapr", "payment"])
+  for_each = toset(["postgres", "redis", "storage", "keycloak", "buyer", "operator", "merchant", "dapr", "payment", "notifications"])
 
   # 64 letters and digits are also valid base64, which the storage account key must be.
   length  = each.key == "storage" ? 64 : 24

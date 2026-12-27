@@ -1,4 +1,5 @@
 using MicroCommerce.ApiService.Features.Buying.Data;
+using MicroCommerce.ApiService.Infrastructure.Messaging;
 using MicroCommerce.Domain.Buying;
 using MicroCommerce.Domain.Catalog;
 using MicroCommerce.Domain.SharedKernel;
@@ -32,10 +33,13 @@ public sealed class RefundWorkflow
     {
         await Workflow.ExecuteActivityAsync((RefundActivities a) => a.RequestRefundAsync(refund), Activity);
         await Workflow.ExecuteActivityAsync((RefundActivities a) => a.CompleteRefundAsync(refund), Activity);
+        await Workflow.ExecuteActivityAsync((RefundActivities a) => a.AnnounceRefundCompletedAsync(refund), Activity);
     }
 }
 
-public sealed class RefundActivities(IPaymentProvider provider, BuyingDbContext db, TimeProvider timeProvider, BuyingMetrics metrics, ILogger<RefundActivities> logger)
+public sealed class RefundActivities(
+    IPaymentProvider provider, BuyingDbContext db, IIntegrationEventPublisher publisher, TimeProvider timeProvider, BuyingMetrics metrics,
+    ILogger<RefundActivities> logger)
 {
     [Activity]
     public Task RequestRefundAsync(RefundOrder refund) =>
@@ -51,6 +55,16 @@ public sealed class RefundActivities(IPaymentProvider provider, BuyingDbContext 
         await db.SaveChangesAsync(CancellationToken);
         metrics.Changed(before, checkout);
         logger.LogInformation("Refund {RefundId} for Checkout {CheckoutId} is complete", refund.RefundId, refund.CheckoutId);
+    }
+
+    [Activity]
+    public async Task AnnounceRefundCompletedAsync(RefundOrder refund)
+    {
+        var id = CheckoutId.From(refund.CheckoutId);
+        var accountId = await db.Checkouts.AsNoTracking().Where(c => c.Id == id).Select(c => c.AccountId).SingleAsync(CancellationToken);
+        await publisher.PublishAsync(RefundCompletedV1.Topic,
+            new RefundCompletedV1(RefundCompletedV1.EventIdFor(refund.RefundId), accountId.Value, refund.CheckoutId, refund.RefundId, refund.Amount),
+            CancellationToken);
     }
 
     private static CancellationToken CancellationToken =>
