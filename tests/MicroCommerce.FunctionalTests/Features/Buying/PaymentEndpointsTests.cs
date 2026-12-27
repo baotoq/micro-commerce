@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text.Json;
 using MicroCommerce.ApiService.Features.Buying;
 using MicroCommerce.ApiService.Features.Buying.Payments;
@@ -226,11 +227,10 @@ public class PaymentEndpointsTests(ApiFixture app) : TestBase<ApiFixture>
     {
         var (merchant, _, _) = await app.NewMerchantAsync();
         var product = await merchant.PublishedAsync(price: 10_000, stock: count);
-        var random = new Random(9);
         // Drawn first, so that the mix doesn't depend on which Checkout is quicker.
         var plans = Enumerable.Range(0, count)
-            .Select(_ => (Expire: random.Next(3) == 0, Attempts: Enumerable.Range(0, random.Next(1, 4))
-                .Select(_ => (Approve: random.Next(3) > 0, Delay: random.Next(3), Times: random.Next(1, 4))).ToList()))
+            .Select(_ => (Expire: RandomNumberGenerator.GetInt32(3) == 0, Attempts: Enumerable.Range(0, RandomNumberGenerator.GetInt32(1, 4))
+                .Select(_ => (Approve: RandomNumberGenerator.GetInt32(3) > 0, Delay: RandomNumberGenerator.GetInt32(3), Times: RandomNumberGenerator.GetInt32(1, 4))).ToList()))
             .ToList();
 
         long received = 0;

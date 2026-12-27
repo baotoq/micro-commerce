@@ -10,6 +10,8 @@ public class BuyerPaymentTests(MarketplaceFixture fixture) : BrowserTest(fixture
 {
     private static readonly Regex ProviderPage = new("/simulated-provider/", RegexOptions.None, TimeSpan.FromSeconds(1));
 
+    private static Regex CheckoutPage(Guid id) => new($"/checkouts/{id}$", RegexOptions.None, TimeSpan.FromSeconds(1));
+
     // US1 and US2, and what a Paid Checkout does to stock (007).
     [Fact]
     public async Task A_buyer_whose_payment_is_declined_tries_again_and_the_units_leave_stock()
@@ -24,7 +26,7 @@ public class BuyerPaymentTests(MarketplaceFixture fixture) : BrowserTest(fixture
         await Page.GetByRole(AriaRole.Button, new() { Name = "Decline" }).ClickAsync();
 
         await Expect(Page.GetByText("The last payment didn't go through.")).ToBeVisibleAsync();
-        await Expect(Page.GetByText(new Regex("expires in 1[0-5]:"))).ToBeVisibleAsync();
+        await Expect(Page.GetByText(new Regex("expires in 1[0-5]:", RegexOptions.None, TimeSpan.FromSeconds(1)))).ToBeVisibleAsync();
 
         await Page.GetByRole(AriaRole.Button, new() { Name = "Pay 270,000" }).ClickAsync();
         await Page.GetByLabel("Times sent").FillAsync("3");
@@ -66,7 +68,7 @@ public class BuyerPaymentTests(MarketplaceFixture fixture) : BrowserTest(fixture
         await Expect(later.GetByRole(AriaRole.Heading, new() { Name = "Checkouts" })).ToBeVisibleAsync();
         await later.GetByRole(AriaRole.Listitem).Filter(new() { HasText = "150,000" }).GetByRole(AriaRole.Link).ClickAsync();
 
-        await Expect(later).ToHaveURLAsync(new Regex($"/checkouts/{checkout.Id}$"));
+        await Expect(later).ToHaveURLAsync(CheckoutPage(checkout.Id));
         await Expect(later.GetByText("Your payment arrived on")).ToBeVisibleAsync();
     }
 
@@ -87,7 +89,7 @@ public class BuyerPaymentTests(MarketplaceFixture fixture) : BrowserTest(fixture
 
         await Page.GotoAsync(firstPayment);
         await Page.GetByRole(AriaRole.Button, new() { Name = "Approve" }).ClickAsync();
-        await Expect(Page).ToHaveURLAsync(new Regex($"/checkouts/{checkout.Id}$"));
+        await Expect(Page).ToHaveURLAsync(CheckoutPage(checkout.Id));
 
         await Expect(async () =>
         {
