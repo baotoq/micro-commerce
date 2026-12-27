@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: storage
+spec:
+  serviceName: storage
+  replicas: 1
+  template:
+    spec:
+      securityContext:
+        fsGroup: 2000
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: storage
+          image: mcr.microsoft.com/azure-storage/azurite:3.38.0
+          args: [azurite-blob, --blobHost, 0.0.0.0, --location, /data, --disableProductStyleUrl]
+          envFrom:
+            - secretRef: { name: storage-secrets }
+          ports:
+            - { name: blob, containerPort: 10000 }
+          readinessProbe:
+            tcpSocket: { port: blob }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          volumeMounts:
+            - { name: data, mountPath: /data }
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: storage-data

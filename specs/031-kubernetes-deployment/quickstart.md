@@ -3,7 +3,8 @@
 **Feature**: [spec.md](spec.md) | **Results so far**: [research.md, R8](research.md)
 
 **Since 036**, Terraform creates the cluster and Argo CD deploys to it: see [its quickstart](../036-gitops/quickstart.md).
-Scenarios 2 and 3 work on both. Scenario 1 is for deploying from your machine.
+Scenarios 2 and 3 work on both; there, the API is `deployment/api` in namespace `dev` with label `app.kubernetes.io/name=api`,
+and the database `postgres-0` in `infra`. Scenario 1 is for deploying from your machine.
 
 ## Prerequisites
 

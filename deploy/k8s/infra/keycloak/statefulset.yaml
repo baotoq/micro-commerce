@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: keycloak
+spec:
+  serviceName: keycloak
+  replicas: 1
+  template:
+    spec:
+      securityContext:
+        fsGroup: 2000
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: keycloak
+          image: quay.io/keycloak/keycloak:26.8
+          args: [start, --import-realm]
+          envFrom:
+            - configMapRef: { name: keycloak-config }
+            - secretRef: { name: keycloak-secrets }
+          ports:
+            - { name: http, containerPort: 8080 }
+            - { name: management, containerPort: 9000 }
+          readinessProbe:
+            httpGet: { path: /health/ready, port: management }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          volumeMounts:
+            - { name: data, mountPath: /opt/keycloak/data }
+            - { name: realms, mountPath: /opt/keycloak/data/import, readOnly: true }
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: keycloak-data
+        - name: realms
+          configMap:
+            name: keycloak-realms

@@ -23,7 +23,7 @@ Open the Marketplace at <http://localhost:5173> and Argo CD at <http://localhost
 
 ## Scenario 2: Deploy and roll back (US1)
 
-Merge a change under `src/`. When the Deliver workflow is done, Argo CD deploys it within 3 minutes. **Refresh** in its UI
+Merge a change under `src/` or `deploy/k8s/`. When the Deliver workflow is done, Argo CD deploys it within 3 minutes. **Refresh** in its UI
 does it at once.
 
 ```bash
@@ -36,11 +36,16 @@ The next merge deploys `master` again, so revert the change there as well.
 ## Scenario 3: Change something by hand (US2)
 
 ```bash
-kubectl -n marketplace scale deployment web-deployment --replicas=0
-kubectl -n marketplace get deployment web-deployment --watch
+kubectl -n dev scale deployment web --replicas=0
+kubectl -n dev get deployment web --watch
 ```
 
 Expected: 2 copies again within seconds.
+
+## Coming from the first version
+
+A cluster made before the namespaces `infra` and `dev` existed moves over with `terraform apply`. The old namespace
+`marketplace` is deleted **with its data**: Accounts, Products and Checkouts start empty, and the passwords are new.
 
 ## Work that isn't merged
 
@@ -48,7 +53,7 @@ Use a cluster without Argo CD, and deploy from your machine. This needs Helm 4 a
 
 ```bash
 terraform -chdir=deploy/terraform apply -var gitops=false
-aspire deploy
+aspire deploy                           # everything in one namespace, marketplace
 ```
 
 Switching an existing cluster either way removes the Marketplace and its data.

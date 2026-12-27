@@ -1,0 +1,16 @@
+# What the Marketplace needs to run. Other namespaces reach it as <name>.infra.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: infra
+
+labels:
+  - pairs: { app.kubernetes.io/part-of: infra }
+
+resources:
+  - dashboard
+  - keycloak
+  - postgres
+  - redis
+  - storage
+  - temporal

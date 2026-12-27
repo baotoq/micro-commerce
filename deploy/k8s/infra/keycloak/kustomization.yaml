@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+labels:
+  - pairs: { app.kubernetes.io/name: keycloak }
+    includeSelectors: true
+
+resources:
+  - pvc.yaml
+  - service.yaml
+  - statefulset.yaml
+
+configMapGenerator:
+  - name: keycloak-config
+    envs: [config.env]
+  # The realm that `aspire run` imports too. Imported only when Keycloak doesn't have it yet.
+  - name: keycloak-realms
+    files: [realms/micro-commerce-realm.json]

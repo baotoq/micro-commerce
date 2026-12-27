@@ -1,0 +1,34 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+spec:
+  serviceName: postgres
+  replicas: 1
+  template:
+    spec:
+      securityContext:
+        fsGroup: 2000
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: postgres
+          image: docker.io/library/postgres:18.6
+          env:
+            - { name: POSTGRES_USER, value: postgres }
+            - { name: POSTGRES_INITDB_ARGS, value: --auth-host=scram-sha-256 --auth-local=scram-sha-256 }
+            - { name: POSTGRES_HOST_AUTH_METHOD, value: scram-sha-256 }
+            - { name: POSTGRES_DB, value: micro-commerce-db }
+          envFrom:
+            - secretRef: { name: postgres-secrets }
+          ports:
+            - { name: tcp, containerPort: 5432 }
+          readinessProbe:
+            exec: { command: [pg_isready, -U, postgres] }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql }
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: postgres-data

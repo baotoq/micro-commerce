@@ -58,7 +58,7 @@ Then:
   **Add a passkey** to sign in with a fingerprint, face or PIN the next time.
 
 Dev runs keep their containers and data volumes between runs. Keycloak imports the realm only when
-it doesn't have it yet, so after editing `src/MicroCommerce.AppHost/Realms/micro-commerce-realm.json`,
+it doesn't have it yet, so after editing `deploy/k8s/infra/keycloak/realms/micro-commerce-realm.json`,
 delete the Keycloak container and its volume. **Coming from before 029?** The realm now has passkeys turned
 on (and, since 002, the `merchant` user), so delete them once. **Coming from before 019?** The same goes: without the
 notification service's client, no email is sent.
@@ -100,9 +100,12 @@ your emails** it turns off the emails that aren't about money ([019](specs/019-n
 
 ## Run on Kubernetes
 
-The same AppHost also runs on a local [kind](https://kind.sigs.k8s.io/) cluster, where the API scales from 2 to 6 copies
-with load. Git decides what runs there: after a merge to `master`, the Deliver workflow pushes the images to GHCR and the
-generated Helm chart to the `gitops` branch, and [Argo CD](https://argo-cd.readthedocs.io/) in the cluster deploys it.
+The Marketplace also runs on a local [kind](https://kind.sigs.k8s.io/) cluster, where the API scales from 2 to 6 copies
+with load. Its own services are in the namespace `dev`, and what they need, such as PostgreSQL and Keycloak, in `infra`.
+
+Git decides what runs there. [deploy/k8s](deploy/k8s) describes it with [Kustomize](https://kustomize.io/). After a merge
+to `master`, the Deliver workflow pushes the images to GHCR and that folder, with the new image tags, to the `gitops`
+branch. [Argo CD](https://argo-cd.readthedocs.io/) in the cluster deploys it.
 
 It needs Docker, Terraform 1.11 or later and `kubectl`, and the ports `aspire run` uses (5173 and 8080), so stop
 that first.
@@ -118,7 +121,8 @@ shows how to roll back and how to try work that isn't merged with `aspire deploy
 what survives, follow [031's quickstart](specs/031-kubernetes-deployment/quickstart.md) from scenario 2.
 `terraform -chdir=deploy/terraform destroy` removes everything.
 
-A Secret added to the AppHost also goes in `deploy/terraform/secrets.tf`; a test fails until it does.
+A setting, image or Secret added to the AppHost also goes in `deploy/k8s` or `deploy/terraform/secrets.tf`; a test fails
+until it does.
 
 The cluster has no ClickHouse, so the Traffic Overview reports itself as unavailable there. The notification service isn't
 there yet either, so the bell stays hidden and nothing is emailed.
@@ -133,8 +137,7 @@ Directory.Packages.props             # every package version, pinned centrally
 
 src/
 ├── MicroCommerce.AppHost/           # Aspire: postgres, clickhouse, redis, temporal, keycloak, azurite, dapr pubsub, apiservice and notifications + sidecars, mailpit, web
-│   ├── ClickHouse/                  # where ClickHouse finds PostgreSQL; values come from ${ENV}
-│   └── Realms/                      # Keycloak dev realm; passwords are ${ENV} placeholders
+│   └── ClickHouse/                  # where ClickHouse finds PostgreSQL; values come from ${ENV}
 ├── MicroCommerce.ServiceDefaults/   # OpenTelemetry, health checks, service discovery, resilience
 ├── MicroCommerce.Domain/            # aggregates, value objects and typed IDs; references only Vogen
 ├── MicroCommerce.ApiService/
@@ -152,7 +155,13 @@ src/
 └── MicroCommerce.Web/               # React + Vite + TypeScript (pnpm), Tailwind CSS
     └── src/components/              # shared components; ui/ holds shadcn/ui's
 
-deploy/                              # Terraform for the local cluster (kind) with Argo CD, chart rendering, a load generator
+deploy/
+├── k8s/                             # what Argo CD deploys, with Kustomize
+│   ├── infra/                       # namespace infra: PostgreSQL, Redis, Temporal, Keycloak and its realm, storage, dashboard
+│   └── marketplace/                 # base/ with the API and the web app; overlays/dev/ for namespace dev
+├── terraform/                       # the local cluster (kind), Argo CD and the Secrets
+├── web.Dockerfile
+└── load.mjs                         # load generator
 
 tests/
 ├── MicroCommerce.UnitTests/         # no infrastructure
