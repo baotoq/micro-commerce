@@ -2,7 +2,7 @@
 
 **Input**: [spec.md](spec.md), [plan.md](plan.md), [research.md](research.md)
 
-- [x] T001 Amend the constitution (1.4.0) and add `Aspire.Hosting.Kubernetes`
+- [x] T001 Amend the constitution (1.5.0) and add `Aspire.Hosting.Kubernetes`
 - [x] T002 [US1] Cluster script and kind configuration in `deploy/`
 - [x] T003 [US1] Publish-mode model in `KubernetesDeployment.cs`: volumes, probes, Dapr sidecar, sign-in addresses
 - [x] T004 [US1] `Database:MigrateOnStartup` and `HealthEndpoints:Enabled`

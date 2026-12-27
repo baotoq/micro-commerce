@@ -39,7 +39,7 @@ failure checks are run by hand with the [quickstart](quickstart.md).
 | **V. Durable and Idempotent Processes** | A process that waits while every API copy is killed completes once (research R8). | Pass |
 | **VI. Observable Behaviour** | The Aspire dashboard runs in the cluster and receives the telemetry. | Pass |
 | **VII. Simplicity and Deliberate Dependencies** | One new package, part of the approved Aspire. | Pass |
-| **Technology Constraints** | Kubernetes is not in the approved stack. | Amendment 1.4.0 in this change |
+| **Technology Constraints** | Kubernetes is not in the approved stack. | Amendment 1.5.0 in this change |
 
 ## Project Structure
 

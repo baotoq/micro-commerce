@@ -1,7 +1,7 @@
 using FastEndpoints;
-using Mapster;
 using MicroCommerce.ApiService.Features.Accounts;
 using MicroCommerce.ApiService.Infrastructure.Data;
+using MicroCommerce.ApiService.Infrastructure.Mapping;
 using MicroCommerce.Domain.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,7 +9,7 @@ namespace MicroCommerce.ApiService.Features.Diagnostics;
 
 public sealed record GetSampleProcessRequest(Guid Id);
 
-public sealed class GetSampleProcessEndpoint(AppDbContext db, TypeAdapterConfig mapping)
+public sealed class GetSampleProcessEndpoint(AppDbContext db)
     : Endpoint<GetSampleProcessRequest, SampleProcessResponse>
 {
     public override void Configure()
@@ -46,7 +46,6 @@ public sealed class GetSampleProcessEndpoint(AppDbContext db, TypeAdapterConfig 
             .Select(e => (DateTimeOffset?)e.ProcessedAt)
             .SingleOrDefaultAsync(ct);
 
-        var response = process.Adapt<SampleProcessResponse>(mapping) with { CompletionEventReceivedAt = receivedAt };
-        await Send.OkAsync(response, ct);
+        await Send.OkAsync(process.ToResponse(receivedAt), ct);
     }
 }

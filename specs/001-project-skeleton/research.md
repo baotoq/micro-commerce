@@ -42,6 +42,11 @@ repository's existing pattern for most of these decisions.
 
 ## R3. Mapping with Mapster (replaces Mapperly; approved 2026-11-04)
 
+**Superseded (2026-12-26)**: Mapperly replaces Mapster again (constitution 1.4.0). Mapping is still
+outward only. `ResponseMapper` in `Infrastructure/Mapping` declares the mappings, and a response member
+without a source now fails the build, so the `Compile()` test is gone. The rest of this section is the
+original decision.
+
 - **Decision**:
   - Use `Mapster` 10.0.14 only. `Mapster.DependencyInjection` isn't needed: register a singleton
     `TypeAdapterConfig` by hand.
