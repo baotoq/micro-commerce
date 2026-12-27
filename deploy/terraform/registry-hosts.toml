@@ -1,0 +1,4 @@
+# On a node, localhost:5001 is the node itself. This points it at the registry container instead. kind.tf mounts it as
+# certs.d/localhost_5001_/hosts.toml, because a mount path can't contain a colon; containerd accepts both spellings.
+# Plain HTTP is fine here: the registry is only reachable from this machine and kind's own network.
+[host."http://marketplace-registry:5000"]
