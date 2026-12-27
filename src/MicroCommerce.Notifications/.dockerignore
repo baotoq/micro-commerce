@@ -1,0 +1,4 @@
+**/*_test.go
+.golangci.yml
+Dockerfile
+.dockerignore
