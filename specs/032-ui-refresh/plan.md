@@ -18,7 +18,7 @@ Vietnamese glyphs).
 ## Decisions
 
 - **Base UI, not Radix**: it is what shadcn/ui installs by default since July 2026.
-- **`shadcn eject`**: its shared CSS is inlined in `index.css`, so the CLI and its dependencies aren't installed with
+- **`shadcn eject`**: the part of its shared CSS that our components use is inlined in `index.css`, so the CLI and its dependencies aren't installed with
   the app. `components.json` stays, so `pnpm dlx shadcn add <component>` still works.
 - **Own theme provider (`components/theme.tsx`)**: about 40 lines instead of `next-themes`, which is made for
   server-rendered pages.

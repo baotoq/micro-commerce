@@ -64,7 +64,7 @@ function Account() {
             <DropdownMenuGroup>
               <DropdownMenuLabel>
                 Account ID
-                <span className="block font-mono text-[0.7rem] font-normal">{me.accountId}</span>
+                <div className="font-mono text-[0.7rem] font-normal">{me.accountId}</div>
                 {me.isPlatformOperator && (
                   <Badge variant="secondary" className="mt-1.5">
                     Platform Operator
