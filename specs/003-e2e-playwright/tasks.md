@@ -490,7 +490,8 @@ text is changed.
     they are typed.
 - [ ] T039 [US5] Run quickstart Scenario 3: `--filter-trait "Journey=Merchant"` runs only the Merchant
   tests, `--filter-method` runs one test, and `HEADED=1` shows the browser. Record the result.
-  - **Outcome (2026-12-27)**: the filters work. `HEADED=1` was not checked: the run had no display.
+  - **Outcome (2026-12-27)**: `--filter-trait "Journey=Merchant"` ran 20 tests and `--filter-method` ran 1.
+    `HEADED=1` was not checked: the run had no display.
 
 **Checkpoint**: Failures can be diagnosed from one run.
 
@@ -518,7 +519,7 @@ text is changed.
   `admin-cli`, the `/admin/` REST path and Keycloak's own login-page labels. Rename any other hits.
 - [X] T044 Run the full suite and record its duration on this task's line (SC-002: under 10 minutes):
   `dotnet test --project tests/MicroCommerce.E2ETests`.
-  **Outcome (2026-12-27)**: 57 tests pass in 2 min 6 s, on 4 cores.
+  **Outcome (2026-12-27)**: 60 tests (3 of them from 009) pass in 2 min 12 s, on 4 cores.
 - [ ] T045 Run `dotnet test --solution MicroCommerce.slnx` and `pnpm --dir src/MicroCommerce.Web test`.
   Everything must pass, because `master` must stay green.
   - The solution run starts the integration-test and e2e AppHosts at the same time. Run it 3 times and
@@ -527,10 +528,11 @@ text is changed.
     `dotnet test --solution MicroCommerce.slnx --max-parallel-test-modules 1`. Check the option name
     with `dotnet test --help`. Use it in the README's solution command (T040) and record the choice
     here. Never retry.
-  - **Open**: the e2e suite and the unit tests pass on their own. The whole solution at once was not run.
-- [ ] T046 Run the 10-run reliability check (SC-004, quickstart Scenario 7):
+  - **Open**: the e2e suite and the web unit tests pass on their own. The whole solution at once was not run.
+- [X] T046 Run the 10-run reliability check (SC-004, quickstart Scenario 7):
   `for i in $(seq 10); do dotnet test --project tests/MicroCommerce.E2ETests || break; done`.
   A failing run is a defect to fix (FR-017), never a retry. Record the result.
+  **Outcome (2026-12-27)**: 10 of 10 runs passed, 60 tests each, 2 min 10 s to 2 min 17 s a run.
 - [X] T047 Re-check the plan's Constitution Check table against the finished code:
   - No secrets in code.
   - Tracing starts only after sign-in.
