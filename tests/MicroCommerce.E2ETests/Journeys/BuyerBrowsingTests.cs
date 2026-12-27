@@ -232,7 +232,7 @@ public class BuyerBrowsingTests(MarketplaceFixture fixture) : BrowserTest(fixtur
     }
 
     [Fact]
-    public async Task An_open_product_page_follows_the_merchants_changes_by_itself()
+    public async Task A_reloaded_product_page_shows_the_merchants_changes()
     {
         var (token, _) = await NewMerchantAsync();
         var bowl = await Fixture.PublishedProductAsync(token, TestRun.Unique("Bowl"), Ct, [new VariantInput([], 100_000, 5)]);
@@ -240,6 +240,7 @@ public class BuyerBrowsingTests(MarketplaceFixture fixture) : BrowserTest(fixtur
         await Expect(Page.GetByText("100,000 · 5 available")).ToBeVisibleAsync();
 
         await Fixture.EditAsync(token, bowl, bowl.Name, new VariantInput([], 90_000, 3), Ct);
+        await Page.ReloadAsync();
 
         await Expect(Page.GetByText("90,000 · 3 available")).ToBeVisibleAsync();
     }

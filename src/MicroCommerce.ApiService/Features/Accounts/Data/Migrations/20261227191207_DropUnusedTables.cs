@@ -20,9 +20,12 @@ public partial class DropUnusedTables : Migration
 
         // ClickHouse's replication slot keeps PostgreSQL's write-ahead log for a reader that never comes back.
         migrationBuilder.Sql("""
-            SELECT pg_drop_replication_slot(slot_name)
-            FROM pg_replication_slots
-            WHERE database = current_database() AND slot_type = 'logical' AND NOT active;
+            DO $$
+            BEGIN
+                PERFORM pg_drop_replication_slot(slot_name)
+                FROM pg_replication_slots
+                WHERE database = current_database() AND slot_type = 'logical' AND NOT active;
+            END $$;
             """);
     }
 

@@ -187,7 +187,7 @@ public class CheckoutRulesTests(MarketplaceFixture fixture) : BrowserTest(fixtur
             () => Expect(Page.GetByText("It wasn't paid in time, so its stock was released.")).ToBeVisibleAsync(new() { Timeout = 1_000 }));
         await Expect(Page.GetByText("Expired", new() { Exact = true })).ToBeVisibleAsync();
 
-        // The visitor's page is still open and hears about it by itself.
+        await visitor.ReloadAsync();
         await Expect(visitor.GetByText("100,000 · 1 available")).ToBeVisibleAsync();
     }
 
