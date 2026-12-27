@@ -130,8 +130,8 @@ what survives, follow [031's quickstart](specs/031-kubernetes-deployment/quickst
 A setting, image or Secret added to the AppHost also goes in `deploy/k8s` or `deploy/terraform/secrets.tf`; a test fails
 until it does.
 
-The cluster has no ClickHouse, so the Traffic Overview reports itself as unavailable there. The notification service isn't
-there yet either, so the bell stays hidden and nothing is emailed.
+The cluster has no ClickHouse, so the Traffic Overview reports itself as unavailable there. Mailpit catches the emails there
+too: `kubectl -n infra port-forward service/mailpit 8025`, then open <http://localhost:8025>.
 
 ## Layout
 
@@ -165,8 +165,8 @@ src/
 
 deploy/
 ├── k8s/                             # what Argo CD deploys, with Kustomize
-│   ├── infra/                       # namespace infra: PostgreSQL, Redis, Temporal, Keycloak and its realm, storage, dashboard
-│   └── marketplace/                 # base/ with the API and the web app; overlays/dev/ for namespace dev
+│   ├── infra/                       # namespace infra: PostgreSQL, Redis, Temporal, Keycloak and its realm, storage, Mailpit, dashboard
+│   └── marketplace/                 # base/ with the API, the notification service and the web app; overlays/dev/ for namespace dev
 ├── terraform/                       # the local cluster (kind), Argo CD and the Secrets
 ├── web.Dockerfile
 └── load.mjs                         # load generator
@@ -262,7 +262,7 @@ doesn't support 7 yet.
 | `tests/MicroCommerce.FunctionalTests` | Every endpoint in process (FastEndpoints.Testing) with signed test tokens: success, validation, 401 and 403. Also the inbox de-duplication, and the workflow against a real Temporal server. Also the Helm chart that `aspire deploy` installs | A container runtime (Testcontainers: PostgreSQL, ClickHouse, Temporal and Azurite) |
 | `tests/MicroCommerce.IntegrationTests` | The whole AppHost (Aspire.Hosting.Testing): every resource healthy, real Keycloak tokens against `/api/me`, the sample process end to end through the real Dapr sidecar, an API restart while a process or a Checkout waits, and the Notifications and email that follow | A container runtime, Go and the Dapr CLI (`dapr init --slim`) |
 | `tests/MicroCommerce.E2ETests` | What a person does in Chromium against the whole AppHost: sign-in and passkeys, a Buyer's browsing, Cart, Checkout and payment up to the email in Mailpit, a Merchant's Shop, Products, Flash Sales, Vouchers and Traffic Overview, and the Platform Operator area | What the integration tests need, and port 5174 free. Chromium downloads itself on the first run |
-| `src/MicroCommerce.Notifications` (Go) | About 30% unit tests: which event says what, the configuration, and faults that a real system can't be made to have. The rest run the whole service, or its store, on real systems: tokens and verified addresses from Keycloak with the dev realm, emails in Mailpit, retries, an outage and a restart, the live stream and the daily deletion | A container runtime (Testcontainers: PostgreSQL, Temporal, Keycloak and Mailpit). `-short` runs the unit tests only, without one |
+| `src/MicroCommerce.Notifications` (Go) | Unit tests: which event says what, the configuration, and faults that a real system can't be made to have. The rest run the whole service, or its store, on real systems: tokens and verified addresses from Keycloak with the dev realm, emails in Mailpit, retries, an outage and a restart, the live stream and the daily deletion | A container runtime (Testcontainers: PostgreSQL, Temporal, Keycloak and Mailpit). `-short` runs the unit tests only, without one |
 | `src/MicroCommerce.Web` (Vitest) | The home page signed out, signed in, and with the API unreachable; the theme and the Category dialogs; the Variant grid, price, image order and authenticated image helpers | Nothing |
 
 ```bash

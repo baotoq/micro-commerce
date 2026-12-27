@@ -10,6 +10,7 @@ labels:
 resources:
   - dashboard
   - keycloak
+  - mailpit
   - postgres
   - redis
   - storage

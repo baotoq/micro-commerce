@@ -10,5 +10,5 @@
 - [x] T006 [US3] Email preferences
 - [x] T007 Delete Notifications after 90 days
 - [x] T008 AppHost, Keycloak client, integration and browser tests, README
-- [ ] T009 Run it on the cluster
+- [x] T009 Run it on the cluster
 - [ ] T010 Events of Orders, Returns and Payouts, each with its feature

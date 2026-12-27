@@ -16,6 +16,9 @@ spec:
         - alias: api
           imageName: ghcr.io/baotoq/micro-commerce/apiservice:1.x
           manifestTargets: { kustomize: { name: api } }
+        - alias: notifications
+          imageName: ghcr.io/baotoq/micro-commerce/notifications:1.x
+          manifestTargets: { kustomize: { name: notifications } }
         - alias: web
           imageName: ghcr.io/baotoq/micro-commerce/web:1.x
           manifestTargets: { kustomize: { name: web } }

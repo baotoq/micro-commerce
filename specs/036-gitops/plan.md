@@ -47,9 +47,9 @@ hand with the [quickstart](quickstart.md); results are in [research R7](research
 deploy/
 ├── k8s/
 │   ├── argocd/           # the images that Image Updater follows
-│   ├── infra/            # one folder each: dashboard, keycloak, postgres, redis, storage, temporal
+│   ├── infra/            # one folder each: dashboard, keycloak, mailpit, postgres, redis, storage, temporal
 │   └── marketplace/
-│       ├── base/         # api, web
+│       ├── base/         # api, notifications, web
 │       └── overlays/dev/ # namespace, images, simulated payment, node port
 ├── web.Dockerfile
 └── terraform/
