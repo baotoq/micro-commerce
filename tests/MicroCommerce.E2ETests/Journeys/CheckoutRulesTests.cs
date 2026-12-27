@@ -14,7 +14,7 @@ public class CheckoutRulesTests(MarketplaceFixture fixture) : BrowserTest(fixtur
         var (bowlMerchant, bowl) = await NewProductAsync("Checkout bowl", 100_000);
         var (plateMerchant, plate) = await NewProductAsync("Checkout plate", 50_000);
         var (buyer, token) = await BuyerWithAsync(bowl, plate);
-        var checkoutId = await Fixture.PlaceCheckoutAsync(token, Ct);
+        var checkoutId = (await Fixture.PlaceCheckoutAsync(token, Ct)).Id;
 
         var newName = TestRun.Unique("Renamed bowl");
         await Fixture.EditAsync(bowlMerchant.Token, bowl, newName, new VariantInput([], 999_000, 5), Ct);
@@ -156,7 +156,7 @@ public class CheckoutRulesTests(MarketplaceFixture fixture) : BrowserTest(fixtur
     {
         var (_, bowl) = await NewProductAsync("Checkout bowl", 100_000);
         var (_, token) = await BuyerWithAsync(bowl);
-        var checkoutId = await Fixture.PlaceCheckoutAsync(token, Ct);
+        var checkoutId = (await Fixture.PlaceCheckoutAsync(token, Ct)).Id;
 
         await SignInAsync(await Accounts.CreateAsync("buyer", Ct));
         await Page.GotoAsync($"/checkouts/{checkoutId}");
@@ -171,7 +171,7 @@ public class CheckoutRulesTests(MarketplaceFixture fixture) : BrowserTest(fixtur
     {
         var (_, bowl) = await NewProductAsync("Checkout bowl", 100_000, stock: 1);
         var (buyer, token) = await BuyerWithAsync(bowl);
-        var checkoutId = await Fixture.PlaceCheckoutAsync(token, Ct);
+        var checkoutId = (await Fixture.PlaceCheckoutAsync(token, Ct)).Id;
         var visitor = await NewVisitorContextAsync();
         await visitor.GotoAsync($"/products/{bowl.Id}");
         await Expect(visitor.GetByText("100,000 · Sold out")).ToBeVisibleAsync();

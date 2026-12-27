@@ -22,7 +22,7 @@ public class FlashSaleRulesTests(MarketplaceFixture fixture) : BrowserTest(fixtu
         await Expect(visitor.GetByText("60,000 · 10 available")).ToBeVisibleAsync();
 
         var (buyer, token) = await BuyerWithAsync(mug, 1);
-        var checkoutId = await Fixture.PlaceCheckoutAsync(token, Ct);
+        var checkoutId = (await Fixture.PlaceCheckoutAsync(token, Ct)).Id;
 
         await Expect(visitor.GetByText("100,000 · 9 available")).ToBeVisibleAsync();
         await Expect(visitor.GetByText("instead of")).ToHaveCountAsync(0);

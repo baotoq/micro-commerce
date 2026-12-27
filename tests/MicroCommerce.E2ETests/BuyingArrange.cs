@@ -8,9 +8,9 @@ namespace MicroCommerce.E2ETests;
 /// <summary>Arranges Carts and Checkouts through the published API, for tests about what happens next.</summary>
 public static class BuyingArrange
 {
-    private sealed record Cart(long Total);
+    public sealed record PlacedCheckout(Guid Id, long Total);
 
-    private sealed record Checkout(Guid Id);
+    private sealed record Cart(long Total);
 
     public static async Task AddToCartAsync(
         this MarketplaceFixture fixture, string token, CreatedProduct product, int quantity, CancellationToken ct, params string[] optionValues)
@@ -20,7 +20,7 @@ public static class BuyingArrange
     }
 
     /// <summary>Places a Checkout of whatever the Account's Cart holds, at its current total.</summary>
-    public static async Task<Guid> PlaceCheckoutAsync(this MarketplaceFixture fixture, string token, CancellationToken ct)
+    public static async Task<PlacedCheckout> PlaceCheckoutAsync(this MarketplaceFixture fixture, string token, CancellationToken ct)
     {
         var cart = await ReadAsync<Cart>(await fixture.SendAsync(HttpMethod.Get, "/api/cart", token, null, HttpStatusCode.OK, ct), ct);
         var response = await fixture.SendAsync(HttpMethod.Post, "/api/checkouts", token, new
@@ -28,7 +28,15 @@ public static class BuyingArrange
             deliveryAddress = new { recipientName = "Bea Buyer", phone = "0901234567", street = "12 Lê Lợi", ward = "Bến Thành", province = "Hồ Chí Minh" },
             expectedTotal = cart.Total,
         }, HttpStatusCode.Created, ct);
-        return (await ReadAsync<Checkout>(response, ct)).Id;
+        return await ReadAsync<PlacedCheckout>(response, ct);
+    }
+
+    /// <summary>Buys <paramref name="quantity"/> of a Product that has a single Variant.</summary>
+    public static async Task<PlacedCheckout> PlaceCheckoutAsync(
+        this MarketplaceFixture fixture, string token, CreatedProduct product, int quantity, CancellationToken ct)
+    {
+        await fixture.AddToCartAsync(token, product, quantity, ct);
+        return await fixture.PlaceCheckoutAsync(token, ct);
     }
 
     /// <summary>

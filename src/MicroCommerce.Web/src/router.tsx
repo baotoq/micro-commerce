@@ -4,6 +4,7 @@ import { EmptyState } from '@/components/page'
 import { CartPage } from './buying/CartPage'
 import { CheckoutList, CheckoutPage } from './buying/Checkouts'
 import { PlaceCheckout } from './buying/PlaceCheckout'
+import { SimulatedProvider } from './buying/SimulatedProvider'
 import { Home } from './marketplace/Home'
 import { ProductPage } from './marketplace/ProductPage'
 import { ShopPage } from './marketplace/ShopPage'
@@ -22,6 +23,7 @@ export function AppRoutes() {
       <Route path="/checkout" element={<PlaceCheckout />} />
       <Route path="/checkouts" element={<CheckoutList />} />
       <Route path="/checkouts/:id" element={<CheckoutPage />} />
+      <Route path="/simulated-provider/:id" element={<SimulatedProvider />} />
       <Route path="/open-shop" element={<OpenShop />} />
       <Route path="/merchant/*" element={<MerchantCentre />} />
       <Route path="/ops/*" element={<OpsArea />} />

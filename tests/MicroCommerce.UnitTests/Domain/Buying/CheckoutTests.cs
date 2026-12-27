@@ -44,6 +44,99 @@ public class CheckoutTests
         checkout.Status.ShouldBe(CheckoutStatus.Expired);
     }
 
+    [Fact]
+    public void The_right_amount_in_time_pays_the_checkout_once()
+    {
+        var checkout = PlaceOne();
+        var attempt = checkout.StartAttempt(PaymentAttemptId.New(), Now);
+
+        checkout.ConfirmAttempt(attempt.Id, checkout.Total, Now.AddMinutes(1));
+        checkout.ConfirmAttempt(attempt.Id, checkout.Total, Now.AddMinutes(2));
+        checkout.FailAttempt(attempt.Id);
+        checkout.Expire();
+
+        checkout.Status.ShouldBe(CheckoutStatus.Paid);
+        checkout.PaidAt.ShouldBe(Now.AddMinutes(1));
+        attempt.Status.ShouldBe(PaymentAttemptStatus.Succeeded);
+        checkout.Refunds.ShouldBeEmpty();
+        checkout.CanBePaid(Now.AddMinutes(3)).ShouldBeFalse();
+        Should.Throw<DomainRuleViolation>(() => checkout.StartAttempt(PaymentAttemptId.New(), Now.AddMinutes(3)));
+    }
+
+    [Fact]
+    public void A_failed_attempt_can_be_repeated_until_the_window_closes()
+    {
+        var checkout = PlaceOne();
+        var first = checkout.StartAttempt(PaymentAttemptId.New(), Now);
+        checkout.FailAttempt(first.Id);
+        var second = checkout.StartAttempt(PaymentAttemptId.New(), Now.AddMinutes(1));
+        checkout.StartAttempt(PaymentAttemptId.New(), Now.AddMinutes(2));
+
+        checkout.Attempts.Select(a => a.Status)
+            .ShouldBe([PaymentAttemptStatus.Failed, PaymentAttemptStatus.Abandoned, PaymentAttemptStatus.InProgress]);
+        checkout.FailAttempt(second.Id);
+        second.Status.ShouldBe(PaymentAttemptStatus.Abandoned);
+        checkout.Status.ShouldBe(CheckoutStatus.AwaitingPayment);
+        checkout.ExpiresAt.ShouldBe(Now.AddMinutes(15));
+        Should.Throw<DomainRuleViolation>(() => checkout.StartAttempt(PaymentAttemptId.New(), checkout.ExpiresAt));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_first_confirmed_attempt_counts_even_if_it_was_abandoned_or_reported_as_failed(bool failed)
+    {
+        var checkout = PlaceOne();
+        var first = checkout.StartAttempt(PaymentAttemptId.New(), Now);
+        if (failed) checkout.FailAttempt(first.Id);
+        var second = checkout.StartAttempt(PaymentAttemptId.New(), Now.AddMinutes(1));
+
+        checkout.ConfirmAttempt(first.Id, checkout.Total, Now.AddMinutes(2));
+        checkout.ConfirmAttempt(second.Id, checkout.Total, Now.AddMinutes(3));
+
+        (first.Status, second.Status).ShouldBe((PaymentAttemptStatus.Succeeded, PaymentAttemptStatus.Abandoned));
+        var refund = checkout.Refunds.ShouldHaveSingleItem();
+        (refund.AttemptId, refund.Amount, refund.Cause).ShouldBe((second.Id, checkout.Total, RefundCause.AlreadyPaid));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Money_after_the_window_is_refunded_once_whether_or_not_the_expiry_ran(bool expired)
+    {
+        var checkout = PlaceOne();
+        var attempt = checkout.StartAttempt(PaymentAttemptId.New(), Now);
+        if (expired) checkout.Expire();
+
+        checkout.ConfirmAttempt(attempt.Id, checkout.Total, checkout.ExpiresAt);
+        checkout.ConfirmAttempt(attempt.Id, checkout.Total, checkout.ExpiresAt.AddMinutes(1));
+
+        checkout.Status.ShouldBe(CheckoutStatus.Expired);
+        checkout.PaidAt.ShouldBeNull();
+        var refund = checkout.Refunds.ShouldHaveSingleItem();
+        (refund.Amount, refund.Cause, refund.CompletedAt).ShouldBe((checkout.Total, RefundCause.CheckoutExpired, null));
+
+        checkout.CompleteRefund(refund.Id, Now.AddHours(1));
+        checkout.CompleteRefund(refund.Id, Now.AddHours(2));
+        refund.CompletedAt.ShouldBe(Now.AddHours(1));
+    }
+
+    [Fact]
+    public void A_wrong_amount_is_refunded_and_pays_nothing()
+    {
+        var checkout = PlaceOne();
+        var attempt = checkout.StartAttempt(PaymentAttemptId.New(), Now);
+
+        checkout.ConfirmAttempt(attempt.Id, Money.From(5), Now.AddMinutes(1));
+
+        attempt.Status.ShouldBe(PaymentAttemptStatus.Failed);
+        checkout.CanBePaid(Now.AddMinutes(1)).ShouldBeTrue();
+        var refund = checkout.Refunds.ShouldHaveSingleItem();
+        (refund.Amount.Value, refund.Cause).ShouldBe((5, RefundCause.WrongAmount));
+    }
+
+    private static Checkout PlaceOne() => Place(Line(MerchantId.New(), 1_000, 1));
+
     private static Checkout Place(params PurchaseLine[] lines) =>
         Checkout.Place(CheckoutId.New(), AccountId.From(Guid.NewGuid()), Address, lines, Money.From(30_000), Now, TimeSpan.FromMinutes(15));
 

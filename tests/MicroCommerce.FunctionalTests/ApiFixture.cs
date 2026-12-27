@@ -2,10 +2,14 @@ using System.Security.Cryptography;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using DotNet.Testcontainers.Networks;
+using MicroCommerce.ApiService.Features.Buying.Payments;
+using MicroCommerce.ApiService.Features.SimulatedProvider;
 using MicroCommerce.ApiService.Infrastructure.Data;
 using MicroCommerce.ApiService.Infrastructure.Messaging;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
@@ -38,6 +42,11 @@ public class ApiFixture : AppFixture<Program>
 
     private static readonly string ClickHousePassword = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
 
+    /// <summary>What the payment provider signs its confirmations with; random per test run.</summary>
+    public static string PaymentConfirmationKey { get; } = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+
+    private static readonly PaymentFaults SharedPaymentFaults = new();
+
     private static readonly InboxFaults SharedInboxFaults = new();
 
     private static readonly CapturedLogs SharedLogs = new();
@@ -52,6 +61,9 @@ public class ApiFixture : AppFixture<Program>
 
     /// <summary>Makes the inbox fail once for a chosen message; shared like the app.</summary>
     public InboxFaults InboxFaults => SharedInboxFaults;
+
+    /// <summary>Makes the payment provider unavailable for a chosen Checkout or attempt; shared like the app.</summary>
+    public PaymentFaults PaymentFaults => SharedPaymentFaults;
 
     protected override async ValueTask PreSetupAsync()
     {
@@ -101,6 +113,7 @@ public class ApiFixture : AppFixture<Program>
             $"Host=127.0.0.1;Port={_clickHouse.GetMappedPublicPort(8123)};Username=traffic;Password={ClickHousePassword};Timeout=5");
         a.UseSetting("Temporal:Address", $"127.0.0.1:{_temporal.GetMappedPublicPort(7233)}");
         a.UseSetting("APP_API_TOKEN", DaprApiToken);
+        a.UseSetting("Payments:ConfirmationKey", PaymentConfirmationKey);
     }
 
     protected override void ConfigureServices(IServiceCollection s)
@@ -109,6 +122,12 @@ public class ApiFixture : AppFixture<Program>
         s.AddSingleton<ILoggerProvider>(SharedLogs);
         s.AddScoped<Inbox>();
         s.AddScoped<IInbox>(sp => new FaultInjectingInbox(sp.GetRequiredService<Inbox>(), SharedInboxFaults));
+
+        s.AddScoped<SimulatedPaymentProvider>();
+        s.AddScoped<IPaymentProvider>(sp => new FaultInjectingPaymentProvider(sp.GetRequiredService<SimulatedPaymentProvider>(), SharedPaymentFaults));
+        // The app listens on no port here, so the simulated provider's confirmations go to the test server.
+        s.AddHttpClient(SimulatedProviderActivities.HttpClientName)
+            .ConfigurePrimaryHttpMessageHandler(sp => ((TestServer)sp.GetRequiredService<IServer>()).CreateHandler());
 
         s.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, o =>
         {

@@ -120,6 +120,7 @@ internal static class KubernetesDeployment
         // The cluster runs the API in Production, so what Development turns on by itself is named here.
         .WithEnvironment("Database__MigrateOnStartup", "true")
         .WithEnvironment("HealthEndpoints__Enabled", "true")
+        .WithEnvironment("SimulatedProvider__Enabled", "true")
         .WithEnvironment("Authentication__Schemes__Bearer__RequireHttpsMetadata", "false")
         // Losing Product images must not take browsing down with it.
         .WithEnvironment("Aspire__Azure__Storage__Blobs__DisableHealthChecks", "true")

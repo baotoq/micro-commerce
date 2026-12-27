@@ -7,7 +7,8 @@ namespace MicroCommerce.IntegrationTests;
 
 /// <summary>
 /// A Checkout through the real AppHost expires on its own Temporal timer and gives its stock back, even
-/// when the API restarts while it waits (008 User Story 3, SC-004). The fixture shortens the payment
+/// when the API restarts while it waits (008 User Story 3, SC-004). A payment confirmed after that is refunded,
+/// although its confirmation too was still on its way when the API stopped (009 User Story 3, FR-009). The fixture shortens the payment
 /// window to a few seconds.
 /// </summary>
 public class CheckoutExpiryTests(AppHostFixture fixture)
@@ -20,10 +21,14 @@ public class CheckoutExpiryTests(AppHostFixture fixture)
 
     private sealed record Cart(long Total);
 
-    private sealed record Checkout(Guid Id, string Status, DateTimeOffset ExpiresAt);
+    private sealed record Refund(long Amount, DateTimeOffset? CompletedAt);
+
+    private sealed record Checkout(Guid Id, string Status, long Total, DateTimeOffset ExpiresAt, List<Refund> Refunds);
+
+    private sealed record Attempt(Guid AttemptId);
 
     [Fact]
-    public async Task An_unpaid_checkout_expires_after_an_api_restart_and_its_stock_returns()
+    public async Task After_an_api_restart_an_unpaid_checkout_expires_its_stock_returns_and_late_money_is_refunded()
     {
         var ct = TestContext.Current.CancellationToken;
         // The seeded Platform Operator owns the Merchant here: CatalogSmokeTests opens the seeded merchant's.
@@ -54,6 +59,12 @@ public class CheckoutExpiryTests(AppHostFixture fixture)
         checkout.Status.ShouldBe("AwaitingPayment");
         (await AvailabilityAsync()).ShouldBe(0);
 
+        // Approved in time, but confirmed only after the payment window.
+        var attempt = await SendAsync<Attempt>(HttpMethod.Post, $"/api/checkouts/{checkout.Id}/payment-attempts", buyer, null, HttpStatusCode.Created);
+        var decided = await api.PostAsJsonAsync($"/api/simulated-provider/payments/{attempt.AttemptId}/decision",
+            new { approve = true, delaySeconds = 2 * (int)AppHostFixture.PaymentWindow.TotalSeconds, times = 2 }, ct);
+        decided.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
         var restart = await fixture.App.ResourceCommands.ExecuteCommandAsync("apiservice", KnownResourceCommands.RestartCommand, ct);
         restart.Success.ShouldBeTrue(restart.Message);
         await fixture.App.ResourceNotifications.WaitForResourceHealthyAsync("apiservice", ct);
@@ -69,6 +80,17 @@ public class CheckoutExpiryTests(AppHostFixture fixture)
 
         checkout.Status.ShouldBe("Expired");
         (await AvailabilityAsync()).ShouldBe(1);
+
+        var refundedBy = DateTimeOffset.UtcNow.AddSeconds(60);
+        while (checkout.Refunds.All(r => r.CompletedAt is null))
+        {
+            DateTimeOffset.UtcNow.ShouldBeLessThan(refundedBy, "The late payment should be refunded.");
+            await Task.Delay(250, ct);
+            checkout = await SendAsync<Checkout>(HttpMethod.Get, $"/api/checkouts/{checkout.Id}", buyer, null, HttpStatusCode.OK);
+        }
+
+        checkout.Status.ShouldBe("Expired");
+        checkout.Refunds.ShouldHaveSingleItem().Amount.ShouldBe(checkout.Total);
 
         async Task<int> AvailabilityAsync() =>
             (await api.GetFromJsonAsync<Product>($"/api/marketplace/products/{product.Id}", ct))!.Variants[0].Availability;
