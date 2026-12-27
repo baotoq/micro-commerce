@@ -139,13 +139,19 @@ export function ProductForm() {
             </select>
           </Field>
           <OptionEditor options={form.options} onChange={setOptions} errors={errors} />
-          <VariantGrid rows={form.rows} onChange={setRow} errors={errors} />
+          <VariantGrid rows={form.rows} reserved={reservedBy(product)} onChange={setRow} errors={errors} />
           <button type="submit">{product ? 'Save' : 'Create Product'}</button>
         </fieldset>
       </form>
       {product && !readOnly && <ImageManager product={product} onChange={setProduct} />}
     </section>
   )
+}
+
+/** What active Reservations hold of a saved Variant, by its option values. */
+function reservedBy(product: MerchantProduct | null): (optionValues: string[]) => number {
+  const reserved = new Map(product?.variants.map((v) => [v.optionValues.join('/'), v.reserved]))
+  return (optionValues) => reserved.get(optionValues.join('/')) ?? 0
 }
 
 function OptionEditor({ options, onChange, errors }: { options: OptionInput[]; onChange: (o: OptionInput[]) => void; errors: Record<string, string[]> }) {
@@ -197,10 +203,12 @@ function OptionEditor({ options, onChange, errors }: { options: OptionInput[]; o
 
 function VariantGrid({
   rows,
+  reserved,
   onChange,
   errors,
 }: {
   rows: VariantRow[]
+  reserved: (optionValues: string[]) => number
   onChange: (index: number, field: 'price' | 'stock' | 'weightGrams', value: string) => void
   errors: Record<string, string[]>
 }) {
@@ -219,6 +227,7 @@ function VariantGrid({
             <th>Price</th>
             <th>Stock</th>
             <th>Weight (g)</th>
+            <th>Reserved</th>
           </tr>
         </thead>
         <tbody>
@@ -235,6 +244,7 @@ function VariantGrid({
                   ))}
                 </td>
               ))}
+              <td>{reserved(row.optionValues)}</td>
             </tr>
           ))}
         </tbody>

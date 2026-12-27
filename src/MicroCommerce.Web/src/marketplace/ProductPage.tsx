@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useAuth } from 'react-oidc-context'
 import { Link, useLocation, useParams } from 'react-router'
 import { ApiError, getJson } from '../api'
+import { AddToCart } from '../buying/AddToCart'
 import { errorMessage } from '../lib/forms'
 import { formatPrice } from '../lib/price'
 import { recordProductView, type FromSearch } from '../lib/traffic'
@@ -80,6 +81,7 @@ export function ProductPage() {
           {formatPrice(variant.price)} · {variant.availability > 0 ? `${variant.availability} available` : 'Sold out'}
         </p>
       )}
+      {variant && <AddToCart key={variant.id} variantId={variant.id} availability={variant.availability} />}
       {product.variants.length > 1 && (
         <table>
           <thead>

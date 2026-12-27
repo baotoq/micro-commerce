@@ -63,6 +63,16 @@ through in [specs/030-traffic-overview/quickstart.md](specs/030-traffic-overview
 The Catalog (open a Merchant, list Products, browse, Categories, moderation) is walked through in
 [specs/002-product-catalog/quickstart.md](specs/002-product-catalog/quickstart.md).
 
+A signed-in Buyer fills a Cart and places a Checkout, which holds the stock for 15 minutes. A Temporal
+workflow, `checkout-{id}`, then expires it and releases the stock. Paying isn't built yet. These settings
+of the ApiService change it:
+
+| Setting | Default | Meaning |
+|---------|---------|---------|
+| `Buying:PaymentWindow` | `00:15:00` | How long a Checkout can await payment |
+| `Buying:ReservationGrace` | `00:05:00` | How much longer its stock stays held if nothing releases it |
+| `Buying:ShippingFee` | `30000` | The flat Shipping Fee per Merchant |
+
 ## Run on Kubernetes
 
 The same AppHost deploys to a local [kind](https://kind.sigs.k8s.io/) cluster, where the API scales from
@@ -96,7 +106,8 @@ src/
 ├── MicroCommerce.ApiService/
 │   ├── Features/                    # vertical slices: endpoints, validators, workflows, handlers
 │   │   ├── Accounts/                # Merchants (own DbContext, schema accounts)
-│   │   ├── Catalog/                 # Categories, Products, images, Marketplace (own DbContext, schema catalog)
+│   │   ├── Buying/                  # Carts, Checkouts and the payment window (own DbContext, schema buying)
+│   │   ├── Catalog/                 # Categories, Products, images, Marketplace, Reservations (own DbContext, schema catalog)
 │   │   └── Traffic/                 # Product views, searches, Traffic Overview (own DbContext, schema traffic)
 │   └── Infrastructure/              # Data (EF Core), Messaging (Dapr), Mapping (Mapperly), OpenApi
 └── MicroCommerce.Web/               # React + Vite + TypeScript (pnpm)
@@ -118,6 +129,7 @@ migrations. To add one:
 cd src/MicroCommerce.ApiService
 dotnet ef migrations add <Name> --context AppDbContext      -o Infrastructure/Data/Migrations
 dotnet ef migrations add <Name> --context AccountsDbContext -o Features/Accounts/Data/Migrations
+dotnet ef migrations add <Name> --context BuyingDbContext   -o Features/Buying/Data/Migrations
 dotnet ef migrations add <Name> --context CatalogDbContext  -o Features/Catalog/Data/Migrations
 dotnet ef migrations add <Name> --context TrafficDbContext  -o Features/Traffic/Data/Migrations
 ```
@@ -128,7 +140,7 @@ dotnet ef migrations add <Name> --context TrafficDbContext  -o Features/Traffic/
 |-------|--------|-------|
 | `tests/MicroCommerce.UnitTests` | Domain rules, validators, the Mapperly response mappings, request context, exception handling, activities with NSubstitute doubles, and the workflow on Temporal's time-skipping test server | No database, container or running service. The Temporal test server binary is downloaded on first use and cached. |
 | `tests/MicroCommerce.FunctionalTests` | Every endpoint in process (FastEndpoints.Testing) with signed test tokens: success, validation, 401 and 403. Also the inbox de-duplication, and the workflow against a real Temporal server. Also the Helm chart that `aspire deploy` installs | A container runtime (Testcontainers: PostgreSQL, ClickHouse, Temporal and Azurite) |
-| `tests/MicroCommerce.IntegrationTests` | The whole AppHost (Aspire.Hosting.Testing): every resource healthy, real Keycloak tokens against `/api/me`, the sample process end to end through the real Dapr sidecar, and an API restart while a process waits | A container runtime and the Dapr CLI (`dapr init --slim`) |
+| `tests/MicroCommerce.IntegrationTests` | The whole AppHost (Aspire.Hosting.Testing): every resource healthy, real Keycloak tokens against `/api/me`, the sample process end to end through the real Dapr sidecar, and an API restart while a process or a Checkout waits | A container runtime and the Dapr CLI (`dapr init --slim`) |
 | `src/MicroCommerce.Web` (Vitest) | The home page signed out, signed in, and with the API unreachable; the Variant grid, price, image order and authenticated image helpers | Nothing |
 
 ```bash
@@ -141,8 +153,8 @@ Integration tests start the AppHost with `--EphemeralResources=true`: they use t
 on random ports and random seeded passwords, and remove everything when the run ends. They never
 touch your dev containers or data.
 
-The Marketplace performance check (10,000 Products, p95 under 1 s) is an explicit test, so it only
-runs when asked for:
+The performance checks (Marketplace with 10,000 Products, Cart and placement with 50 lines) are explicit
+tests, so they only run when asked for:
 
 ```bash
 dotnet test --project tests/MicroCommerce.FunctionalTests --explicit only

@@ -1,4 +1,7 @@
 import { Route, Routes } from 'react-router'
+import { CartPage } from './buying/CartPage'
+import { CheckoutList, CheckoutPage } from './buying/Checkouts'
+import { PlaceCheckout } from './buying/PlaceCheckout'
 import { Home } from './marketplace/Home'
 import { ProductPage } from './marketplace/ProductPage'
 import { ShopPage } from './marketplace/ShopPage'
@@ -13,6 +16,10 @@ export function AppRoutes() {
       <Route path="/" element={<Home />} />
       <Route path="/products/:id" element={<ProductPage />} />
       <Route path="/shops/:id" element={<ShopPage />} />
+      <Route path="/cart" element={<CartPage />} />
+      <Route path="/checkout" element={<PlaceCheckout />} />
+      <Route path="/checkouts" element={<CheckoutList />} />
+      <Route path="/checkouts/:id" element={<CheckoutPage />} />
       <Route path="/open-shop" element={<OpenShop />} />
       <Route path="/merchant/*" element={<MerchantCentre />} />
       <Route path="/ops/*" element={<OpsArea />} />

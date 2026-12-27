@@ -17,6 +17,7 @@ public class VogenIdSchemaTransformerTests
     [InlineData(typeof(AccountId))]
     [InlineData(typeof(AccountId?))]
     [InlineData(typeof(MerchantId))]
+    [InlineData(typeof(CheckoutId))]
     [InlineData(typeof(CategoryId))]
     [InlineData(typeof(CategoryId?))]
     [InlineData(typeof(ProductId))]

@@ -41,6 +41,6 @@ public sealed class CreateProductEndpoint(
 
         logger.LogInformation("Product {ProductId} created by Merchant {MerchantId}", product.Id, currentMerchant.Id);
         HttpContext.Response.Headers.Location = $"/api/merchant/products/{product.Id.Value}";
-        await Send.ResponseAsync(MerchantProductResponse.From(product), StatusCodes.Status201Created, ct);
+        await Send.ResponseAsync(await catalog.ToResponseAsync(product, ct), StatusCodes.Status201Created, ct);
     }
 }

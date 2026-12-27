@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace MicroCommerce.ApiService.Features.Catalog.Marketplace;
 
 /// <summary>A Published Product's page: images, details and every Variant's price and Availability (FR-029, FR-030).</summary>
-public sealed class GetMarketplaceProductEndpoint(CatalogDbContext db, IMerchantDirectory merchants)
+public sealed class GetMarketplaceProductEndpoint(CatalogDbContext db, IMerchantDirectory merchants, TimeProvider timeProvider)
     : Endpoint<ProductIdRequest, ProductDetail>
 {
     public override void Configure()
@@ -34,14 +34,14 @@ public sealed class GetMarketplaceProductEndpoint(CatalogDbContext db, IMerchant
         }
 
         var category = await db.Categories.AsNoTracking().SingleAsync(c => c.Id == product.CategoryId, ct);
+        var reserved = await db.ReservedAsync(product, timeProvider.GetUtcNow(), ct);
         await Send.OkAsync(new ProductDetail(
             product.Id.Value,
             product.Name,
             product.Description,
             new CategoryRef(category.Id.Value, category.Name),
             product.Options.Select(o => new MarketplaceOption(o.Name, o.Values)).ToList(),
-            // Availability equals stock until Reservations exist (FR-030).
-            product.Variants.Select(v => new MarketplaceVariant(v.Id.Value, v.OptionValues, v.Price.Value, v.Stock)).ToList(),
+            product.Variants.Select(v => new MarketplaceVariant(v.Id.Value, v.OptionValues, v.Price.Value, Availability.Of(v.Stock, reserved.GetValueOrDefault(v.Id)))).ToList(),
             product.Images.Select(i => new MarketplaceImage(i.Id.Value, MarketplaceUrls.Image(product.Id, i.Id))).ToList(),
             new ShopSummary(shop.Id.Value, shop.ShopName)), ct);
     }

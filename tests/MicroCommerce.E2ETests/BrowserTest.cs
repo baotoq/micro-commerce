@@ -51,6 +51,9 @@ public abstract class BrowserTest(MarketplaceFixture fixture) : IAsyncLifetime
     /// <summary>Signs the main page in through the identity provider's real sign-in page (FR-007).</summary>
     protected Task SignInAsync(TestAccount account) => SignInAsync(Main, account);
 
+    /// <summary>Signs in through a page's own sign-in button instead of the header's.</summary>
+    protected Task SignInFromAsync(string path, string buttonName, TestAccount account) => SignInAsync(Main, account, path, buttonName);
+
     /// <summary>Another signed-out context, for "a visitor now sees…" steps. Traced from the start.</summary>
     protected async Task<IPage> NewVisitorContextAsync()
     {
@@ -69,14 +72,14 @@ public abstract class BrowserTest(MarketplaceFixture fixture) : IAsyncLifetime
         return page.Page;
     }
 
-    private async Task SignInAsync(TracedPage traced, TestAccount account)
+    private async Task SignInAsync(TracedPage traced, TestAccount account, string path = "/", string buttonName = "Sign in")
     {
         // A trace started before this point would capture the password typed below.
         traced.Tracing.ShouldBeFalse("Tracing must start only after the Keycloak password is submitted (research R6).");
 
         var page = traced.Page;
-        await page.GotoAsync("/");
-        await page.GetByRole(AriaRole.Button, new() { Name = "Sign in" }).ClickAsync();
+        await page.GotoAsync(path);
+        await page.GetByRole(AriaRole.Button, new() { Name = buttonName, Exact = true }).ClickAsync();
 
         // The real Keycloak page, not a bypass (FR-007).
         await Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("^" + System.Text.RegularExpressions.Regex.Escape(Fixture.KeycloakUrl)));

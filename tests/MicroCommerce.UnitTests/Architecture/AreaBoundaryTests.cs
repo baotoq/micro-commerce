@@ -1,5 +1,6 @@
 using System.Reflection;
 using MicroCommerce.ApiService.Features.Accounts.Data;
+using MicroCommerce.ApiService.Features.Buying.Data;
 using MicroCommerce.ApiService.Features.Catalog.Data;
 using MicroCommerce.ApiService.Features.Traffic.Data;
 
@@ -27,6 +28,7 @@ public class AreaBoundaryTests
     {
         Offenders("MicroCommerce.ApiService.Features.Traffic", typeof(AccountsDbContext)).ShouldBeEmpty();
         Offenders("MicroCommerce.ApiService.Features.Traffic", typeof(CatalogDbContext)).ShouldBeEmpty();
+        Offenders("MicroCommerce.ApiService.Features.Traffic", typeof(BuyingDbContext)).ShouldBeEmpty();
     }
 
     [Fact]
@@ -34,7 +36,16 @@ public class AreaBoundaryTests
     {
         Offenders("MicroCommerce.ApiService.Features.Accounts", typeof(TrafficDbContext)).ShouldBeEmpty();
         Offenders("MicroCommerce.ApiService.Features.Catalog", typeof(TrafficDbContext)).ShouldBeEmpty();
+        Offenders("MicroCommerce.ApiService.Features.Buying", typeof(TrafficDbContext)).ShouldBeEmpty();
     }
+
+    [Theory]
+    [InlineData("Catalog", typeof(BuyingDbContext))]
+    [InlineData("Accounts", typeof(BuyingDbContext))]
+    [InlineData("Buying", typeof(CatalogDbContext))]
+    [InlineData("Buying", typeof(AccountsDbContext))]
+    public void Buying_shares_no_context_with_another_area(string area, Type context) =>
+        Offenders($"MicroCommerce.ApiService.Features.{area}", context).ShouldBeEmpty();
 
     private static List<string> Offenders(string area, Type forbidden)
     {

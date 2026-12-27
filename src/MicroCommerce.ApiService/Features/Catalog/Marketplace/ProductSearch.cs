@@ -30,7 +30,7 @@ public interface IProductSearch
 /// (<c>websearch_to_tsquery</c>: every word must match), plus a Category filter that includes
 /// descendants (FR-027, FR-028).
 /// </summary>
-public sealed class PostgresProductSearch(CatalogDbContext db) : IProductSearch
+public sealed class PostgresProductSearch(CatalogDbContext db, TimeProvider timeProvider) : IProductSearch
 {
     private const string Config = "english";
 
@@ -64,6 +64,7 @@ public sealed class PostgresProductSearch(CatalogDbContext db) : IProductSearch
             ordered = products.OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id);
         }
 
+        var active = db.Reservations.Where(Reservation.ActiveAt(timeProvider.GetUtcNow()));
         var total = await products.CountAsync(ct);
         var rows = await ordered
             .Skip((q.Page - 1) * q.PageSize)
@@ -75,8 +76,8 @@ public sealed class PostgresProductSearch(CatalogDbContext db) : IProductSearch
                 p.MerchantId,
                 p.Variants.Min(v => v.Price),
                 p.Variants.Max(v => v.Price),
-                // Availability equals stock until Reservations exist (FR-030).
-                p.Variants.Any(v => v.Stock > 0),
+                // Availability: stock less active Reservations (007 FR-004).
+                p.Variants.Any(v => v.Stock > active.Where(r => r.VariantId == v.Id).Sum(r => r.Quantity)),
                 p.Images.Where(i => i.Position == 0).Select(i => (ProductImageId?)i.Id).FirstOrDefault()))
             .ToListAsync(ct);
 

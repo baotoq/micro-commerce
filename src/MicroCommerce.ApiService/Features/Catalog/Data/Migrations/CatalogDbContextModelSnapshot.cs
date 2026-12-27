@@ -18,7 +18,7 @@ partial class CatalogDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261105093600_AddProducts";
+    public override string LastMigrationId => "20261226185529_AddReservations";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -136,6 +136,39 @@ partial class CatalogDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("products", "catalog");
             });
 
+        modelBuilder.Entity("MicroCommerce.Domain.Catalog.Reservation", b =>
+            {
+                b.Property<Guid>("CheckoutId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("checkout_id");
+
+                b.Property<Guid>("VariantId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("variant_id");
+
+                b.Property<DateTimeOffset>("HoldUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("hold_until");
+
+                b.Property<int>("Quantity")
+                    .HasColumnType("integer")
+                    .HasColumnName("quantity");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("state");
+
+                b.HasKey("CheckoutId", "VariantId");
+
+                b.HasIndex("VariantId")
+                    .HasDatabaseName("ix_reservations_variant_id_reserved")
+                    .HasFilter("state = 'Reserved'");
+
+                b.ToTable("reservations", "catalog");
+            });
+
         modelBuilder.Entity("MicroCommerce.Domain.Catalog.Category", b =>
             {
                 b.HasOne("MicroCommerce.Domain.Catalog.Category", null)
@@ -195,7 +228,7 @@ partial class CatalogDbContextModelSnapshot : ModelSnapshot
                             .HasColumnType("uuid")
                             .HasColumnName("id");
 
-                        b1.PrimitiveCollection<List<string>>("OptionValues")
+                        b1.Property<List<string>>("OptionValues")
                             .IsRequired()
                             .HasColumnType("text[]")
                             .HasColumnName("option_values");

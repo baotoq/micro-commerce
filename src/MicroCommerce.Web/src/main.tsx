@@ -1,9 +1,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AuthProvider } from 'react-oidc-context'
-import { WebStorageStateStore } from 'oidc-client-ts'
+import { WebStorageStateStore, type User } from 'oidc-client-ts'
 import { BrowserRouter } from 'react-router'
 import { App } from './App'
+import { returnPath } from './lib/returnPath'
 
 // Authorization code with PKCE against the public micro-commerce-web client; no secret in the browser.
 // The AppHost passes the authority and client ID as VITE_ environment variables.
@@ -15,9 +16,11 @@ const oidcConfig = {
   scope: 'openid profile email',
   // Session storage, never local storage: the session ends with the tab.
   userStore: new WebStorageStateStore({ store: window.sessionStorage }),
-  // Drop ?code=…&state=… from the address bar once the sign-in callback is handled.
-  onSigninCallback: () => {
-    window.history.replaceState({}, document.title, window.location.pathname)
+  // Drop ?code=…&state=… from the address bar once the sign-in callback is handled, and go back to
+  // the page that asked for the sign-in, if one did. The popstate event tells the router.
+  onSigninCallback: (user: User | undefined) => {
+    window.history.replaceState({}, document.title, returnPath(user?.state) ?? window.location.pathname)
+    window.dispatchEvent(new PopStateEvent('popstate'))
   },
 }
 
