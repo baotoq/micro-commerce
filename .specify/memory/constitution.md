@@ -1,7 +1,7 @@
 <!--
 Sync Impact Report
-- Version: 1.11.0 → 1.12.0 (MINOR: OpenTelemetry joins the approved stack, now in the browser too). 1.10.0 was kept for this and never used.
-- Why: traces ended at workflows and didn't reach the browser (035), requested on 2026-12-27.
+- Version: 1.12.0 → 1.13.0 (MINOR: Go with Kratos, and Mailpit, join the approved stack for the notification service).
+- Why: notifications (019) are a service of their own, requested in Go on 2026-12-27. Principles VI and VII named only .NET's logger and package file.
 - Templates: none affected.
 -->
 # MicroCommerce Constitution
@@ -88,8 +88,8 @@ stock, double refunds or Orders that never complete.
 
 ### VI. Observable Behaviour
 
-- Application code logs only through `ILogger<T>`, with structured message templates and never string
-  interpolation.
+- Application code logs only through `ILogger<T>` in .NET and `log/slog` in Go, with structured message templates or
+  attributes and never string interpolation.
 - Logs, traces and metrics MUST NOT contain secrets, tokens or personal data, such as addresses,
   emails or payment details.
 - Every service MUST emit traces and metrics, report its health, and appear in the local orchestration
@@ -104,8 +104,8 @@ from correlated, structured telemetry.
 
 - Build what the current spec needs. Speculative abstractions, layers and configuration options
   MUST NOT be added. Duplication is preferred over the wrong abstraction.
-- A new third-party dependency MUST be approved before it is added. All package versions are pinned
-  centrally in `Directory.Packages.props`.
+- A new third-party dependency MUST be approved before it is added. All package versions are pinned:
+  .NET's centrally in `Directory.Packages.props`, Go's in the service's `go.mod`.
 - Before writing new infrastructure or conventions, an existing pattern in the repository MUST be
   reused.
 - Each deviation from these principles MUST be justified in the plan's Complexity Tracking table.
@@ -125,6 +125,9 @@ The approved stack. Changing an item here is a constitution amendment.
   branch says. GitHub Actions writes that branch and pushes the images to GHCR; it has no access to a cluster.
 - **Backend operations**: FastEndpoints, with validators in the endpoint's file and ProblemDetails
   errors. OpenAPI is browsable through Scalar.
+- **Go services**: Go with Kratos v3, for services outside the Marketplace's own rules; today only notifications. APIs are
+  defined in protobuf. pgx on PostgreSQL with goose migrations, in a schema of the service's own. The core Marketplace stays in .NET.
+- **Email**: SMTP. Local runs send to Mailpit, which delivers nothing.
 - **Persistence**: EF Core on PostgreSQL. Schema changes go through migrations.
 - **Analytics**: ClickHouse, as a read-only copy that it replicates from PostgreSQL. PostgreSQL stays the
   source of truth, and only reporting may depend on ClickHouse. Used only where a spec justifies it.
@@ -142,7 +145,7 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Telemetry**: OpenTelemetry, sent over OTLP to the Aspire dashboard. The browser sends its part through the
   web server.
 - **Testing**: xUnit v3, NSubstitute for test doubles, Shouldly for assertions and Testcontainers for
-  integration infrastructure. Browser end-to-end tests use Playwright for .NET. Load tests use k6.
+  integration infrastructure. Go services use the standard `testing` package and Testcontainers. Browser end-to-end tests use Playwright for .NET. Load tests use k6.
 
 ## Development Workflow
 
@@ -169,4 +172,4 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Compliance**: `/speckit-plan` runs the Constitution Check gate. `/speckit-analyze` flags
   violations in spec, plan and tasks. Code review confirms them before merge.
 
-**Version**: 1.12.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-27
+**Version**: 1.13.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-27

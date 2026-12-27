@@ -98,9 +98,8 @@ public class SampleProcessCompletedSubscriberTests(ApiFixture App) : TestBase<Ap
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var json = await response.Content.ReadAsStringAsync(ct);
         using var document = JsonDocument.Parse(json);
-        var subscription = document.RootElement.EnumerateArray().ShouldHaveSingleItem();
+        var subscription = document.RootElement.EnumerateArray().Single(s => s.GetProperty("topic").GetString() == SampleProcessCompletedV1.Topic);
         subscription.GetProperty("pubsubname").GetString().ShouldBe("pubsub");
-        subscription.GetProperty("topic").GetString().ShouldBe("sample-process-completed");
         subscription.GetProperty("route").GetString().ShouldBe(EventRoute);
     }
 

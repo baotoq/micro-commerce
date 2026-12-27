@@ -72,6 +72,7 @@ public sealed class RemoveProductEndpoint(
     IMerchantDirectory merchants,
     TimeProvider timeProvider,
     ICurrentAccount currentAccount,
+    CatalogWorkflows workflows,
     ILogger<RemoveProductEndpoint> logger) : Endpoint<ProductIdRequest, OperatorProductResponse>
 {
     public override void Configure()
@@ -110,6 +111,7 @@ public sealed class RemoveProductEndpoint(
 
             currentAccount.TryGet(out var account);
             logger.LogInformation("Product {ProductId} removed by Platform Operator {AccountId}", product.Id, account?.Id);
+            await workflows.TryStartAsync((ProductRemovedWorkflow wf) => wf.RunAsync(product.Id.Value), ProductRemovedWorkflow.WorkflowId(product.Id));
             await Send.OkAsync(await OperatorProductResponse.FromAsync(product, db, merchants, timeProvider, ct), ct);
             return;
         }

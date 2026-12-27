@@ -18,10 +18,11 @@ locals {
       AZURITE_ACCOUNTS = "marketplace:${local.password.storage}"
     }
     keycloak-secrets = {
-      KC_BOOTSTRAP_ADMIN_PASSWORD = local.password.keycloak
-      MC_BUYER_PASSWORD           = local.password.buyer
-      MC_OPERATOR_PASSWORD        = local.password.operator
-      MC_MERCHANT_PASSWORD        = local.password.merchant
+      KC_BOOTSTRAP_ADMIN_PASSWORD    = local.password.keycloak
+      MC_BUYER_PASSWORD              = local.password.buyer
+      MC_OPERATOR_PASSWORD           = local.password.operator
+      MC_MERCHANT_PASSWORD           = local.password.merchant
+      MC_NOTIFICATIONS_CLIENT_SECRET = local.password.notifications
     }
     apiservice-secrets = {
       APP_API_TOKEN                        = local.password.dapr
@@ -35,7 +36,7 @@ locals {
 }
 
 resource "random_password" "marketplace" {
-  for_each = toset(["postgres", "redis", "storage", "keycloak", "buyer", "operator", "merchant", "dapr", "payment"])
+  for_each = toset(["postgres", "redis", "storage", "keycloak", "buyer", "operator", "merchant", "dapr", "payment", "notifications"])
 
   # 64 letters and digits are also valid base64, which the storage account key must be.
   length  = each.key == "storage" ? 64 : 24

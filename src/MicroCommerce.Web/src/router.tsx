@@ -10,6 +10,7 @@ import { ProductPage } from './marketplace/ProductPage'
 import { ShopPage } from './marketplace/ShopPage'
 import { OpenShop } from './merchant/OpenShop'
 import { MerchantCentre } from './merchant/MerchantCentre'
+import { NotificationsPage } from './notifications/NotificationsPage'
 import { OpsArea } from './ops/OpsArea'
 
 /** Every page of the web app (research R10). */
@@ -24,6 +25,7 @@ export function AppRoutes() {
       <Route path="/checkouts" element={<CheckoutList />} />
       <Route path="/checkouts/:id" element={<CheckoutPage />} />
       <Route path="/simulated-provider/:id" element={<SimulatedProvider />} />
+      <Route path="/notifications" element={<NotificationsPage />} />
       <Route path="/open-shop" element={<OpenShop />} />
       <Route path="/merchant/*" element={<MerchantCentre />} />
       <Route path="/ops/*" element={<OpsArea />} />
