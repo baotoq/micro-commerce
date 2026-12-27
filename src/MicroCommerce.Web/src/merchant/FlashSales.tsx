@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { cn } from 'cn'
 import { ZapIcon } from 'lucide-react'
 import { Link } from 'react-router'
@@ -11,37 +12,22 @@ import { FieldLegend, FieldSet } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { getJson, sendJson } from '../api'
+import { sendJson } from '../api'
 import { errorMessage, Field, fieldErrors } from '../lib/forms'
 import { formatPrice } from '../lib/price'
 import { useSession } from '../session'
-import type { MerchantProduct, MerchantProductSummary, Page } from './products'
-
-type FlashSale = {
-  id: string
-  status: 'Scheduled' | 'Running' | 'Ended'
-  startsAt: string
-  endsAt: string
-  limitPerAccount: number | null
-  offers: { variantId: string; productId: string | null; productName: string | null; optionValues: string[]; price: number; units: number; sold: number }[]
-}
+import { flashSalesQuery, merchantProductQuery, merchantProductsQuery } from './queries'
 
 /** The Merchant's own Flash Sales, and a form to schedule one (022). */
 export function FlashSales() {
   const { token } = useSession()
-  const [sales, setSales] = useState<Page<FlashSale> | null>(null)
-  const [error, setError] = useState<unknown>(null)
-
-  const load = useCallback(() => {
-    if (token) getJson<Page<FlashSale>>('/api/merchant/flash-sales?pageSize=50', token).then(setSales, setError)
-  }, [token])
-  useEffect(load, [load])
+  const { data: sales, error } = useQuery(flashSalesQuery(token))
 
   return (
     <section className="flex flex-col gap-6">
       <h3 className="text-lg font-semibold tracking-tight">Flash Sales</h3>
-      <ScheduleForm onScheduled={load} />
-      {error !== null && <ErrorAlert>{errorMessage(error)}</ErrorAlert>}
+      <ScheduleForm />
+      {error && <ErrorAlert>{errorMessage(error)}</ErrorAlert>}
       {sales?.items.length === 0 && <EmptyState icon={<ZapIcon />}>You have no Flash Sales yet.</EmptyState>}
       <ul className="flex flex-col gap-3">
         {sales?.items.map((sale) => (
@@ -83,71 +69,58 @@ export function FlashSales() {
 
 type Row = { price: string; units: string }
 
-function ScheduleForm({ onScheduled }: { onScheduled: () => void }) {
+function ScheduleForm() {
   const { token } = useSession()
-  const [products, setProducts] = useState<MerchantProductSummary[]>([])
-  const [product, setProduct] = useState<MerchantProduct | null>(null)
+  const queryClient = useQueryClient()
+  const [productId, setProductId] = useState('')
   const [rows, setRows] = useState<Record<string, Row>>({})
   const [startsAt, setStartsAt] = useState('')
   const [endsAt, setEndsAt] = useState('')
   const [limit, setLimit] = useState('')
-  const [error, setError] = useState<unknown>(null)
-  const [busy, setBusy] = useState(false)
-
-  useEffect(() => {
-    if (!token) return
-    getJson<Page<MerchantProductSummary>>('/api/merchant/products?pageSize=100', token).then(
-      (p) => setProducts(p.items.filter((x) => x.status === 'Published')),
-      setError,
-    )
-  }, [token])
+  const { data: products, error: productsError } = useQuery(merchantProductsQuery(token))
+  const published = products?.items.filter((p) => p.status === 'Published')
+  const { data: product, error: productError } = useQuery(merchantProductQuery(productId, token))
+  const schedule = useMutation({
+    mutationFn: (body: object) => sendJson('/api/merchant/flash-sales', { token, body }),
+    onSuccess: () => {
+      choose('')
+      toast.success('The Flash Sale is scheduled.')
+      return queryClient.invalidateQueries({ queryKey: flashSalesQuery(token).queryKey })
+    },
+  })
 
   const choose = (id: string) => {
-    setProduct(null)
+    setProductId(id)
     setRows({})
-    if (id) getJson<MerchantProduct>(`/api/merchant/products/${id}`, token).then(setProduct, setError)
   }
   const setRow = (id: string, change: Partial<Row>) => setRows((r) => ({ ...r, [id]: { ...(r[id] ?? { price: '', units: '' }), ...change } }))
   // Variants without a price stay out of the Flash Sale.
   const offers = (product?.variants ?? []).filter((v) => rows[v.id]?.price)
 
-  const submit = async (e: FormEvent) => {
+  const submit = (e: FormEvent) => {
     e.preventDefault()
-    setBusy(true)
-    setError(null)
-    try {
-      await sendJson('/api/merchant/flash-sales', {
-        token,
-        body: {
-          startsAt: startsAt ? new Date(startsAt).toISOString() : new Date().toISOString(),
-          endsAt: new Date(endsAt).toISOString(),
-          limitPerAccount: limit ? Number(limit) : null,
-          offers: offers.map((v) => ({ variantId: v.id, price: Number(rows[v.id]!.price), units: Number(rows[v.id]!.units) })),
-        },
-      })
-      setProduct(null)
-      setRows({})
-      toast.success('The Flash Sale is scheduled.')
-      onScheduled()
-    } catch (e) {
-      setError(e)
-    }
-    setBusy(false)
+    schedule.mutate({
+      startsAt: startsAt ? new Date(startsAt).toISOString() : new Date().toISOString(),
+      endsAt: new Date(endsAt).toISOString(),
+      limitPerAccount: limit ? Number(limit) : null,
+      offers: offers.map((v) => ({ variantId: v.id, price: Number(rows[v.id]!.price), units: Number(rows[v.id]!.units) })),
+    })
   }
 
+  const error = schedule.error ?? productsError ?? productError
   const errors = fieldErrors(error)
   return (
-    <form onSubmit={(e) => void submit(e)}>
+    <form onSubmit={submit}>
       <Card>
         <CardContent>
-          <FieldSet disabled={busy} className="min-w-0">
+          <FieldSet disabled={schedule.isPending} className="min-w-0">
             <FieldLegend>Schedule a Flash Sale</FieldLegend>
-            {error !== null && <ErrorAlert>{errors['offers']?.join(' ') ?? errorMessage(error)}</ErrorAlert>}
+            {error && <ErrorAlert>{errors['offers']?.join(' ') ?? errorMessage(error)}</ErrorAlert>}
             <div className="grid items-start gap-4 sm:grid-cols-2">
               <Field label="Product" field="product" errors={errors}>
-                <NativeSelect className="w-full" value={product?.id ?? ''} onChange={(e) => choose(e.target.value)} required>
+                <NativeSelect className="w-full" value={productId} onChange={(e) => choose(e.target.value)} required>
                   <NativeSelectOption value="">Choose a Published Product…</NativeSelectOption>
-                  {products.map((p) => (
+                  {published?.map((p) => (
                     <NativeSelectOption key={p.id} value={p.id}>
                       {p.name}
                     </NativeSelectOption>

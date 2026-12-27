@@ -1,46 +1,32 @@
-import { useEffect, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { ErrorAlert, Loading } from '@/components/page'
-import { ApiError, getJson, sendJson } from '../api'
+import { ApiError, sendJson } from '../api'
 import { errorMessage, fieldErrors } from '../lib/forms'
-import { useSession } from '../session'
+import { meQuery, useSession } from '../session'
+import { shopProfileQuery } from './queries'
 import { ShopForm, type ShopFormValues } from './ShopForm'
-
-type ShopProfileResponse = ShopFormValues & { merchantId: string; description: string | null; version: number }
+import type { ShopProfileResponse } from './types'
 
 /** The Merchant edits its Shop name, description and Pickup Address. */
 export function ShopProfile() {
-  const { token, reloadMe } = useSession()
-  const [shop, setShop] = useState<ShopProfileResponse | null>(null)
-  const [error, setError] = useState<unknown>(null)
-  const [busy, setBusy] = useState(false)
-
-  useEffect(() => {
-    if (!token) return
-    getJson<ShopProfileResponse>('/api/merchant/shop', token).then(setShop, setError)
-  }, [token])
-
-  if (!shop) return error ? <ErrorAlert>{errorMessage(error)}</ErrorAlert> : <Loading />
-
-  const save = async (values: ShopFormValues) => {
-    setBusy(true)
-    setError(null)
-    try {
-      const updated = await sendJson<ShopProfileResponse>('/api/merchant/shop', {
-        token,
-        method: 'PUT',
-        body: { ...values, description: values.description || null, version: shop.version },
-      })
-      setShop(updated)
+  const { token } = useSession()
+  const queryClient = useQueryClient()
+  const { data: shop, error: loadError } = useQuery(shopProfileQuery(token))
+  const save = useMutation({
+    mutationFn: (body: Omit<ShopFormValues, 'description'> & { description: string | null; version: number }) =>
+      sendJson<ShopProfileResponse>('/api/merchant/shop', { token, method: 'PUT', body }),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(shopProfileQuery(token).queryKey, saved)
       toast.success('Saved.')
-      reloadMe()
-    } catch (e) {
-      setError(e)
-    } finally {
-      setBusy(false)
-    }
-  }
+      // The Account carries the Shop's name, which the Merchant Centre shows.
+      void queryClient.invalidateQueries({ queryKey: meQuery(token).queryKey })
+    },
+  })
 
+  if (!shop) return loadError ? <ErrorAlert>{errorMessage(loadError)}</ErrorAlert> : <Loading />
+
+  const { error } = save
   const message =
     error instanceof ApiError && error.type === 'shop-version-conflict'
       ? 'Your Shop changed elsewhere. Reload the page and try again.'
@@ -59,8 +45,8 @@ export function ShopProfile() {
         initial={{ shopName: shop.shopName, description: shop.description ?? '', pickupAddress: shop.pickupAddress }}
         submitLabel="Save"
         errors={fieldErrors(error)}
-        busy={busy}
-        onSubmit={(v) => void save(v)}
+        busy={save.isPending}
+        onSubmit={(v) => save.mutate({ ...v, description: v.description || null, version: shop.version })}
       />
     </section>
   )

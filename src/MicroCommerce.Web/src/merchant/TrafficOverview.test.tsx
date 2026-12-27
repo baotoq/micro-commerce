@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { useSession } from '../session'
 import { TrafficOverview } from './TrafficOverview'
+import { renderWithQueries } from '../test/render'
 
 vi.mock('../session', () => ({ useSession: vi.fn() }))
 
@@ -17,11 +18,11 @@ const traffic = {
 }
 
 function open(...responses: Response[]) {
-  vi.mocked(useSession).mockReturnValue({ token: 'token-1', me: null, meError: null, reloadMe: () => {} })
+  vi.mocked(useSession).mockReturnValue({ token: 'token-1', me: null, meError: null })
   const fetchMock = vi.fn<typeof fetch>()
   for (const response of responses) fetchMock.mockResolvedValueOnce(response)
   vi.stubGlobal('fetch', fetchMock)
-  render(
+  renderWithQueries(
     <MemoryRouter>
       <TrafficOverview />
     </MemoryRouter>,
@@ -32,7 +33,6 @@ const ok = (body: unknown) => new Response(JSON.stringify(body))
 
 describe('TrafficOverview', () => {
   afterEach(() => {
-    cleanup()
     vi.unstubAllGlobals()
   })
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { cn } from 'cn'
 import { PackageXIcon } from 'lucide-react'
 import { useAuth } from 'react-oidc-context'
@@ -7,7 +8,7 @@ import { EmptyState, ErrorAlert, Loading } from '@/components/page'
 import { Picture } from '@/components/picture'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { ApiError, getJson } from '../api'
+import { ApiError } from '../api'
 import { AddToCart } from '../buying/AddToCart'
 import { errorMessage } from '../lib/forms'
 import { formatPrice } from '../lib/price'
@@ -15,36 +16,17 @@ import { recordProductView, type FromSearch } from '../lib/traffic'
 import { useSession } from '../session'
 import { FlashSale } from './FlashSale'
 import { useLiveOffers } from './liveOffers'
+import { productQuery } from './queries'
 import type { ProductDetail } from './types'
 
 /** A Published Product: images, details, and each Variant's price and Availability, live. */
 export function ProductPage() {
-  const { id } = useParams()
+  const id = useParams().id!
   const { token } = useSession()
   const { isLoading: signingIn } = useAuth()
   const searchQuery = (useLocation().state as FromSearch)?.searchQuery
   const viewed = useRef<string | null>(null)
-  const [product, setProduct] = useState<ProductDetail | null>(null)
-  const [error, setError] = useState<unknown>(null)
-  const [selected, setSelected] = useState<string[]>([])
-  const live = useLiveOffers(product?.id)
-
-  useEffect(() => {
-    let cancelled = false
-    setProduct(null)
-    setError(null)
-    getJson<ProductDetail>(`/api/marketplace/products/${id}`).then(
-      (p) => {
-        if (cancelled) return
-        setProduct(p)
-        setSelected(p.options.map((o) => o.values[0] ?? ''))
-      },
-      (e: unknown) => !cancelled && setError(e),
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [id])
+  const { data: product, error } = useQuery(productQuery(id))
 
   // One view per opened Product. It waits for the session, so a Merchant's own visit is recognised.
   const loadedId = product?.id
@@ -55,8 +37,13 @@ export function ProductPage() {
   }, [loadedId, signingIn, searchQuery, token])
 
   if (error instanceof ApiError && error.status === 404) return <EmptyState icon={<PackageXIcon />}>This Product is not available.</EmptyState>
-  if (error) return <ErrorAlert>{errorMessage(error)}</ErrorAlert>
-  if (!product) return <Loading />
+  if (!product) return error ? <ErrorAlert>{errorMessage(error)}</ErrorAlert> : <Loading />
+  return <Product key={product.id} product={product} />
+}
+
+function Product({ product }: { product: ProductDetail }) {
+  const live = useLiveOffers(product.id)
+  const [selected, setSelected] = useState(() => product.options.map((o) => o.values[0] ?? ''))
 
   // The Merchant may have edited the Variants since: then the live ones win, and the choice may be gone.
   const variants = live?.variants ?? product.variants
@@ -65,7 +52,7 @@ export function ProductPage() {
 
   return (
     <article className="grid gap-8 md:grid-cols-2 lg:gap-12">
-      <Gallery key={product.id} images={product.images} name={product.name} />
+      <Gallery images={product.images} name={product.name} />
       <div className="flex flex-col gap-6">
         <header className="flex flex-col gap-2">
           <p className="text-sm text-muted-foreground">

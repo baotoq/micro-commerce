@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import { useAuth } from 'react-oidc-context'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { ProductPage } from './ProductPage'
 import type { MarketplaceVariant, ProductDetail } from './types'
+import { renderWithQueries } from '../test/render'
 
 vi.mock('react-oidc-context', () => ({ useAuth: vi.fn() }))
 
@@ -47,7 +48,6 @@ const offer = (text: string) => (_: string, element: Element | null) => element?
 
 describe('a Flash Sale on the Product page', () => {
   afterEach(() => {
-    cleanup()
     vi.unstubAllGlobals()
   })
 
@@ -58,7 +58,7 @@ describe('a Flash Sale on the Product page', () => {
       'fetch',
       vi.fn(() => Promise.resolve(new Response(JSON.stringify(product)))),
     )
-    const { unmount } = render(
+    const { unmount } = renderWithQueries(
       <MemoryRouter initialEntries={['/products/p1']}>
         <Routes>
           <Route path="/products/:id" element={<ProductPage />} />

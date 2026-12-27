@@ -1,15 +1,17 @@
 import { useState, type FormEvent } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { SearchIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { recordSearch } from '../lib/traffic'
-import { flatten, useCategoryTree } from './categories'
+import { flatten } from './categories'
 import { ProductGrid } from './ProductGrid'
+import { categoriesQuery } from './queries'
 
 /** The Marketplace home: search, Category filter and every Published Product (User Story 3). */
 export function Home() {
-  const { tree } = useCategoryTree()
+  const { data: tree = [] } = useQuery(categoriesQuery)
   const categories = flatten(tree)
   const [draft, setDraft] = useState('')
   const [query, setQuery] = useState('')

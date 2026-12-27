@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { cn } from 'cn'
 import { PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react'
 import { ConfirmButton } from '@/components/confirm'
@@ -6,9 +7,10 @@ import { ErrorAlert } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { ApiError, sendJson } from '../api'
-import { errorMessage } from '../lib/forms'
-import { useCategoryTree, type CategoryNode } from '../marketplace/categories'
+import { sendJson } from '../api'
+import { conflictMessage } from '../lib/forms'
+import type { CategoryNode } from '../marketplace/categories'
+import { categoriesQuery } from '../marketplace/queries'
 import { useSession } from '../session'
 
 const conflictMessages: Record<string, string> = {
@@ -23,33 +25,20 @@ type NameDialog = { kind: 'add'; parent: CategoryNode | null } | { kind: 'rename
 /** Platform Operators maintain the Marketplace-wide Category tree (User Story 6). */
 export function CategoryTree() {
   const { token } = useSession()
-  const { tree, reload } = useCategoryTree()
-  const [error, setError] = useState<string | null>(null)
+  const queryClient = useQueryClient()
+  const { data: tree = [] } = useQuery(categoriesQuery)
+  const change = useMutation({
+    mutationFn: ({ path = '', ...request }: { path?: string; method: string; body?: unknown }) => sendJson(`/api/ops/categories${path}`, { token, ...request }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: categoriesQuery.queryKey }),
+  })
   const [dialog, setDialog] = useState<NameDialog | null>(null)
-
-  const run = async (action: () => Promise<unknown>) => {
-    setError(null)
-    try {
-      await action()
-      reload()
-    } catch (e) {
-      setError(
-        e instanceof ApiError && e.type
-          ? (conflictMessages[e.type] ?? errorMessage(e))
-          : e instanceof ApiError && e.status === 400
-            ? (Object.values(e.errors).flat()[0] ?? errorMessage(e))
-            : errorMessage(e),
-      )
-    }
-  }
 
   const save = (name: string) => {
     if (!dialog) return
     setDialog(null)
-    if (dialog.kind === 'add') void run(() => sendJson('/api/ops/categories', { token, body: { name, parentId: dialog.parent?.id ?? null } }))
-    else if (name !== dialog.node.name) void run(() => sendJson(`/api/ops/categories/${dialog.node.id}`, { token, method: 'PUT', body: { name } }))
+    if (dialog.kind === 'add') change.mutate({ method: 'POST', body: { name, parentId: dialog.parent?.id ?? null } })
+    else if (name !== dialog.node.name) change.mutate({ path: `/${dialog.node.id}`, method: 'PUT', body: { name } })
   }
-  const remove = (node: CategoryNode) => run(() => sendJson(`/api/ops/categories/${node.id}`, { token, method: 'DELETE' }))
 
   const renderNodes = (nodes: CategoryNode[], nested = false) => (
     <ul className={cn('flex flex-col', nested && 'ml-4 border-l pl-2')}>
@@ -68,7 +57,7 @@ export function CategoryTree() {
               title={`Delete ${node.name}?`}
               description="Buyers can no longer browse this Category."
               action="Delete"
-              onConfirm={() => void remove(node)}
+              onConfirm={() => change.mutate({ path: `/${node.id}`, method: 'DELETE' })}
             >
               <Trash2Icon />
             </ConfirmButton>
@@ -87,7 +76,7 @@ export function CategoryTree() {
           <PlusIcon /> Add top-level Category
         </Button>
       </header>
-      {error && <ErrorAlert>{error}</ErrorAlert>}
+      {change.error && <ErrorAlert>{conflictMessage(change.error, conflictMessages)}</ErrorAlert>}
       {renderNodes(tree)}
       <Dialog open={dialog !== null} onOpenChange={(open) => !open && setDialog(null)}>
         <DialogContent>{dialog && <NameForm dialog={dialog} onSave={save} />}</DialogContent>

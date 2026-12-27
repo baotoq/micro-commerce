@@ -146,6 +146,17 @@ The web app uses [shadcn/ui](https://ui.shadcn.com/docs/components) on Base UI. 
 `src/MicroCommerce.Web` with `pnpm dlx shadcn add <component>`; it is copied into `src/components/ui`. Colours
 are the variables in `src/index.css`, for light and dark, so use classes such as `bg-primary`, never fixed colours.
 
+## Web app state
+
+| What | Where |
+|------|-------|
+| Anything the API returned | [TanStack Query](https://tanstack.com/query/latest). Each area lists its queries in `queries.ts`; change data with `useMutation`, then update or invalidate the query. |
+| Shared state that only the browser knows (theme, the Delivery Address being typed) | A [Zustand](https://zustand.docs.pmnd.rs) store. Persist only what isn't personal. |
+| State of one component | `useState` |
+
+Never copy API data into a store. A form that saves against a `version` spreads `forForm` into its query, so a
+background read can't change the version below the edits. Tests render with `renderWithQueries` from `src/test`.
+
 ## Tests
 
 | Suite | Covers | Needs |

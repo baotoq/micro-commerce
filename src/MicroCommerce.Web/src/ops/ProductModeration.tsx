@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ConfirmButton } from '@/components/confirm'
 import { ErrorAlert } from '@/components/page'
 import { AuthPicture } from '@/components/picture'
@@ -9,47 +10,46 @@ import { ApiError, getJson, sendJson } from '../api'
 import { errorMessage } from '../lib/forms'
 import { formatPrice } from '../lib/price'
 import { ProductStatus } from '../merchant/ProductList'
-import type { MerchantProduct } from '../merchant/products'
+import type { MerchantProduct } from '../merchant/types'
 import { useSession } from '../session'
 
 type OperatorProduct = MerchantProduct & { merchantId: string; shopName: string | null }
+
+const operatorProductQuery = (id: string, token: string | undefined) =>
+  queryOptions({ queryKey: ['ops', 'product', id], queryFn: () => getJson<OperatorProduct>(`/api/ops/products/${id}`, token), enabled: id !== '' })
 
 /** Platform Operators look up any Product by ID and remove it from the Marketplace (User Story 7). */
 export function ProductModeration() {
   const { token } = useSession()
   const [id, setId] = useState('')
-  const [product, setProduct] = useState<OperatorProduct | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [lookedUp, setLookedUp] = useState('')
+  const queryClient = useQueryClient()
+  const { data: product, error, refetch } = useQuery(operatorProductQuery(lookedUp, token))
+  const remove = useMutation({
+    mutationFn: (productId: string) => sendJson<OperatorProduct>(`/api/ops/products/${productId}/remove`, { token }),
+    onSuccess: (removed) => queryClient.setQueryData(operatorProductQuery(lookedUp, token).queryKey, removed),
+  })
 
-  const lookUp = async (e: FormEvent) => {
+  const lookUp = (e: FormEvent) => {
     e.preventDefault()
-    setError(null)
-    setProduct(null)
-    try {
-      setProduct(await getJson<OperatorProduct>(`/api/ops/products/${id.trim()}`, token))
-    } catch (err) {
-      setError(err instanceof ApiError && err.status === 404 ? 'No Product has that ID.' : errorMessage(err))
-    }
+    remove.reset()
+    if (id.trim() === lookedUp) void refetch()
+    else setLookedUp(id.trim())
   }
 
-  const remove = async () => {
-    if (!product) return
-    try {
-      setProduct(await sendJson<OperatorProduct>(`/api/ops/products/${product.id}/remove`, { token }))
-    } catch (err) {
-      setError(errorMessage(err))
-    }
-  }
+  const notFound = error instanceof ApiError && error.status === 404
+  const failure = remove.error ?? error
+  const message = notFound ? 'No Product has that ID.' : failure && errorMessage(failure)
 
   return (
     <section className="flex max-w-2xl flex-col gap-4">
       <h3 className="text-lg font-semibold tracking-tight">Products</h3>
-      <form onSubmit={(e) => void lookUp(e)} className="flex gap-2">
+      <form onSubmit={lookUp} className="flex gap-2">
         <Input aria-label="Product ID" placeholder="Product ID" className="font-mono" value={id} onChange={(e) => setId(e.target.value)} required />
         <Button type="submit">Look up</Button>
       </form>
-      {error && <ErrorAlert>{error}</ErrorAlert>}
-      {product && (
+      {message && <ErrorAlert>{message}</ErrorAlert>}
+      {product && !notFound && (
         <Card>
           <CardContent className="flex flex-col gap-4">
             <header className="flex flex-wrap items-center gap-2">
@@ -78,7 +78,7 @@ export function ProductModeration() {
                 title={`Remove “${product.name}” from the Marketplace?`}
                 description="This can’t be undone."
                 action="Remove"
-                onConfirm={() => void remove()}
+                onConfirm={() => remove.mutate(product.id)}
               >
                 Remove from the Marketplace
               </ConfirmButton>

@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import type { FormEvent } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ShoppingCartIcon } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { EmptyState, ErrorAlert, Loading } from '@/components/page'
@@ -7,37 +8,34 @@ import { Card, CardContent } from '@/components/ui/card'
 import { FieldLegend, FieldSet } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
-import { ApiError, getJson, sendJson } from '../api'
+import { ApiError, sendJson } from '../api'
 import { Field, errorMessage, fieldErrors } from '../lib/forms'
 import { useSession } from '../session'
 import { Totals } from './CartPage'
-import { useCartCount } from './cartCount'
 import { LineSummary } from './Checkouts'
-import { provinces, type Cart, type Checkout, type DeliveryAddress } from './types'
+import { useDeliveryAddress } from './deliveryAddress'
+import { cartQuery } from './queries'
+import { provinces, type Checkout, type DeliveryAddress } from './types'
 
 /** Takes the Delivery Address and places a Checkout for the total shown (008). */
 export function PlaceCheckout() {
   const { token } = useSession()
-  const { setCount } = useCartCount()
   const navigate = useNavigate()
-  const [cart, setCart] = useState<Cart | null>(null)
-  const [address, setAddress] = useState<DeliveryAddress>({ recipientName: '', phone: '', street: '', ward: '', province: '' })
-  const [error, setError] = useState<unknown>(null)
-  const [busy, setBusy] = useState(false)
-
-  useEffect(() => {
-    if (!token) return
-    let cancelled = false
-    getJson<Cart>('/api/cart', token).then(
-      (c) => !cancelled && setCart(c),
-      (e: unknown) => !cancelled && setError(e),
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [token])
+  const queryClient = useQueryClient()
+  const { address, change, clear } = useDeliveryAddress()
+  const { data: cart, error: loadError } = useQuery(cartQuery(token))
+  const place = useMutation({
+    mutationFn: (expectedTotal: number) => sendJson<Checkout>('/api/checkouts', { token, body: { deliveryAddress: address, expectedTotal } }),
+    onSuccess: (checkout) => {
+      void navigate(`/checkouts/${checkout.id}`)
+      clear()
+    },
+    // It emptied the Cart. When it was refused, prices or Availability may have moved: show the total the next try would confirm.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: cartQuery(token).queryKey }),
+  })
 
   if (!token) return <EmptyState icon={<ShoppingCartIcon />}>Sign in to check out.</EmptyState>
+  const error = place.error ?? loadError
   if (!cart) return error ? <ErrorAlert>{errorMessage(error)}</ErrorAlert> : <Loading />
 
   const conflict = error instanceof ApiError ? error.type : undefined
@@ -49,20 +47,9 @@ export function PlaceCheckout() {
     )
   }
 
-  const submit = async (e: FormEvent) => {
+  const submit = (e: FormEvent) => {
     e.preventDefault()
-    setBusy(true)
-    setError(null)
-    try {
-      const checkout = await sendJson<Checkout>('/api/checkouts', { token, body: { deliveryAddress: address, expectedTotal: cart.total } })
-      setCount(0)
-      void navigate(`/checkouts/${checkout.id}`)
-    } catch (e) {
-      setError(e)
-      // Prices or Availability may have moved: show the total the next try would confirm.
-      await getJson<Cart>('/api/cart', token).then(setCart, () => {})
-      setBusy(false)
-    }
+    place.mutate(cart.total)
   }
 
   const errors = fieldErrors(error)
@@ -70,7 +57,7 @@ export function PlaceCheckout() {
     <Field label={label} field={`deliveryAddress.${part}`} errors={errors}>
       <Input
         value={address[part]}
-        onChange={(e) => setAddress({ ...address, [part]: e.target.value })}
+        onChange={(e) => change({ [part]: e.target.value })}
         required
         maxLength={maxLength}
         autoComplete={autoComplete}
@@ -81,13 +68,13 @@ export function PlaceCheckout() {
   return (
     <section className="flex flex-col gap-6">
       <h2 className="text-2xl font-semibold tracking-tight">Checkout</h2>
-      {error !== null && (
+      {error && (
         <ErrorAlert>
           {errorMessage(error)} {conflict === 'checkout-open' && <Link to="/checkouts">See the open Checkout</Link>}
           {conflict === 'cart-lines-not-buyable' && <Link to="/cart">Review your Cart</Link>}
         </ErrorAlert>
       )}
-      <form onSubmit={(e) => void submit(e)} className="grid items-start gap-6 lg:grid-cols-[1fr_22rem]">
+      <form onSubmit={submit} className="grid items-start gap-6 lg:grid-cols-[1fr_22rem]">
         <Card>
           <CardContent>
             <FieldSet>
@@ -100,7 +87,7 @@ export function PlaceCheckout() {
               <div className="grid gap-4 sm:grid-cols-2">
                 {text('ward', 'Ward', 100, 'address-level3')}
                 <Field label="Province" field="deliveryAddress.province" errors={errors}>
-                  <NativeSelect className="w-full" value={address.province} onChange={(e) => setAddress({ ...address, province: e.target.value })} required>
+                  <NativeSelect className="w-full" value={address.province} onChange={(e) => change({ province: e.target.value })} required>
                     <NativeSelectOption value="">Choose a province</NativeSelectOption>
                     {provinces.map((p) => (
                       <NativeSelectOption key={p}>{p}</NativeSelectOption>
@@ -120,7 +107,7 @@ export function PlaceCheckout() {
               </section>
             ))}
             <Totals items={cart.itemsTotal} shipping={cart.shippingTotal} total={cart.total} />
-            <Button type="submit" className="h-10" disabled={busy}>
+            <Button type="submit" className="h-10" disabled={place.isPending}>
               Place Checkout
             </Button>
           </CardContent>

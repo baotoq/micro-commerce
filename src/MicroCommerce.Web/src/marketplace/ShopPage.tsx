@@ -1,35 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { StoreIcon } from 'lucide-react'
 import { useParams } from 'react-router'
 import { EmptyState, ErrorAlert, Loading } from '@/components/page'
-import { ApiError, getJson } from '../api'
+import { ApiError } from '../api'
 import { errorMessage } from '../lib/forms'
 import { ProductGrid } from './ProductGrid'
-
-type ShopPageResponse = { id: string; shopName: string; description: string | null }
+import { shopQuery } from './queries'
 
 /** A Merchant's Shop page and its Published Products (User Story 3). */
 export function ShopPage() {
-  const { id } = useParams()
-  const [shop, setShop] = useState<ShopPageResponse | null>(null)
-  const [error, setError] = useState<unknown>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    setShop(null)
-    setError(null)
-    getJson<ShopPageResponse>(`/api/marketplace/shops/${id}`).then(
-      (s) => !cancelled && setShop(s),
-      (e: unknown) => !cancelled && setError(e),
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [id])
+  const id = useParams().id!
+  const { data: shop, error } = useQuery(shopQuery(id))
 
   if (error instanceof ApiError && error.status === 404) return <EmptyState icon={<StoreIcon />}>This Shop does not exist.</EmptyState>
-  if (error) return <ErrorAlert>{errorMessage(error)}</ErrorAlert>
-  if (!shop) return <Loading />
+  if (!shop) return error ? <ErrorAlert>{errorMessage(error)}</ErrorAlert> : <Loading />
 
   return (
     <section className="flex flex-col gap-6">

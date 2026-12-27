@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { queryOptions, useQuery } from '@tanstack/react-query'
 import { useAuth } from 'react-oidc-context'
 import { getMe, type Me } from './api'
 
@@ -8,39 +8,18 @@ type Session = {
   /** The signed-in Account from GET /api/me, once loaded. */
   me: Me | null
   meError: string | null
-  /** Reloads /api/me, e.g. after opening a Merchant. */
-  reloadMe: () => void
 }
 
-const SessionContext = createContext<Session>({ token: undefined, me: null, meError: null, reloadMe: () => {} })
-
-export function SessionProvider({ children }: { children: ReactNode }) {
-  const auth = useAuth()
-  const token = auth.isAuthenticated ? auth.user?.access_token : undefined
-  const [me, setMe] = useState<Me | null>(null)
-  const [meError, setMeError] = useState<string | null>(null)
-  const [version, setVersion] = useState(0)
-
-  useEffect(() => {
-    if (!token) {
-      setMe(null)
-      return
-    }
-    let cancelled = false
-    setMeError(null)
-    getMe(token)
-      .then((result) => !cancelled && setMe(result))
-      .catch((e: unknown) => !cancelled && setMeError(e instanceof Error ? e.message : String(e)))
-    return () => {
-      cancelled = true
-    }
-  }, [token, version])
-
-  const reloadMe = useCallback(() => setVersion((v) => v + 1), [])
-
-  return <SessionContext.Provider value={{ token, me, meError, reloadMe }}>{children}</SessionContext.Provider>
-}
+/**
+ * The signed-in Account. No query key names the Account or its token: signing in and out both leave the page
+ * for Keycloak, so the cache never outlives one Account.
+ */
+export const meQuery = (token: string | undefined) =>
+  queryOptions({ queryKey: ['me'], queryFn: () => getMe(token!), enabled: token !== undefined })
 
 export function useSession(): Session {
-  return useContext(SessionContext)
+  const auth = useAuth()
+  const token = auth.isAuthenticated ? auth.user?.access_token : undefined
+  const { data, error } = useQuery(meQuery(token))
+  return { token, me: (token && data) || null, meError: (token && error?.message) || null }
 }
