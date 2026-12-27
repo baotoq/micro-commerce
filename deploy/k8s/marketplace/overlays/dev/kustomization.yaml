@@ -1,0 +1,24 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: dev
+
+resources:
+  - ../../base
+
+# The Deliver workflow sets the tags on the gitops branch. Here they only name the images.
+images:
+  - name: api
+    newName: ghcr.io/baotoq/micro-commerce/apiservice
+    newTag: set-by-deliver
+  - name: web
+    newName: ghcr.io/baotoq/micro-commerce/web
+    newTag: set-by-deliver
+
+configMapGenerator:
+  - name: api-config
+    behavior: merge
+    envs: [api.env]
+
+patches:
+  - path: web-node-port.yaml

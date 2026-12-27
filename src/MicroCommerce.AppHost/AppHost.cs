@@ -45,7 +45,7 @@ var keycloak = builder.AddKeycloak("keycloak", port: fixedPorts ? 8080 : null)
     .WithEnvironment("MC_BUYER_PASSWORD", buyerPassword)
     .WithEnvironment("MC_OPERATOR_PASSWORD", operatorPassword)
     .WithEnvironment("MC_MERCHANT_PASSWORD", merchantPassword);
-if (!publishing) keycloak.WithRealmImport("./Realms"); // A bind mount; the cluster gets a ConfigMap.
+if (!publishing) keycloak.WithRealmImport("../../deploy/k8s/infra/keycloak/realms"); // A bind mount; the cluster gets a ConfigMap.
 var keycloakIssuer = ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}/realms/micro-commerce");
 
 if (!ephemeral)

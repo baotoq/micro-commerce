@@ -71,10 +71,11 @@ A developer merges a pull request. The cluster runs the new version a few minute
 ## Requirements *(mandatory)*
 
 - **FR-001**: What runs in the cluster MUST be recorded in Git, with the exact version of each image.
-- **FR-002**: The deployment files MUST still be generated from the AppHost (031 FR-002).
+- **FR-002**: Infrastructure and the Marketplace's own services MUST be in separate namespaces and files, one folder per
+  component. A setting, image or secret that the AppHost has and they lack MUST fail a test.
 - **FR-003**: The cluster MUST fetch what it runs. Nothing outside it may need access to it.
 - **FR-004**: Secrets MUST be generated per cluster and MUST NOT reach Git.
-- **FR-005**: The deployment tool MUST be limited to this repository and the Marketplace's part of the cluster.
+- **FR-005**: The deployment tool MUST be limited to this repository and those namespaces.
 - **FR-006**: The images MUST run on x64 and Arm machines.
 - **FR-007**: What is specific to a local cluster MUST be kept apart from the rest.
 - **FR-008**: `aspire run` MUST behave as before.
@@ -88,4 +89,5 @@ A developer merges a pull request. The cluster runs the new version a few minute
 ## Assumptions
 
 - **Local cluster**: Chosen by the user. A cloud cluster may follow.
-- **Out of scope**: Tests on pull requests (004), encrypted secrets in Git, separate environments, gradual rollouts.
+- **Environments**: One, `dev`. Infrastructure is shared, so a second environment needs its own databases first.
+- **Out of scope**: Tests on pull requests (004), encrypted secrets in Git, a second environment, gradual rollouts.

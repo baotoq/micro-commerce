@@ -1,11 +1,11 @@
-# Builds what Argo CD deploys (036): the images go to GHCR, and the Helm chart that names them to the gitops
-# branch. The clusters take it from there; nothing here has access to one.
+# Builds what Argo CD deploys (036): the images go to GHCR, and deploy/k8s, with their tags filled in, to the
+# gitops branch. The clusters take it from there; nothing here has access to one.
 name: Deliver
 
 on:
   push:
     branches: [master]
-    paths: ['src/**', 'deploy/render-chart.sh', 'Directory.*.props', 'global.json', '.github/workflows/deliver.yml']
+    paths: ['src/**', 'deploy/k8s/**', 'deploy/web.Dockerfile', 'Directory.*.props', 'global.json', '.github/workflows/deliver.yml']
   workflow_dispatch:
 
 # One at a time and in order, so that an older commit never replaces a newer one.
@@ -39,8 +39,15 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
 
-      - name: Render the chart
-        run: deploy/render-chart.sh "$RUNNER_TEMP/marketplace" "$IMAGES" "$TAG"
+      - name: Fill in the image tags
+        run: |
+          cp -r deploy/k8s "$RUNNER_TEMP/k8s"
+          sed -i "s/set-by-deliver/$TAG/" "$RUNNER_TEMP/k8s/marketplace/overlays/dev/kustomization.yaml"
+          for path in infra marketplace/overlays/dev; do
+            kubectl kustomize "$RUNNER_TEMP/k8s/$path" >"$RUNNER_TEMP/rendered.yaml"
+          done
+          # The last one rendered names both images.
+          test "$(grep -c "image: $IMAGES/.*:$TAG" "$RUNNER_TEMP/rendered.yaml")" = 2
 
       # Both images are built for x64 and Arm, so they also run on an Apple silicon Mac.
       - name: Build and push the API
@@ -53,12 +60,9 @@ jobs:
 
       - name: Build and push the web app
         run: |
-          # Aspire generated this Dockerfile with the chart. Its build stage writes static files, so it runs
-          # on the runner's own architecture; only the last stage differs per platform.
-          sed -i 's/^FROM node:/FROM --platform=$BUILDPLATFORM node:/' "$RUNNER_TEMP/marketplace/web.Dockerfile"
           docker buildx build --platform linux/amd64,linux/arm64 --push \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-            --tag "$IMAGES/web:$TAG" --file "$RUNNER_TEMP/marketplace/web.Dockerfile" src/MicroCommerce.Web
+            --tag "$IMAGES/web:$TAG" --file deploy/web.Dockerfile src/MicroCommerce.Web
 
       - name: Check that a cluster can pull the images
         run: |
@@ -76,7 +80,6 @@ jobs:
 
       - name: Update the gitops branch
         run: |
-          rm "$RUNNER_TEMP/marketplace/web.Dockerfile"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           if git fetch --depth 1 origin gitops; then
@@ -85,9 +88,9 @@ jobs:
             git worktree add --orphan -b gitops "$RUNNER_TEMP/gitops"
           fi
           cd "$RUNNER_TEMP/gitops"
-          rm -rf marketplace
-          cp -r "$RUNNER_TEMP/marketplace" marketplace
-          git add --all marketplace
+          git rm -rq --ignore-unmatch .
+          cp -r "$RUNNER_TEMP/k8s/." .
+          git add --all
           git diff --cached --quiet && exit
           git commit --message "Deploy ${TAG::7}" --message "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$TAG"
           git push origin gitops

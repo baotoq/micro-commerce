@@ -1,0 +1,18 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: api
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: api }
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    # Only the API's container: the Dapr sidecar's CPU says nothing about load.
+    - type: ContainerResource
+      containerResource:
+        name: cpu
+        container: api
+        target: { type: Utilization, averageUtilization: 70 }
+  behavior:
+    # The default of 5 minutes makes scaling down hard to watch.
+    scaleDown: { stabilizationWindowSeconds: 60 }

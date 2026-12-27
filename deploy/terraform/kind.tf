@@ -5,7 +5,8 @@ locals {
   registry = "marketplace-registry"
 
   # Host ports, all bound to 127.0.0.1. The first two are the addresses `aspire run` uses, which the Keycloak
-  # realm and the web app's .env.production expect; KubernetesDeployment.cs sets their node ports.
+  # realm and the web app's .env.production expect; deploy/k8s sets their node ports, and so
+  # does KubernetesDeployment.cs for `aspire deploy`.
   ports = {
     web      = { node = 30173, host = 5173 }
     keycloak = { node = 30080, host = 8080 }
