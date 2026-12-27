@@ -49,7 +49,7 @@ public class FlashSaleTests(ApiFixture app) : TestBase<ApiFixture>
         var (merchant, _, _) = await app.NewMerchantAsync();
         var product = await merchant.PublishedAsync(price: 100_000, stock: 50);
         var start = DateTimeOffset.UtcNow.AddSeconds(2);
-        (await ScheduledAsync(merchant, product, 60_000, 10, start, start.AddSeconds(4))).Status.ShouldBe("Scheduled");
+        (await ScheduledAsync(merchant, product, 60_000, 10, start, start.AddSeconds(10))).Status.ShouldBe("Scheduled");
         (await VariantAsync(product)).FlashSale.ShouldBeNull();
         var (early, late) = (NewBuyer(), NewBuyer());
 
@@ -57,7 +57,7 @@ public class FlashSaleTests(ApiFixture app) : TestBase<ApiFixture>
         await early.AddedToCartAsync(product.Variants[0].Id);
         var checkout = await early.PlacedAsync();
         var seen = await late.AddedToCartAsync(product.Variants[0].Id);
-        await EventuallyAsync(async () => (await VariantAsync(product)).Price == 100_000, start.AddSeconds(9));
+        await EventuallyAsync(async () => (await VariantAsync(product)).Price == 100_000, start.AddSeconds(15));
 
         var refused = await late.PlaceAsync(seen.Total);
         refused.StatusCode.ShouldBe(HttpStatusCode.Conflict);

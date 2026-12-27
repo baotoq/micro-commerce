@@ -86,6 +86,9 @@ A Merchant schedules a Flash Sale under **Merchant Centre › Flash Sales**. It 
 clock, and Product pages that are already open show the price, the countdown and what is left without a
 reload.
 
+A Merchant creates Vouchers under **Merchant Centre › Vouchers** and hands out their codes. A Buyer types one
+at Checkout, at most one per Shop.
+
 ## Run on Kubernetes
 
 The same AppHost deploys to a local [kind](https://kind.sigs.k8s.io/) cluster, where the API scales from
@@ -119,7 +122,7 @@ src/
 ├── MicroCommerce.ApiService/
 │   ├── Features/                    # vertical slices: endpoints, validators, workflows, handlers
 │   │   ├── Accounts/                # Merchants (own DbContext, schema accounts)
-│   │   ├── Buying/                  # Carts, Checkouts, Payments and Refunds (own DbContext, schema buying)
+│   │   ├── Buying/                  # Carts, Checkouts, Vouchers, Payments and Refunds (own DbContext, schema buying)
 │   │   ├── Catalog/                 # Categories, Products, images, Marketplace, Reservations, Flash Sales (own DbContext, schema catalog)
 │   │   ├── SimulatedProvider/       # stands in for a payment provider; development only
 │   │   └── Traffic/                 # Product views, searches, Traffic Overview (own DbContext, schema traffic)
@@ -179,7 +182,7 @@ background read can't change the version below the edits. Tests render with `ren
 | `tests/MicroCommerce.UnitTests` | Domain rules, validators, the Mapperly response mappings, request context, exception handling, activities with NSubstitute doubles, and the workflow on Temporal's time-skipping test server | No database, container or running service. The Temporal test server binary is downloaded on first use and cached. |
 | `tests/MicroCommerce.FunctionalTests` | Every endpoint in process (FastEndpoints.Testing) with signed test tokens: success, validation, 401 and 403. Also the inbox de-duplication, and the workflow against a real Temporal server. Also the Helm chart that `aspire deploy` installs | A container runtime (Testcontainers: PostgreSQL, ClickHouse, Temporal and Azurite) |
 | `tests/MicroCommerce.IntegrationTests` | The whole AppHost (Aspire.Hosting.Testing): every resource healthy, real Keycloak tokens against `/api/me`, the sample process end to end through the real Dapr sidecar, and an API restart while a process or a Checkout waits | A container runtime and the Dapr CLI (`dapr init --slim`) |
-| `tests/MicroCommerce.E2ETests` | What a person does in Chromium against the whole AppHost: sign-in and passkeys, a Buyer's browsing, Cart and Checkout, a Merchant's Shop, Products, Flash Sales and Traffic Overview, and the Platform Operator area | What the integration tests need, and port 5174 free. Chromium downloads itself on the first run |
+| `tests/MicroCommerce.E2ETests` | What a person does in Chromium against the whole AppHost: sign-in and passkeys, a Buyer's browsing, Cart and Checkout, a Merchant's Shop, Products, Flash Sales, Vouchers and Traffic Overview, and the Platform Operator area | What the integration tests need, and port 5174 free. Chromium downloads itself on the first run |
 | `src/MicroCommerce.Web` (Vitest) | The home page signed out, signed in, and with the API unreachable; the theme and the Category dialogs; the Variant grid, price, image order and authenticated image helpers | Nothing |
 
 ```bash

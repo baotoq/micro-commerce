@@ -14,7 +14,7 @@ public sealed record DeliveryDto(string RecipientName, string Phone, string Stre
 
 public sealed record OrderLineDto(Guid VariantId, Guid ProductId, string ProductName, List<string> OptionValues, long UnitPrice, int Quantity);
 
-public sealed record CheckoutMerchantDto(Guid MerchantId, string ShopName, long Subtotal, long ShippingFee, List<OrderLineDto> Lines);
+public sealed record CheckoutMerchantDto(Guid MerchantId, string ShopName, long Subtotal, string? VoucherCode, long Discount, long ShippingFee, List<OrderLineDto> Lines);
 
 public sealed record PaymentAttemptDto(Guid Id, string Status, DateTimeOffset StartedAt);
 
@@ -22,7 +22,7 @@ public sealed record RefundDto(Guid Id, long Amount, string Cause, DateTimeOffse
 
 public sealed record CheckoutDto(
     Guid Id, string Status, DateTimeOffset PlacedAt, DateTimeOffset ExpiresAt, DateTimeOffset? PaidAt, DeliveryDto DeliveryAddress,
-    long ItemsTotal, long ShippingTotal, long Total, List<CheckoutMerchantDto> Merchants, List<PaymentAttemptDto> Attempts, List<RefundDto> Refunds);
+    long ItemsTotal, long DiscountTotal, long ShippingTotal, long Total, List<CheckoutMerchantDto> Merchants, List<PaymentAttemptDto> Attempts, List<RefundDto> Refunds);
 
 public sealed record LineProblemDto(Guid VariantId, string Reason, int? Availability);
 

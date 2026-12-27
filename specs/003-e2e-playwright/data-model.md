@@ -64,6 +64,7 @@ Later features, by the spec that defines the scenario:
 | `Buyer` | 006 US1 #4; 008 US1 #1 | `BuyerCheckoutTests` |
 | `Buyer` | 008 US1 #1–#3, US2 #1–#4, US3 #1 and #3, US4 #1–#2 | `CheckoutRulesTests` |
 | `Merchant` | 007: the reserved stock a Merchant sees | `MerchantSellingTests` |
+| `Merchant` | 022 US1 #1, #2 and #4, US2 #3, FR-003, and paying the total after the discount | `VoucherTests` |
 | `Merchant` | 022 US3 #1 | `FlashSaleTests` |
 | `Merchant` | 022 US3 #2–#4, the limit per Account and overlaps | `FlashSaleRulesTests` |
 | `SignIn` | 029 US1 #1–#2, US2 #1 | `PasskeyTests` |

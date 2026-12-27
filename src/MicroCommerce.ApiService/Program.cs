@@ -8,6 +8,7 @@ using MicroCommerce.ApiService.Features.Accounts.Data;
 using MicroCommerce.ApiService.Features.Buying;
 using MicroCommerce.ApiService.Features.Buying.Data;
 using MicroCommerce.ApiService.Features.Buying.Payments;
+using MicroCommerce.ApiService.Features.Buying.Vouchers;
 using MicroCommerce.ApiService.Features.Catalog;
 using MicroCommerce.ApiService.Features.Catalog.Data;
 using MicroCommerce.ApiService.Features.Diagnostics;
@@ -96,6 +97,8 @@ builder.Services.AddScoped<ICatalogLookup, CatalogLookup>();
 builder.Services.AddScoped<IStockReservations, StockReservations>();
 builder.Services.AddSingleton<MicroCommerce.ApiService.Features.Catalog.FlashSales.LiveOffers>();
 builder.Services.AddScoped<BuyerCart>();
+builder.Services.AddScoped<VoucherDesk>();
+builder.Services.AddScoped<MerchantVouchers>();
 builder.Services.AddOptions<BuyingOptions>().BindConfiguration(BuyingOptions.Section)
     .Validate(o => o.IsValid, "Buying: PaymentWindow and ShippingFee must be above 0, and ReservationGrace 0 or more.")
     .ValidateOnStart();
