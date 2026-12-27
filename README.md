@@ -271,12 +271,12 @@ The [CI workflow](.github/workflows/ci.yml) runs all of these on GitHub for each
 |-------|------|
 | `Build and format` | `dotnet build MicroCommerce.slnx`, then `dotnet format MicroCommerce.slnx --verify-no-changes` |
 | `Unit tests`, `Functional tests`, `Integration tests`, `Browser tests` | The four .NET suites above, each on its own machine |
-| `Web app` | `pnpm --dir src/MicroCommerce.Web build` and its tests |
-| `Notification service` | `gofmt`, `go vet` and the Go tests |
+| `Web app` | The web app's `lint`, `build` and tests |
+| `Notification service` | `gofmt`, `golangci-lint` and the Go tests |
 | `CI passed` | Nothing: it passes when none of the others failed |
 
-The run's **Summary** names each failed .NET test with its error, and keeps the report of a failed suite for 14 days; for the browser tests that includes the
-screenshots and traces. A change to documentation only (`*.md`, `specs/`, `docs/`) skips the suites.
+The run's **Summary** names each failed .NET test with its error, and keeps the report of a failed suite for 14 days; for the
+browser tests that includes the screenshots and traces. A change to documentation only (`*.md`, `specs/`, `docs/`) skips the suites.
 To run it for a branch without a pull request, choose **Actions › CI › Run workflow**.
 
 To keep a red pull request from being merged, the repository's owner adds `CI passed` under **Settings › Rules › Rulesets ›

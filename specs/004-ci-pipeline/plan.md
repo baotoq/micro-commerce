@@ -28,6 +28,6 @@ change to `master`. Each suite is a check of its own.
 |-----------|-------|--------|
 | **III. Test-First, Fast and Isolated** | Nothing is retried. Two functional tests compared a time before and after PostgreSQL rounded it to microseconds; they no longer depend on the clock's precision. | Pass |
 | **IV. Secure by Default** | No secrets. Forks get the same read-only run. | Pass |
-| **VII. Simplicity and Deliberate Dependencies** | Only GitHub's own actions and pnpm's. | Pass |
+| **VII. Simplicity and Deliberate Dependencies** | Only GitHub's own actions, pnpm's and golangci-lint's. | Pass |
 
 I, II, V and VI aren't affected.
