@@ -1,0 +1,57 @@
+#!/bin/sh
+# Lints the parts of the repository that the pushed commits change, and stops the push on a finding. It looks at the
+# files on disk, so uncommitted changes count too. Skip it once with `git push --no-verify`.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+
+remote=$1
+logs=$(mktemp -d)
+trap 'rm -rf "$logs"' EXIT
+
+# Git passes one line per pushed branch or tag. An id of zeros means that it doesn't exist on that side.
+while read -r _ local_id _ remote_id; do
+  case $local_id in *[!0]*) ;; *) continue ;; esac
+  base=$remote_id
+  if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+    base=$(git merge-base "$local_id" "refs/remotes/$remote/master" 2>/dev/null) || base=$(git hash-object -t tree /dev/null)
+  fi
+  git diff --name-only "$base" "$local_id" >>"$logs/changed"
+done
+[ -s "$logs/changed" ] || exit 0
+
+changed() { grep -qE "$1" "$logs/changed"; }
+
+# Starts a check in the background, or says that CI has to do it when its tool is missing.
+check() {
+  name=$1 tool=$2
+  shift 2
+  if ! command -v "$tool" >/dev/null; then
+    echo "pre-push: $tool is not installed, so $name is only checked by CI." >&2
+    return
+  fi
+  echo "pre-push: linting $name..." >&2
+  { "$@" >"$logs/$name.log" 2>&1 || touch "$logs/$name.failed"; } &
+}
+
+lint_dotnet() {
+  dotnet build MicroCommerce.slnx --verbosity quiet &&
+    dotnet format MicroCommerce.slnx --verify-no-changes --no-restore
+}
+lint_web() { pnpm --dir src/MicroCommerce.Web lint; }
+lint_go() { cd src/MicroCommerce.Notifications && golangci-lint run; }
+
+if changed '\.(cs|csproj|props|slnx)$|^(\.editorconfig|\.globalconfig|global\.json)$'; then check dotnet dotnet lint_dotnet; fi
+if changed '^src/MicroCommerce\.Web/'; then check web pnpm lint_web; fi
+if changed '^src/MicroCommerce\.Notifications/'; then check go golangci-lint lint_go; fi
+wait
+
+failed=0
+for marker in "$logs"/*.failed; do
+  [ -e "$marker" ] || continue
+  failed=1
+  name=$(basename "$marker" .failed)
+  echo "pre-push: $name failed" >&2
+  cat "$logs/$name.log" >&2
+done
+[ "$failed" = 0 ] || echo 'pre-push: nothing was pushed. Fix the findings, commit and push again.' >&2
+exit "$failed"

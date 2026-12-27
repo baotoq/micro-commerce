@@ -19,8 +19,8 @@ engineering rules are in [the constitution](.specify/memory/constitution.md).
 One-time setup:
 
 ```bash
-dapr init --slim                      # installs daprd only; no containers
-pnpm --dir src/MicroCommerce.Web install
+dapr init --slim                           # installs daprd only; no containers
+pnpm --dir src/MicroCommerce.Web install   # also turns on the Git hooks
 ```
 
 **Podman users** need these environment variables in their shell profile. Aspire and
@@ -136,6 +136,7 @@ there yet either, so the bell stays hidden and nothing is emailed.
 ## Layout
 
 ```text
+.githooks/                           # format before a commit, lint before a push
 .github/workflows/                   # ci.yml tests, deliver.yml builds what Argo CD deploys
 global.json                          # SDK 11.0.101, Microsoft.Testing.Platform runner
 MicroCommerce.slnx
@@ -238,6 +239,15 @@ What was already there when the rules came in is listed in `.editorconfig`, `src
 and `src/MicroCommerce.Notifications/.golangci.yml`. Those lists only get shorter: fix new findings instead of adding them.
 After fixing an old one in the web app, run `pnpm exec eslint . --prune-suppressions` there.
 
+Two Git hooks, in `.githooks`, look only at what changed:
+
+| When | What happens |
+|------|--------------|
+| `git commit` | The staged C# and Go files are formatted. The web app has no formatter. |
+| `git push` | The commands above run for the parts that changed, plus `dotnet format --verify-no-changes` for C#. A finding stops the push. |
+
+A tool that isn't installed is skipped with a message. `--no-verify` skips a hook once; CI still checks everything.
+
 Only SonarCloud finds duplicated code, conditions that never change (S2583), and problems in CSS, HTML, shell scripts,
 Dockerfiles and Kubernetes manifests.
 
@@ -271,12 +281,12 @@ The [CI workflow](.github/workflows/ci.yml) runs all of these on GitHub for each
 |-------|------|
 | `Build and format` | `dotnet build MicroCommerce.slnx`, then `dotnet format MicroCommerce.slnx --verify-no-changes` |
 | `Unit tests`, `Functional tests`, `Integration tests`, `Browser tests` | The four .NET suites above, each on its own machine |
-| `Web app` | `pnpm --dir src/MicroCommerce.Web build` and its tests |
-| `Notification service` | `gofmt`, `go vet` and the Go tests |
+| `Web app` | The web app's `lint`, `build` and tests |
+| `Notification service` | `gofmt`, `golangci-lint` and the Go tests |
 | `CI passed` | Nothing: it passes when none of the others failed |
 
-The run's **Summary** names each failed .NET test with its error, and keeps the report of a failed suite for 14 days; for the browser tests that includes the
-screenshots and traces. A change to documentation only (`*.md`, `specs/`, `docs/`) skips the suites.
+The run's **Summary** names each failed .NET test with its error, and keeps the report of a failed suite for 14 days; for the
+browser tests that includes the screenshots and traces. A change to documentation only (`*.md`, `specs/`, `docs/`) skips the suites.
 To run it for a branch without a pull request, choose **Actions › CI › Run workflow**.
 
 To keep a red pull request from being merged, the repository's owner adds `CI passed` under **Settings › Rules › Rulesets ›
