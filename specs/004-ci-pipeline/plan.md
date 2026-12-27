@@ -18,8 +18,8 @@ change to `master`. Each suite is a check of its own.
 - **Actions are pinned to a commit, and Dapr to a version and checksum**, as Deliver does. The pull request's code gets a
   read-only token, which isn't left in the checkout (FR-006, FR-007).
 - **pnpm is pinned** in the web app's `package.json`, to the version Aspire already builds the image with (FR-003).
-- **The suites' own reports are enough.** The log names each failed test with its error. The HTML and TRX reports, and
-  the browser tests' redacted evidence (003), are kept for 14 days. No reporting service or action is added.
+- **The suites' own reports are enough.** A short script lists the failed .NET tests in the run's summary, because the log also
+  holds all the app wrote. The HTML and TRX reports, and the browser tests' redacted evidence (003), are kept for 14 days.
 - **NuGet packages aren't cached.** There are no lock files to key a cache on.
 
 ## Constitution Check

@@ -240,7 +240,7 @@ The [CI workflow](.github/workflows/ci.yml) runs all of these on GitHub for each
 | `Notification service` | `gofmt`, `go vet` and the Go tests |
 | `CI passed` | Nothing: it passes when none of the others failed |
 
-A failed suite keeps its report for 14 days, at the bottom of the run's **Summary**; for the browser tests that includes the
+The run's **Summary** names each failed .NET test with its error, and keeps the report of a failed suite for 14 days; for the browser tests that includes the
 screenshots and traces. A change to documentation only (`*.md`, `specs/`, `docs/`) skips the suites.
 To run it for a branch without a pull request, choose **Actions › CI › Run workflow**.
 
