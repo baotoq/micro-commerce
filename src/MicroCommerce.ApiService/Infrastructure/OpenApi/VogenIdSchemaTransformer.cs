@@ -24,6 +24,7 @@ public sealed class VogenIdSchemaTransformer : IOpenApiSchemaTransformer
         typeof(ProductId),
         typeof(VariantId),
         typeof(ProductImageId),
+        typeof(FlashSaleId),
         typeof(ProductViewId),
         typeof(ProductSearchId),
     };

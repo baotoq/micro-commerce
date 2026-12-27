@@ -120,14 +120,17 @@ public sealed class PlaceCheckoutEndpoint(
 
         var shortfalls = await reservations.ReserveAsync(
             checkout.Id,
-            cart.Lines.ToDictionary(l => l.VariantId, l => l.Quantity),
+            account.Id,
+            cart.Lines.ToDictionary(l => l.VariantId, l => new ReservationLine(l.Quantity, view.Offers[l.VariantId].FlashSale?.FlashSaleId)),
             checkout.ExpiresAt + options.Value.ReservationGrace,
             ct);
         if (shortfalls.Count > 0)
         {
             await Send.ResultAsync(NotBuyable(shortfalls.Select(s => new CheckoutLineProblem(
                 s.VariantId.Value,
-                s.Availability is null ? CartLineReason.Unavailable : CartLineReason.NotEnoughAvailable,
+                s.Availability is null ? CartLineReason.Unavailable
+                    : s.FlashSale ? CartLineReason.FlashSaleLimit
+                    : CartLineReason.NotEnoughAvailable,
                 s.Availability))));
             return;
         }

@@ -13,6 +13,8 @@ function reasonText(reason: CartLineReason, line: CartLine): string {
       return 'No longer available. Remove it to continue.'
     case 'NotEnoughAvailable':
       return line.availability === 0 ? 'Sold out.' : `Only ${line.availability} available.`
+    case 'FlashSaleLimit':
+      return line.availability === 0 ? "You can't buy more of it at the Flash Sale price." : `Only ${line.availability} for you at the Flash Sale price.`
     case 'OwnMerchant':
       return "You can't buy from your own Shop."
     case 'TotalTooLarge':

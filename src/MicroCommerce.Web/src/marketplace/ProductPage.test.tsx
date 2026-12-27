@@ -48,6 +48,8 @@ describe('counting views and searches', () => {
   beforeEach(() => {
     vi.mocked(useAuth).mockReturnValue(signedOut as unknown as ReturnType<typeof useAuth>)
     stubApi()
+    // The page listens for live offers (022), which jsdom can't do.
+    vi.stubGlobal('EventSource', class extends EventTarget { close() {} })
   })
   afterEach(() => {
     cleanup()

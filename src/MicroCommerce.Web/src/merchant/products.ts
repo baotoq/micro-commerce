@@ -35,5 +35,6 @@ export type Page<T> = { items: T[]; page: number; pageSize: number; totalCount: 
 export const conflictMessages: Record<string, string> = {
   'product-version-conflict': 'This Product changed elsewhere. Reload the page and try again.',
   'product-removed': 'A Platform Operator removed this Product, so it can no longer be changed.',
+  'flash-sale-price': 'The price must stay above the Flash Sale price until the Flash Sale ends.',
   'image-limit-reached': 'A Product can have at most 9 images.',
 }

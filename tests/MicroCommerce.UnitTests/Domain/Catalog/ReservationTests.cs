@@ -30,7 +30,7 @@ public class ReservationTests
     public void Availability_is_stock_less_reserved_and_never_negative(int stock, int reserved, int expected) =>
         Availability.Of(stock, reserved).ShouldBe(expected);
 
-    private static Reservation Hold(int quantity) => Reservation.Hold(CheckoutId.New(), VariantId.New(), quantity, Now.AddMinutes(20));
+    private static Reservation Hold(int quantity) => Reservation.Hold(CheckoutId.New(), AccountId.From(Guid.NewGuid()), VariantId.New(), quantity, null, Now.AddMinutes(20));
 
     private static bool IsActive(Reservation reservation, DateTimeOffset at) => Reservation.ActiveAt(at).Compile()(reservation);
 }

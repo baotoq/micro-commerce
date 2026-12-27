@@ -22,6 +22,9 @@ public enum CartLineReason
     /// <summary>The quantity is above Availability.</summary>
     NotEnoughAvailable,
 
+    /// <summary>The quantity is above what the Account can still buy at the Flash Sale price.</summary>
+    FlashSaleLimit,
+
     /// <summary>It belongs to the Account's own Merchant.</summary>
     OwnMerchant,
 
@@ -85,7 +88,7 @@ public sealed class BuyerCart(BuyingDbContext db, ICatalogLookup catalog, IMerch
 
     public async Task<CartView> ViewAsync(Cart cart, CancellationToken ct)
     {
-        var offers = await catalog.GetOffersAsync(cart.Lines.Select(l => l.VariantId).ToList(), ct);
+        var offers = await catalog.GetOffersAsync(cart.Lines.Select(l => l.VariantId).ToList(), cart.Id, ct);
         var own = await merchants.FindByAccountAsync(cart.Id, ct);
 
         var shippingFee = options.Value.ShippingFee;
@@ -107,6 +110,7 @@ public sealed class BuyerCart(BuyingDbContext db, ICatalogLookup catalog, IMerch
             CartLineReason? reason =
                 own?.Id == offer.MerchantId ? CartLineReason.OwnMerchant
                 : line.Quantity > offer.Availability ? CartLineReason.NotEnoughAvailable
+                : line.Quantity > offer.FlashSale?.CanBuy ? CartLineReason.FlashSaleLimit
                 : lineTotal > Money.MaxValue - itemsTotal - shippingTotal - fee ? CartLineReason.TotalTooLarge
                 : null;
             if (reason is null)
@@ -120,7 +124,12 @@ public sealed class BuyerCart(BuyingDbContext db, ICatalogLookup catalog, IMerch
                 line.VariantId.Value, line.Quantity, offer.ProductId.Value, offer.ProductName, offer.OptionValues,
                 offer.MerchantId.Value, offer.ShopName, offer.UnitPrice.Value,
                 reason == CartLineReason.TotalTooLarge ? null : lineTotal, offer.CoverImageUrl,
-                reason == CartLineReason.NotEnoughAvailable ? offer.Availability : null, reason));
+                reason switch
+                {
+                    CartLineReason.NotEnoughAvailable => offer.Availability,
+                    CartLineReason.FlashSaleLimit => offer.FlashSale!.CanBuy,
+                    _ => null,
+                }, reason));
         }
 
         return new CartView(new CartResponse(lines, itemsTotal, shippingTotal, itemsTotal + shippingTotal), offers);

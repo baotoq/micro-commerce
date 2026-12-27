@@ -15,6 +15,8 @@ public static class Problems
     public const string CategoryHasChildren = "category-has-children";
     public const string CategoryNameTaken = "category-name-taken";
     public const string ImageLimitReached = "image-limit-reached";
+    public const string FlashSaleOverlap = "flash-sale-overlap";
+    public const string FlashSalePrice = "flash-sale-price";
     public const string CartConflict = "cart-conflict";
     public const string CartEmpty = "cart-empty";
     public const string CartLinesNotBuyable = "cart-lines-not-buyable";
@@ -35,6 +37,8 @@ public static class Problems
         [CategoryHasChildren] = "The Category has child Categories.",
         [CategoryNameTaken] = "A sibling Category already has that name.",
         [ImageLimitReached] = "A Product can have at most 9 images.",
+        [FlashSaleOverlap] = "A Variant is already in another Flash Sale at that time.",
+        [FlashSalePrice] = "The price must stay above the Flash Sale price until the Flash Sale ends.",
         [CartConflict] = "The Cart changed since it was read. Reload and try again.",
         [CartEmpty] = "The Cart is empty.",
         [CartLinesNotBuyable] = "Some Cart lines can't be bought. Review the Cart and try again.",

@@ -12,6 +12,8 @@ internal sealed class ReservationConfiguration : IEntityTypeConfiguration<Reserv
         builder.HasKey(r => new { r.CheckoutId, r.VariantId });
         builder.Property(r => r.CheckoutId).HasColumnName("checkout_id").ValueGeneratedNever();
         builder.Property(r => r.VariantId).HasColumnName("variant_id").ValueGeneratedNever();
+        builder.Property(r => r.AccountId).HasColumnName("account_id");
+        builder.Property(r => r.FlashSaleId).HasColumnName("flash_sale_id");
         builder.Property(r => r.Quantity).HasColumnName("quantity");
         builder.Property(r => r.State).HasColumnName("state").HasConversion<string>().HasMaxLength(16);
         builder.Property(r => r.HoldUntil).HasColumnName("hold_until");

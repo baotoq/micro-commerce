@@ -7,6 +7,7 @@ describe('timeLeft', () => {
   it('counts down in minutes and seconds', () => {
     expect(timeLeft('2026-12-27T09:14:05Z', now)).toBe('14:05')
     expect(timeLeft('2026-12-27T09:00:00.200Z', now)).toBe('0:01')
+    expect(timeLeft('2026-12-28T11:14:05Z', now)).toBe('26:14:05')
   })
 
   it('is null once the time has passed', () => {

@@ -1,7 +1,7 @@
 <!--
 Sync Impact Report
-- Version: 1.5.0 → 1.6.0 (MINOR: Technology Constraints adds ClickHouse for analytics)
-- Why: the Traffic Overview (030) reads its figures from a ClickHouse copy of PostgreSQL tables.
+- Version: 1.6.0 → 1.7.0 (MINOR: k6 joins the testing stack)
+- Why: the Flash Sale (022) has to hold up in a rush, requested on 2026-12-27.
 - Templates: none affected.
 -->
 # MicroCommerce Constitution
@@ -137,7 +137,7 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Identity**: Keycloak (OpenID Connect). Backends validate JWT bearer tokens.
 - **Web app**: React with Vite.
 - **Testing**: xUnit v3, NSubstitute for test doubles, Shouldly for assertions and Testcontainers for
-  integration infrastructure. Browser end-to-end tests use Playwright for .NET.
+  integration infrastructure. Browser end-to-end tests use Playwright for .NET. Load tests use k6.
 
 ## Development Workflow
 
@@ -164,4 +164,4 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Compliance**: `/speckit-plan` runs the Constitution Check gate. `/speckit-analyze` flags
   violations in spec, plan and tasks. Code review confirms them before merge.
 
-**Version**: 1.6.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-27
+**Version**: 1.7.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-27

@@ -17,20 +17,29 @@ public sealed class Reservation
 
     public VariantId VariantId { get; private init; }
 
+    /// <summary>The Buyer's Account, which a Flash Sale's limit counts by.</summary>
+    public AccountId AccountId { get; private init; }
+
     public int Quantity { get; private init; }
+
+    /// <summary>The Flash Sale whose units this uses; null at the normal price.</summary>
+    public FlashSaleId? FlashSaleId { get; private init; }
 
     public ReservationState State { get; private set; }
 
     /// <summary>When it stops counting even if nobody releases it.</summary>
     public DateTimeOffset HoldUntil { get; private init; }
 
-    public static Reservation Hold(CheckoutId checkoutId, VariantId variantId, int quantity, DateTimeOffset holdUntil)
+    public static Reservation Hold(
+        CheckoutId checkoutId, AccountId accountId, VariantId variantId, int quantity, FlashSaleId? flashSaleId, DateTimeOffset holdUntil)
     {
         if (quantity <= 0) throw new DomainRuleViolation("A Reservation needs a quantity above 0");
         return new Reservation
         {
             CheckoutId = checkoutId,
+            AccountId = accountId,
             VariantId = variantId,
+            FlashSaleId = flashSaleId,
             Quantity = quantity,
             State = ReservationState.Reserved,
             HoldUntil = holdUntil,

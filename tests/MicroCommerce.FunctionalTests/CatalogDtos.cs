@@ -60,11 +60,14 @@ public static class ProductHelpers
 public sealed record ShopRefDto(Guid Id, string ShopName);
 
 public sealed record ProductCardDto(
-    Guid Id, string Name, Guid CategoryId, long MinPrice, long MaxPrice, bool Available, string? CoverImageUrl, ShopRefDto Shop);
+    Guid Id, string Name, Guid CategoryId, long MinPrice, long MaxPrice, bool Available, bool OnFlashSale, string? CoverImageUrl, ShopRefDto Shop);
 
 public sealed record CategoryRefDto(Guid Id, string Name);
 
-public sealed record MarketplaceVariantDto(Guid Id, List<string> OptionValues, long Price, int Availability);
+public sealed record MarketplaceFlashSaleDto(long NormalPrice, int Remaining, DateTimeOffset EndsAt);
+
+public sealed record MarketplaceVariantDto(
+    Guid Id, List<string> OptionValues, long Price, int Availability, MarketplaceFlashSaleDto? FlashSale);
 
 public sealed record MarketplaceImageDto(Guid Id, string Url);
 
