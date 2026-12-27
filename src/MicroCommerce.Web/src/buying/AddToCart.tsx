@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useMutation } from '@tanstack/react-query'
 import { CircleCheckIcon, ShoppingCartIcon } from 'lucide-react'
 import { useAuth } from 'react-oidc-context'
 import { Link } from 'react-router'
@@ -9,18 +10,18 @@ import { sendJson } from '../api'
 import { errorMessage } from '../lib/forms'
 import { returnHere } from '../lib/returnPath'
 import { useSession } from '../session'
-import { useCartCount } from './cartCount'
+import { useCartUpdates } from './queries'
 import type { Cart } from './types'
 
 /** Adds the chosen Variant to the Cart. A signed-out visitor signs in first, then comes back. */
 export function AddToCart({ variantId, availability }: { variantId: string; availability: number }) {
   const auth = useAuth()
   const { token } = useSession()
-  const { setCount } = useCartCount()
   const [quantity, setQuantity] = useState(1)
-  const [busy, setBusy] = useState(false)
-  const [added, setAdded] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const add = useMutation({
+    mutationFn: () => sendJson<Cart>('/api/cart/lines', { token, body: { variantId, quantity } }),
+    ...useCartUpdates(),
+  })
 
   if (!token) {
     return (
@@ -30,20 +31,6 @@ export function AddToCart({ variantId, availability }: { variantId: string; avai
     )
   }
 
-  const add = async () => {
-    setBusy(true)
-    setAdded(false)
-    setError(null)
-    try {
-      const cart = await sendJson<Cart>('/api/cart/lines', { token, body: { variantId, quantity } })
-      setCount(cart.lines.length)
-      setAdded(true)
-    } catch (e) {
-      setError(errorMessage(e))
-    }
-    setBusy(false)
-  }
-
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-end gap-3">
@@ -51,11 +38,11 @@ export function AddToCart({ variantId, availability }: { variantId: string; avai
           Quantity
           <Input type="number" min={1} max={99} className="h-11 w-20" value={quantity} onChange={(e) => setQuantity(e.target.valueAsNumber || 1)} />
         </label>
-        <Button className="h-11 flex-1 text-base" onClick={() => void add()} disabled={busy || availability === 0}>
+        <Button className="h-11 flex-1 text-base" onClick={() => add.mutate()} disabled={add.isPending || availability === 0}>
           <ShoppingCartIcon /> Add to Cart
         </Button>
       </div>
-      {added && (
+      {add.isSuccess && (
         <p role="status" className="flex items-center gap-1.5 text-sm">
           <CircleCheckIcon className="size-4 text-primary" /> Added.{' '}
           <Link to="/cart" className="font-medium underline underline-offset-4">
@@ -63,7 +50,7 @@ export function AddToCart({ variantId, availability }: { variantId: string; avai
           </Link>
         </p>
       )}
-      {error && <ErrorAlert>{error}</ErrorAlert>}
+      {add.error && <ErrorAlert>{errorMessage(add.error)}</ErrorAlert>}
     </div>
   )
 }

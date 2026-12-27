@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { ReceiptTextIcon } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { EmptyState, ErrorAlert, Loading } from '@/components/page'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
-import { ApiError, getJson } from '../api'
+import { ApiError } from '../api'
 import { errorMessage } from '../lib/forms'
 import { formatPrice } from '../lib/price'
-import type { Page } from '../marketplace/types'
 import { useSession } from '../session'
 import { Totals } from './CartPage'
 import { timeLeft } from './countdown'
+import { checkoutQuery, checkoutsQuery } from './queries'
 import type { Checkout } from './types'
 
 const statusText = { AwaitingPayment: 'Awaiting Payment', Expired: 'Expired' } as const
@@ -20,24 +21,10 @@ const statusText = { AwaitingPayment: 'Awaiting Payment', Expired: 'Expired' } a
 export function CheckoutList() {
   const { token } = useSession()
   const [page, setPage] = useState(1)
-  const [result, setResult] = useState<Page<Checkout> | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (!token) return
-    let cancelled = false
-    getJson<Page<Checkout>>(`/api/checkouts?page=${page}`, token).then(
-      (r) => !cancelled && setResult(r),
-      (e: unknown) => !cancelled && setError(errorMessage(e)),
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [token, page])
+  const { data: result, error } = useQuery(checkoutsQuery(page, token))
 
   if (!token) return <EmptyState icon={<ReceiptTextIcon />}>Sign in to see your Checkouts.</EmptyState>
-  if (error) return <ErrorAlert>{error}</ErrorAlert>
-  if (!result) return <Loading />
+  if (!result) return error ? <ErrorAlert>{errorMessage(error)}</ErrorAlert> : <Loading />
 
   return (
     <section className="flex flex-col gap-6">
@@ -88,31 +75,13 @@ function TimeLeft({ expiresAt }: { expiresAt: string }) {
 
 /** One Checkout, counting down its payment window (008). */
 export function CheckoutPage() {
-  const { id } = useParams()
+  const id = useParams().id!
   const { token } = useSession()
-  const [checkout, setCheckout] = useState<Checkout | null>(null)
-  const [error, setError] = useState<unknown>(null)
+  const { data: checkout, error } = useQuery(checkoutQuery(id, token))
   const [now, setNow] = useState(() => Date.now())
   const waiting = checkout?.status === 'AwaitingPayment'
   const left = checkout && waiting ? timeLeft(checkout.expiresAt, now) : null
   const overdue = waiting && left === null
-
-  // Loads once, then again every 2 seconds between the deadline and the server's expiry.
-  useEffect(() => {
-    if (!token) return
-    let cancelled = false
-    const load = () =>
-      getJson<Checkout>(`/api/checkouts/${id}`, token).then(
-        (c) => !cancelled && setCheckout(c),
-        (e: unknown) => !cancelled && setError(e),
-      )
-    void load()
-    const timer = overdue ? setInterval(() => void load(), 2000) : undefined
-    return () => {
-      cancelled = true
-      clearInterval(timer)
-    }
-  }, [id, token, overdue])
 
   useEffect(() => {
     if (!waiting) return
@@ -122,8 +91,7 @@ export function CheckoutPage() {
 
   if (!token) return <EmptyState icon={<ReceiptTextIcon />}>Sign in to see this Checkout.</EmptyState>
   if (error instanceof ApiError && error.status === 404) return <EmptyState icon={<ReceiptTextIcon />}>Checkout not found.</EmptyState>
-  if (error) return <ErrorAlert>{errorMessage(error)}</ErrorAlert>
-  if (!checkout) return <Loading />
+  if (!checkout) return error ? <ErrorAlert>{errorMessage(error)}</ErrorAlert> : <Loading />
 
   const address = checkout.deliveryAddress
   return (

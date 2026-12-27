@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { ShoppingCartIcon, Trash2Icon } from 'lucide-react'
 import { Link } from 'react-router'
 import { ButtonLink } from '@/components/button-link'
@@ -7,11 +7,11 @@ import { Picture } from '@/components/picture'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { getJson, sendJson } from '../api'
+import { sendJson } from '../api'
 import { errorMessage } from '../lib/forms'
 import { formatPrice } from '../lib/price'
 import { useSession } from '../session'
-import { useCartCount } from './cartCount'
+import { cartQuery, useCartUpdates } from './queries'
 import type { Cart, CartLine, CartLineReason } from './types'
 
 function reasonText(reason: CartLineReason, line: CartLine): string {
@@ -32,49 +32,22 @@ function reasonText(reason: CartLineReason, line: CartLine): string {
 /** The signed-in Buyer's Cart, read live and grouped by Shop (006). */
 export function CartPage() {
   const { token } = useSession()
-  const { setCount } = useCartCount()
-  const [cart, setCart] = useState<Cart | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-
-  useEffect(() => {
-    if (!token) return
-    let cancelled = false
-    getJson<Cart>('/api/cart', token).then(
-      (c) => !cancelled && setCart(c),
-      (e: unknown) => !cancelled && setError(errorMessage(e)),
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [token])
-
-  const lineCount = cart?.lines.length
-  useEffect(() => {
-    if (lineCount !== undefined) setCount(lineCount)
-  }, [lineCount, setCount])
+  const { data: cart, error: loadError } = useQuery(cartQuery(token))
+  const change = useMutation({
+    /** A null quantity removes the line. */
+    mutationFn: ({ line, quantity }: { line: CartLine; quantity: number | null }) =>
+      sendJson<Cart>(`/api/cart/lines/${line.variantId}`, quantity === null ? { token, method: 'DELETE' } : { token, method: 'PUT', body: { quantity } }),
+    ...useCartUpdates(),
+  })
 
   if (!token) return <EmptyState icon={<ShoppingCartIcon />}>Sign in to see your Cart.</EmptyState>
-  if (!cart) return error ? <ErrorAlert>{error}</ErrorAlert> : <Loading />
-
-  const change = async (line: CartLine, quantity: number | null) => {
-    setBusy(true)
-    setError(null)
-    try {
-      const path = `/api/cart/lines/${line.variantId}`
-      setCart(await sendJson<Cart>(path, quantity === null ? { token, method: 'DELETE' } : { token, method: 'PUT', body: { quantity } }))
-    } catch (e) {
-      setError(errorMessage(e))
-      // Another tab may have changed the Cart: show what it holds now.
-      await getJson<Cart>('/api/cart', token).then(setCart, () => {})
-    }
-    setBusy(false)
-  }
+  const error = change.error ?? loadError
+  if (!cart) return error ? <ErrorAlert>{errorMessage(error)}</ErrorAlert> : <Loading />
 
   return (
     <section className="flex flex-col gap-6">
       <h2 className="text-2xl font-semibold tracking-tight">Cart</h2>
-      {error && <ErrorAlert>{error}</ErrorAlert>}
+      {error && <ErrorAlert>{errorMessage(error)}</ErrorAlert>}
       {cart.lines.length === 0 ? (
         <EmptyState icon={<ShoppingCartIcon />}>
           Your Cart is empty. <Link to="/">Browse Products</Link>
@@ -96,7 +69,7 @@ export function CartPage() {
                   </h3>
                 </CardHeader>
                 <CardContent>
-                  <CartLines lines={lines} busy={busy} onChange={(line, quantity) => void change(line, quantity)} />
+                  <CartLines lines={lines} busy={change.isPending} onChange={(line, quantity) => change.mutate({ line, quantity })} />
                 </CardContent>
               </Card>
             ))}

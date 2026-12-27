@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { PackageIcon, PlusIcon } from 'lucide-react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
@@ -8,37 +8,30 @@ import { AuthPicture } from '@/components/picture'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { ApiError, getJson, sendJson } from '../api'
-import { errorMessage } from '../lib/forms'
+import { getJson, sendJson } from '../api'
+import { conflictMessage, errorMessage } from '../lib/forms'
 import { formatPriceRange } from '../lib/price'
 import { useSession } from '../session'
-import { conflictMessages, type MerchantProduct, type MerchantProductSummary, type Page } from './products'
+import { merchantProductsQuery } from './queries'
+import { conflictMessages, type MerchantProduct, type MerchantProductSummary } from './types'
 
 /** Every one of the Merchant's own Products, in every status (User Story 2). */
 export function ProductList() {
   const { token } = useSession()
-  const [page, setPage] = useState<Page<MerchantProductSummary> | null>(null)
-  const [error, setError] = useState<unknown>(null)
-
-  const load = useCallback(() => {
-    if (!token) return
-    getJson<Page<MerchantProductSummary>>('/api/merchant/products?pageSize=100', token).then(setPage, setError)
-  }, [token])
-
-  useEffect(load, [load])
-
-  const changeStatus = async (product: MerchantProductSummary, action: 'publish' | 'unpublish') => {
-    setError(null)
-    try {
+  const queryClient = useQueryClient()
+  const { data: page, error: loadError } = useQuery(merchantProductsQuery(token))
+  const changeStatus = useMutation({
+    mutationFn: async ({ product, action }: { product: MerchantProductSummary; action: 'publish' | 'unpublish' }) => {
       // The list has no version; read the Product's current one first.
       const current = await getJson<MerchantProduct>(`/api/merchant/products/${product.id}`, token)
-      await sendJson(`/api/merchant/products/${product.id}/${action}`, { token, body: { version: current.version } })
+      return sendJson(`/api/merchant/products/${product.id}/${action}`, { token, body: { version: current.version } })
+    },
+    onSuccess: (_, { product, action }) => {
       toast.success(`${product.name} is ${action === 'publish' ? 'published' : 'unpublished'}.`)
-      load()
-    } catch (e) {
-      setError(e)
-    }
-  }
+      return queryClient.invalidateQueries({ queryKey: merchantProductsQuery(token).queryKey })
+    },
+  })
+  const error = changeStatus.error ?? loadError
 
   if (!page) return error ? <ErrorAlert>{errorMessage(error)}</ErrorAlert> : <Loading />
 
@@ -50,9 +43,7 @@ export function ProductList() {
           <PlusIcon /> New Product
         </ButtonLink>
       </header>
-      {error !== null && (
-        <ErrorAlert>{error instanceof ApiError && error.type ? (conflictMessages[error.type] ?? errorMessage(error)) : errorMessage(error)}</ErrorAlert>
-      )}
+      {error && <ErrorAlert>{conflictMessage(error, conflictMessages)}</ErrorAlert>}
       {page.items.length === 0 ? (
         <EmptyState icon={<PackageIcon />}>You have no Products yet.</EmptyState>
       ) : (
@@ -87,12 +78,12 @@ export function ProductList() {
                 <TableCell className="text-right">{p.totalStock}</TableCell>
                 <TableCell className="text-right">
                   {p.status === 'Draft' && (
-                    <Button size="sm" onClick={() => void changeStatus(p, 'publish')}>
+                    <Button size="sm" onClick={() => changeStatus.mutate({ product: p, action: 'publish' })}>
                       Publish
                     </Button>
                   )}
                   {p.status === 'Published' && (
-                    <Button variant="outline" size="sm" onClick={() => void changeStatus(p, 'unpublish')}>
+                    <Button variant="outline" size="sm" onClick={() => changeStatus.mutate({ product: p, action: 'unpublish' })}>
                       Unpublish
                     </Button>
                   )}

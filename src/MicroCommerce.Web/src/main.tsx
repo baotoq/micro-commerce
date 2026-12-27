@@ -1,12 +1,13 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider } from 'react-oidc-context'
 import { WebStorageStateStore, type User } from 'oidc-client-ts'
 import { BrowserRouter } from 'react-router'
 import './index.css'
-import { ThemeProvider } from '@/components/theme'
 import { Toaster } from '@/components/ui/sonner'
 import { App } from './App'
+import { createQueryClient } from './lib/queryClient'
 import { returnPath } from './lib/returnPath'
 
 // Authorization code with PKCE against the public micro-commerce-web client; no secret in the browser.
@@ -27,15 +28,17 @@ const oidcConfig = {
   },
 }
 
+const queryClient = createQueryClient()
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AuthProvider {...oidcConfig}>
-      <BrowserRouter>
-        <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <BrowserRouter>
           <App />
           <Toaster />
-        </ThemeProvider>
-      </BrowserRouter>
+        </BrowserRouter>
+      </QueryClientProvider>
     </AuthProvider>
   </StrictMode>,
 )

@@ -1,9 +1,10 @@
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { useAuth } from 'react-oidc-context'
 import { MemoryRouter } from 'react-router'
 import { App } from '../App'
+import { renderWithQueries } from '../test/render'
 
 vi.mock('react-oidc-context', () => ({ useAuth: vi.fn() }))
 
@@ -36,7 +37,7 @@ const posts = () =>
     .map(([url, init]) => [url, JSON.parse(String(init?.body))])
 
 const open = (path: string) =>
-  render(
+  renderWithQueries(
     <StrictMode>
       <MemoryRouter initialEntries={[path]}>
         <App />
@@ -52,7 +53,6 @@ describe('counting views and searches', () => {
     vi.stubGlobal('EventSource', class extends EventTarget { close() {} })
   })
   afterEach(() => {
-    cleanup()
     vi.unstubAllGlobals()
   })
 

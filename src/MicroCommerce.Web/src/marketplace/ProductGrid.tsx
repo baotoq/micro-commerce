@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { cn } from 'cn'
 import { ChevronLeftIcon, ChevronRightIcon, PackageSearchIcon, ZapIcon } from 'lucide-react'
 import { Link } from 'react-router'
@@ -7,45 +8,24 @@ import { Picture } from '@/components/picture'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { getJson } from '../api'
 import { errorMessage } from '../lib/forms'
 import { formatPriceRange } from '../lib/price'
 import type { FromSearch } from '../lib/traffic'
-import type { Page, ProductCard } from './types'
-
-const PAGE_SIZE = 20
+import { productsQuery, type ProductFilter } from './queries'
 
 const GRID = 'grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4'
 
 /** A paged grid of Product cards for a Marketplace query (search, Category, Shop). */
-export function ProductGrid({ query, categoryId, shopId }: { query?: string; categoryId?: string; shopId?: string }) {
+export function ProductGrid({ query, categoryId, shopId }: ProductFilter) {
   const filter = JSON.stringify([query, categoryId, shopId])
   const [paging, setPaging] = useState({ filter, page: 1 })
   // Reset while rendering, not in an effect, so the old page is never requested for a new filter.
   if (paging.filter !== filter) setPaging({ filter, page: 1 })
   const page = paging.page
   const setPage = (next: number) => setPaging({ filter, page: next })
-  const [result, setResult] = useState<Page<ProductCard> | null>(null)
-  const [error, setError] = useState<unknown>(null)
+  const { data: result, error } = useQuery(productsQuery({ query, categoryId, shopId }, page))
 
-  useEffect(() => {
-    const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) })
-    if (query) params.set('query', query)
-    if (categoryId) params.set('categoryId', categoryId)
-    if (shopId) params.set('shopId', shopId)
-    let cancelled = false
-    setError(null)
-    getJson<Page<ProductCard>>(`/api/marketplace/products?${params}`).then(
-      (r) => !cancelled && setResult(r),
-      (e: unknown) => !cancelled && setError(e),
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [query, categoryId, shopId, page])
-
-  if (error) return <ErrorAlert>{errorMessage(error)}</ErrorAlert>
-  if (!result) return <GridSkeleton />
+  if (!result) return error ? <ErrorAlert>{errorMessage(error)}</ErrorAlert> : <GridSkeleton />
   if (result.items.length === 0) return <EmptyState icon={<PackageSearchIcon />}>No Products found.</EmptyState>
 
   const fromSearch: FromSearch = query ? { searchQuery: query } : null

@@ -1,21 +1,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { ThemeProvider, ThemeToggle } from './theme'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { ThemeToggle, useApplyTheme } from './theme'
+
+function Page() {
+  useApplyTheme()
+  return <ThemeToggle />
+}
 
 function open(systemDark: boolean) {
   vi.stubGlobal('matchMedia', () => ({ matches: systemDark, addEventListener: () => {}, removeEventListener: () => {} }))
-  return render(
-    <ThemeProvider>
-      <ThemeToggle />
-    </ThemeProvider>,
-  )
+  return render(<Page />)
 }
 const isDark = () => document.documentElement.classList.contains('dark')
 
-describe('ThemeProvider', () => {
+describe('theme', () => {
   afterEach(() => {
-    cleanup()
-    localStorage.clear()
     vi.unstubAllGlobals()
   })
 

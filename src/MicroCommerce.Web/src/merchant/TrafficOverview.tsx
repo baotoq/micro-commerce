@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { cn } from 'cn'
 import { RefreshCwIcon } from 'lucide-react'
 import { Link } from 'react-router'
@@ -7,21 +8,12 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { getJson } from '../api'
 import { errorMessage } from '../lib/forms'
 import { describeChange } from '../lib/traffic'
 import { useSession } from '../session'
-import { formatDay, ViewsChart, type DayViews } from './ViewsChart'
-
-type Traffic = {
-  from: string
-  to: string
-  totalViews: number
-  previousTotalViews: number
-  viewsByDay: DayViews[]
-  topProducts: { productId: string; name: string; views: number }[]
-  topKeywords: { keyword: string; searches: number; viewsOfYourProducts: number }[]
-}
+import { trafficQuery } from './queries'
+import type { Traffic } from './types'
+import { formatDay, ViewsChart } from './ViewsChart'
 
 const PERIODS = [7, 30, 90]
 
@@ -31,29 +23,7 @@ const number = 'text-right tabular-nums'
 export function TrafficOverview() {
   const { token } = useSession()
   const [days, setDays] = useState(30)
-  const [attempt, setAttempt] = useState(0)
-  const [traffic, setTraffic] = useState<Traffic | null>(null)
-  const [error, setError] = useState<unknown>(null)
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    if (!token) return
-    let cancelled = false
-    setLoading(true)
-    getJson<Traffic>(`/api/merchant/traffic?days=${days}`, token)
-      .then(
-        (t) => {
-          if (cancelled) return
-          setTraffic(t)
-          setError(null)
-        },
-        (e: unknown) => !cancelled && setError(e),
-      )
-      .finally(() => !cancelled && setLoading(false))
-    return () => {
-      cancelled = true
-    }
-  }, [token, days, attempt])
+  const { data: traffic, error, isFetching: loading, refetch } = useQuery(trafficQuery(days, token))
 
   return (
     <section className="flex flex-col gap-6">
@@ -70,12 +40,12 @@ export function TrafficOverview() {
               ))}
             </NativeSelect>
           </label>
-          <Button variant="outline" onClick={() => setAttempt((a) => a + 1)} disabled={loading}>
+          <Button variant="outline" onClick={() => void refetch()} disabled={loading}>
             <RefreshCwIcon className={cn(loading && 'animate-spin')} /> Refresh
           </Button>
         </div>
       </header>
-      {error !== null ? (
+      {error ? (
         <ErrorAlert>{errorMessage(error)}</ErrorAlert>
       ) : !traffic ? (
         <Loading />

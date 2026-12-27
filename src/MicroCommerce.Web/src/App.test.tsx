@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import { useAuth } from 'react-oidc-context'
 import { MemoryRouter } from 'react-router'
 import { App } from './App'
+import { renderWithQueries } from './test/render'
 
 vi.mock('react-oidc-context', () => ({ useAuth: vi.fn() }))
 
@@ -26,7 +27,6 @@ const ok = (body?: unknown) => new Response(body === undefined ? 'Healthy' : JSO
 describe('App', () => {
   beforeEach(() => vi.mocked(useAuth).mockReset())
   afterEach(() => {
-    cleanup()
     window.history.replaceState({}, '', '/')
     vi.unstubAllGlobals()
   })
@@ -35,7 +35,7 @@ describe('App', () => {
     vi.mocked(useAuth).mockReturnValue(signedOut as unknown as Auth)
     respond({ '/health': () => ok() })
 
-    render(
+    renderWithQueries(
       <MemoryRouter>
         <App />
       </MemoryRouter>,
@@ -54,7 +54,7 @@ describe('App', () => {
       '/api/cart': () => ok({ lines: [{}, {}], itemsTotal: 0, shippingTotal: 0, total: 0 }),
     })
 
-    render(
+    renderWithQueries(
       <MemoryRouter>
         <App />
       </MemoryRouter>,
@@ -85,7 +85,7 @@ describe('App', () => {
         }),
     })
 
-    render(
+    renderWithQueries(
       <MemoryRouter>
         <App />
       </MemoryRouter>,
@@ -99,7 +99,7 @@ describe('App', () => {
     vi.mocked(useAuth).mockReturnValue({ ...signedIn, signinRedirect } as unknown as Auth)
     respond({ '/health': () => ok() })
 
-    render(
+    renderWithQueries(
       <MemoryRouter>
         <App />
       </MemoryRouter>,
@@ -118,7 +118,7 @@ describe('App', () => {
     vi.mocked(useAuth).mockReturnValue(signedIn as unknown as Auth)
     respond({ '/health': () => ok() })
 
-    render(
+    renderWithQueries(
       <MemoryRouter>
         <App />
       </MemoryRouter>,
@@ -132,7 +132,7 @@ describe('App', () => {
     vi.mocked(useAuth).mockReturnValue(signedOut as unknown as Auth)
     respond({})
 
-    render(
+    renderWithQueries(
       <MemoryRouter>
         <App />
       </MemoryRouter>,

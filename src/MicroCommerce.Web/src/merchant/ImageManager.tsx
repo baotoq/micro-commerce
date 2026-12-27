@@ -1,4 +1,5 @@
 import { useState, type ChangeEvent } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeftIcon, ArrowRightIcon, Trash2Icon } from 'lucide-react'
 import { ErrorAlert } from '@/components/page'
 import { AuthPicture } from '@/components/picture'
@@ -6,48 +7,38 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { ApiError, sendJson, uploadFile } from '../api'
-import { errorMessage } from '../lib/forms'
+import { sendJson, uploadFile } from '../api'
+import { conflictMessage } from '../lib/forms'
 import { moveImage } from '../lib/imageOrder'
 import { useSession } from '../session'
-import { conflictMessages, type ImageRef, type MerchantProduct } from './products'
+import { merchantProductQuery } from './queries'
+import { conflictMessages, type ImageRef, type MerchantProduct } from './types'
 
 const MAX_IMAGES = 9
 const MAX_BYTES = 5 * 1024 * 1024
 const ACCEPTED = ['image/jpeg', 'image/png', 'image/webp']
 
 /** Upload, reorder and remove a Product's images; the first is the cover (User Story 5). */
-export function ImageManager({ product, onChange }: { product: MerchantProduct; onChange: (p: MerchantProduct) => void }) {
+export function ImageManager({ product }: { product: MerchantProduct }) {
   const { token } = useSession()
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-
-  const run = async (action: () => Promise<MerchantProduct>) => {
-    setBusy(true)
-    setError(null)
-    try {
-      onChange(await action())
-    } catch (e) {
-      setError(
-        e instanceof ApiError && e.type
-          ? (conflictMessages[e.type] ?? errorMessage(e))
-          : e instanceof ApiError && e.status === 400
-            ? (Object.values(e.errors).flat()[0] ?? errorMessage(e))
-            : errorMessage(e),
-      )
-    } finally {
-      setBusy(false)
-    }
-  }
+  const queryClient = useQueryClient()
+  const [fileError, setFileError] = useState<string | null>(null)
+  const change = useMutation({
+    mutationFn: (request: () => Promise<MerchantProduct>) => request(),
+    onMutate: () => setFileError(null),
+    onSuccess: (updated) => queryClient.setQueryData(merchantProductQuery(product.id, token).queryKey, updated),
+  })
+  const busy = change.isPending
+  const error = fileError ?? (change.error && conflictMessage(change.error, conflictMessages))
 
   const upload = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
     // Quick checks for a friendlier message; the server judges the file's content and decides.
-    if (!ACCEPTED.includes(file.type)) return setError('Choose a JPEG, PNG or WebP image.')
-    if (file.size > MAX_BYTES) return setError('An image must be at most 5 MB.')
-    void run(() => uploadFile<MerchantProduct>(`/api/merchant/products/${product.id}/images`, file, token))
+    if (!ACCEPTED.includes(file.type)) return setFileError('Choose a JPEG, PNG or WebP image.')
+    if (file.size > MAX_BYTES) return setFileError('An image must be at most 5 MB.')
+    change.mutate(() => uploadFile<MerchantProduct>(`/api/merchant/products/${product.id}/images`, file, token))
   }
 
   const move = (from: number, to: number) => {
@@ -56,7 +47,7 @@ export function ImageManager({ product, onChange }: { product: MerchantProduct; 
       from,
       to,
     )
-    void run(() =>
+    change.mutate(() =>
       sendJson<MerchantProduct>(`/api/merchant/products/${product.id}/images/order`, {
         token,
         method: 'PUT',
@@ -66,7 +57,7 @@ export function ImageManager({ product, onChange }: { product: MerchantProduct; 
   }
 
   const remove = (image: ImageRef) =>
-    void run(() => sendJson<MerchantProduct>(`/api/merchant/products/${product.id}/images/${image.id}?version=${product.version}`, { token, method: 'DELETE' }))
+    change.mutate(() => sendJson<MerchantProduct>(`/api/merchant/products/${product.id}/images/${image.id}?version=${product.version}`, { token, method: 'DELETE' }))
 
   return (
     <Card>

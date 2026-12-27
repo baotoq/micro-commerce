@@ -1,7 +1,7 @@
 <!--
 Sync Impact Report
-- Version: 1.7.0 → 1.8.0 (MINOR: Tailwind CSS and shadcn/ui join the web stack)
-- Why: the web app had no styling at all (032), requested on 2026-12-27.
+- Version: 1.8.0 → 1.9.0 (MINOR: TanStack Query and Zustand join the web stack)
+- Why: pages forgot what they had loaded and typed (033), requested on 2026-12-27.
 - Templates: none affected.
 -->
 # MicroCommerce Constitution
@@ -136,7 +136,8 @@ The approved stack. Changing an item here is a constitution amendment.
   Product images only, until a spec justifies more.
 - **Identity**: Keycloak (OpenID Connect). Backends validate JWT bearer tokens.
 - **Web app**: React with Vite, Tailwind CSS, and shadcn/ui on Base UI. Its components are copied into the
-  repository, and only those in use.
+  repository, and only those in use. TanStack Query owns what the API returned; Zustand owns shared state that
+  only the browser knows. Nothing is in both.
 - **Testing**: xUnit v3, NSubstitute for test doubles, Shouldly for assertions and Testcontainers for
   integration infrastructure. Browser end-to-end tests use Playwright for .NET. Load tests use k6.
 
@@ -165,4 +166,4 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Compliance**: `/speckit-plan` runs the Constitution Check gate. `/speckit-analyze` flags
   violations in spec, plan and tasks. Code review confirms them before merge.
 
-**Version**: 1.8.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-27
+**Version**: 1.9.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-27

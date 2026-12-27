@@ -26,6 +26,12 @@ export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+/** The message for a change made with a button, where no field can show the API's validation message. */
+export function conflictMessage(error: unknown, byType: Record<string, string>): string {
+  const own = error instanceof ApiError && error.type ? byType[error.type] : undefined
+  return own ?? Object.values(fieldErrors(error)).flat()[0] ?? errorMessage(error)
+}
+
 /** Per-field errors from a 400, or none. */
 export function fieldErrors(error: unknown): Record<string, string[]> {
   return error instanceof ApiError && error.status === 400 ? error.errors : {}

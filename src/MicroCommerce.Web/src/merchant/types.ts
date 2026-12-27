@@ -1,3 +1,6 @@
+import type { ShopFormValues } from './ShopForm'
+import type { DayViews } from './ViewsChart'
+
 export type OptionDto = { name: string; values: string[] }
 
 export type VariantDto = { id: string; optionValues: string[]; price: number; stock: number; reserved: number; weightGrams: number }
@@ -31,6 +34,27 @@ export type MerchantProductSummary = {
 }
 
 export type Page<T> = { items: T[]; page: number; pageSize: number; totalCount: number }
+
+export type ShopProfileResponse = ShopFormValues & { merchantId: string; description: string | null; version: number }
+
+export type FlashSale = {
+  id: string
+  status: 'Scheduled' | 'Running' | 'Ended'
+  startsAt: string
+  endsAt: string
+  limitPerAccount: number | null
+  offers: { variantId: string; productId: string | null; productName: string | null; optionValues: string[]; price: number; units: number; sold: number }[]
+}
+
+export type Traffic = {
+  from: string
+  to: string
+  totalViews: number
+  previousTotalViews: number
+  viewsByDay: DayViews[]
+  topProducts: { productId: string; name: string; views: number }[]
+  topKeywords: { keyword: string; searches: number; viewsOfYourProducts: number }[]
+}
 
 export const conflictMessages: Record<string, string> = {
   'product-version-conflict': 'This Product changed elsewhere. Reload the page and try again.',

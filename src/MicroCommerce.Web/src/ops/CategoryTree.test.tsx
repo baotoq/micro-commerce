@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { CategoryTree } from './CategoryTree'
+import { renderWithQueries } from '../test/render'
 
 vi.mock('../session', () => ({ useSession: () => ({ token: 'token-123' }) }))
 
@@ -17,10 +18,9 @@ describe('CategoryTree', () => {
       'fetch',
       vi.fn((_url: string, init?: RequestInit) => Promise.resolve(init?.method ? new Response(null, { status: 204 }) : new Response(JSON.stringify(tree)))),
     )
-    render(<CategoryTree />)
+    renderWithQueries(<CategoryTree />)
   })
   afterEach(() => {
-    cleanup()
     vi.unstubAllGlobals()
   })
 

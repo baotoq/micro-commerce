@@ -1,8 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { PlusIcon, XIcon } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
-import { ErrorAlert } from '@/components/page'
+import { ErrorAlert, Loading } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { FieldLegend, FieldSet } from '@/components/ui/field'
@@ -10,14 +11,16 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
-import { ApiError, getJson, sendJson } from '../api'
+import { ApiError, sendJson } from '../api'
 import { errorMessage, Field, fieldErrors, FieldMessages } from '../lib/forms'
 import { buildVariantGrid, type OptionInput, type VariantRow } from '../lib/variantGrid'
-import { flatten, useCategoryTree } from '../marketplace/categories'
+import { flatten } from '../marketplace/categories'
+import { categoriesQuery } from '../marketplace/queries'
 import { useSession } from '../session'
 import { ImageManager } from './ImageManager'
 import { ProductStatus } from './ProductList'
-import { conflictMessages, type MerchantProduct } from './products'
+import { merchantProductQuery } from './queries'
+import { conflictMessages, type MerchantProduct } from './types'
 
 type FormState = { name: string; description: string; categoryId: string; options: OptionInput[]; rows: VariantRow[] }
 
@@ -48,29 +51,31 @@ function fromProduct(p: MerchantProduct): FormState {
 export function ProductForm() {
   const { id } = useParams()
   const { token } = useSession()
-  const navigate = useNavigate()
-  const { tree } = useCategoryTree()
-  const leaves = flatten(tree).filter((c) => c.isLeaf)
-  const [product, setProduct] = useState<MerchantProduct | null>(null)
-  const [form, setForm] = useState<FormState>(emptyForm)
-  const [error, setError] = useState<unknown>(null)
-  const [busy, setBusy] = useState(false)
+  const { data: product, error } = useQuery(merchantProductQuery(id, token))
 
-  useEffect(() => {
-    if (!id || !token) return
-    let cancelled = false
-    getJson<MerchantProduct>(`/api/merchant/products/${id}`, token).then(
-      (p) => {
-        if (cancelled) return
-        setProduct(p)
-        setForm(fromProduct(p))
-      },
-      (e: unknown) => !cancelled && setError(e),
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [id, token])
+  if (id && !product) return error ? <ErrorAlert>{errorMessage(error)}</ErrorAlert> : <Loading />
+  return <ProductEditor product={product} />
+}
+
+function ProductEditor({ product }: { product: MerchantProduct | undefined }) {
+  const { token } = useSession()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const { data: tree = [] } = useQuery(categoriesQuery)
+  const leaves = flatten(tree).filter((c) => c.isLeaf)
+  const [form, setForm] = useState(() => (product ? fromProduct(product) : emptyForm))
+  const save = useMutation({
+    mutationFn: (body: object) =>
+      product
+        ? sendJson<MerchantProduct>(`/api/merchant/products/${product.id}`, { token, method: 'PUT', body: { ...body, version: product.version } })
+        : sendJson<MerchantProduct>('/api/merchant/products', { token, body }),
+    onSuccess: (saved) => {
+      if (!product) return navigate(`/merchant/products/${saved.id}`)
+      queryClient.setQueryData(merchantProductQuery(saved.id, token).queryKey, saved)
+      setForm(fromProduct(saved))
+      toast.success('Saved.')
+    },
+  })
 
   const readOnly = product?.status === 'Removed'
 
@@ -78,11 +83,9 @@ export function ProductForm() {
   const setRow = (index: number, field: 'price' | 'stock' | 'weightGrams', value: string) =>
     setForm((f) => ({ ...f, rows: f.rows.map((r, i) => (i === index ? { ...r, [field]: value } : r)) }))
 
-  const submit = async (e: FormEvent) => {
+  const submit = (e: FormEvent) => {
     e.preventDefault()
-    setBusy(true)
-    setError(null)
-    const body = {
+    save.mutate({
       name: form.name,
       description: form.description || null,
       categoryId: form.categoryId || null,
@@ -93,33 +96,15 @@ export function ProductForm() {
         stock: r.stock === '' ? null : Number(r.stock),
         weightGrams: r.weightGrams === '' ? null : Number(r.weightGrams),
       })),
-    }
-    try {
-      if (product) {
-        const updated = await sendJson<MerchantProduct>(`/api/merchant/products/${product.id}`, {
-          token,
-          method: 'PUT',
-          body: { ...body, version: product.version },
-        })
-        setProduct(updated)
-        setForm(fromProduct(updated))
-        toast.success('Saved.')
-      } else {
-        const created = await sendJson<MerchantProduct>('/api/merchant/products', { token, body })
-        navigate(`/merchant/products/${created.id}`)
-      }
-    } catch (e) {
-      setError(e)
-    } finally {
-      setBusy(false)
-    }
+    })
   }
 
+  const { error } = save
   const errors = fieldErrors(error)
   const message =
     error instanceof ApiError && error.type
       ? (conflictMessages[error.type] ?? errorMessage(error))
-      : error !== null && Object.keys(errors).length === 0
+      : error && Object.keys(errors).length === 0
         ? errorMessage(error)
         : null
 
@@ -131,8 +116,8 @@ export function ProductForm() {
       </header>
       {message && <ErrorAlert>{message}</ErrorAlert>}
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
-        <form onSubmit={(e) => void submit(e)} className="min-w-0">
-          <FieldSet disabled={readOnly || busy} className="min-w-0 gap-6">
+        <form onSubmit={submit} className="min-w-0">
+          <FieldSet disabled={readOnly || save.isPending} className="min-w-0 gap-6">
             <Card>
               <CardContent className="flex flex-col gap-4">
                 <Field label="Name" field="name" errors={errors}>
@@ -160,14 +145,14 @@ export function ProductForm() {
             </Button>
           </FieldSet>
         </form>
-        {product && !readOnly && <ImageManager product={product} onChange={setProduct} />}
+        {product && !readOnly && <ImageManager product={product} />}
       </div>
     </section>
   )
 }
 
 /** What active Reservations hold of a saved Variant, by its option values. */
-function reservedBy(product: MerchantProduct | null): (optionValues: string[]) => number {
+function reservedBy(product: MerchantProduct | undefined): (optionValues: string[]) => number {
   const reserved = new Map(product?.variants.map((v) => [v.optionValues.join('/'), v.reserved]))
   return (optionValues) => reserved.get(optionValues.join('/')) ?? 0
 }

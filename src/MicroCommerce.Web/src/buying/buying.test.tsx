@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, screen } from '@testing-library/react'
 import { useAuth } from 'react-oidc-context'
 import { MemoryRouter } from 'react-router'
+import { App } from '../App'
 import { AppRoutes } from '../router'
-import { SessionProvider } from '../session'
 import type { Cart, CartLine, Checkout } from './types'
+import { renderWithQueries } from '../test/render'
 
 vi.mock('react-oidc-context', () => ({ useAuth: vi.fn() }))
 
@@ -32,11 +33,9 @@ function serve(routes: Record<string, () => Reply>) {
 }
 
 function open(path: string) {
-  render(
+  renderWithQueries(
     <MemoryRouter initialEntries={[path]}>
-      <SessionProvider>
-        <AppRoutes />
-      </SessionProvider>
+      <AppRoutes />
     </MemoryRouter>,
   )
 }
@@ -48,7 +47,7 @@ describe('buying pages', () => {
     vi.mocked(useAuth).mockReturnValue({ isAuthenticated: true, user: { access_token: 'token' } } as unknown as ReturnType<typeof useAuth>),
   )
   afterEach(() => {
-    cleanup()
+    vi.useRealTimers()
     vi.unstubAllGlobals()
   })
 
@@ -132,6 +131,75 @@ describe('buying pages', () => {
     expect(await screen.findByText('Awaiting Payment')).toBeTruthy()
     expect(screen.getByText(/expires in 1[45]:/)).toBeTruthy()
     expect(calls.find((c) => c.key.startsWith('POST'))?.body).toEqual({ deliveryAddress: checkout.deliveryAddress, expectedTotal: 270_000 })
+  })
+
+  it('keeps the typed Delivery Address while the Buyer looks at the Cart, until the Checkout is placed', async () => {
+    const placed = { id: 'c1', status: 'Expired', merchants: [], deliveryAddress: {} }
+    serve({
+      ...me,
+      'GET /health': () => ({ body: {} }),
+      'GET /api/cart': () => ({ body: cart }),
+      'POST /api/checkouts': () => ({ status: 201, body: placed }),
+      'GET /api/checkouts/c1': () => ({ body: placed }),
+    })
+    renderWithQueries(
+      <MemoryRouter initialEntries={['/cart']}>
+        <App />
+      </MemoryRouter>,
+    )
+    const recipient = () => screen.findByLabelText<HTMLInputElement>('Recipient name')
+
+    fireEvent.click(await screen.findByRole('link', { name: 'Go to Checkout' }))
+    fireEvent.change(await recipient(), { target: { value: 'Bea' } })
+    fireEvent.click(await screen.findByRole('link', { name: 'Cart (1)' }))
+    fireEvent.click(await screen.findByRole('link', { name: 'Go to Checkout' }))
+    expect((await recipient()).value).toBe('Bea')
+
+    fireEvent.submit((await recipient()).closest('form')!)
+    await screen.findByText('Expired')
+    fireEvent.click(screen.getByRole('link', { name: 'Cart (1)' }))
+    fireEvent.click(await screen.findByRole('link', { name: 'Go to Checkout' }))
+    expect((await recipient()).value).toBe('')
+  })
+
+  it("updates the header's count when a line is removed", async () => {
+    serve({
+      ...me,
+      'GET /health': () => ({ body: {} }),
+      'GET /api/cart': () => ({ body: cart }),
+      'DELETE /api/cart/lines/v1': () => ({ body: { ...cart, lines: [] } }),
+    })
+    renderWithQueries(
+      <MemoryRouter initialEntries={['/cart']}>
+        <App />
+      </MemoryRouter>,
+    )
+    await screen.findByRole('link', { name: 'Cart (1)' })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Mug' }))
+
+    expect(await screen.findByRole('link', { name: 'Cart (0)' })).toBeTruthy()
+    expect(screen.getByText(/Your Cart is empty/)).toBeTruthy()
+  })
+
+  it('reads a Checkout again once its payment window ends', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    let status = 'AwaitingPayment'
+    const expiresAt = new Date(Date.now() + 60_000).toISOString()
+    const calls = serve({ ...me, 'GET /api/checkouts/c1': () => ({ body: { id: 'c1', status, expiresAt, merchants: [], deliveryAddress: {} } }) })
+    const reads = () => calls.filter((c) => c.key === 'GET /api/checkouts/c1').length
+    open('/checkouts/c1')
+    await screen.findByText('Awaiting Payment')
+
+    await act(() => vi.advanceTimersByTimeAsync(50_000))
+    expect(reads()).toBe(1)
+
+    status = 'Expired'
+    await act(() => vi.advanceTimersByTimeAsync(13_000))
+    expect(screen.getByText('Expired')).toBeTruthy()
+    const settled = reads()
+    await act(() => vi.advanceTimersByTimeAsync(10_000))
+    expect(reads()).toBe(settled)
   })
 
   it('refreshes the total when it changed while checking out', async () => {
