@@ -1,7 +1,7 @@
 <!--
 Sync Impact Report
-- Version: 1.14.0 → 1.15.0 (MINOR: Argo CD Image Updater commits image tags, GitHub Actions doesn't)
-- Why: the cluster's side should record what it deploys (036), requested on 2026-12-27.
+- Version: 1.15.0 → 1.16.0 (MINOR: a stack per service, and rules between services)
+- Why: the shop is rebuilt as small services in several languages (specs/037-shop). ClickHouse and k6 are gone.
 - Templates: none affected.
 -->
 # MicroCommerce Constitution
@@ -32,10 +32,11 @@ vocabulary keeps specs, code and conversations about the same thing.
 - Every entity identifier MUST be its own strongly typed value, so that one entity's ID cannot be
   passed where another's is expected. Raw `Guid`, `string` or `int` IDs are allowed only at the
   API and database edges, with explicit conversion there.
-- Each bounded area (for example Catalog, Buying, Shipping, Money) owns its data. Another area MUST NOT
-  read or write it directly. It goes through a published contract or event.
+- Each bounded area (for example Catalog, Inventory, Payment) owns its data. Another area MUST NOT
+  read or write it directly. It goes through a published contract or event. The areas, and how they talk to each other,
+  are in `specs/037-shop`.
 
-**Rationale**: The Marketplace rules, such as Escrow, Reservations, deadlines and all-or-nothing
+**Rationale**: The rules, such as Reservations, deadlines and all-or-nothing
 Checkout, are the product. Keeping them isolated and explicit makes them testable and safe to change.
 
 ### III. Test-First, Fast and Isolated Tests (NON-NEGOTIABLE)
@@ -74,13 +75,12 @@ and tests that get run catch regressions.
 ### V. Durable and Idempotent Processes
 
 - Time-based lifecycle rules MUST run as durable workflows that survive process restarts. This covers
-  the payment window, ship-by deadline, confirmation period, merchant response deadline and similar
-  rules. They MUST NOT run as in-memory timers or polling loops.
+  the payment window and similar rules. They MUST NOT run as in-memory timers or polling loops.
 - Workflow and event-handler side effects MUST be idempotent. Delivering the same message or
   repeating the same activity more than once has the same effect as doing it once.
 - State changes that must be announced to other areas are published as events and assume
   at-least-once delivery. A handler MUST tolerate duplicates and out-of-order arrival.
-- Money movements (Escrow, Commission, Refund, Payout) MUST be traceable to the event or workflow
+- Money movements (Payment, Refund) MUST be traceable to the event or workflow
   step that caused them.
 
 **Rationale**: Deadlines and payments outlive any single process. Lost or doubled timers become lost
@@ -117,7 +117,7 @@ is cheaper to change than a clever one.
 
 The approved stack. Changing an item here is a constitution amendment.
 
-- **Runtime and language**: .NET 11 and C#, with nullable reference types enabled and warnings
+- **.NET**: .NET 11 and C#, with nullable reference types enabled and warnings
   treated as errors.
 - **Local orchestration**: .NET Aspire. One AppHost command starts every component.
 - **Cluster deployment**: Kubernetes with Kustomize, in `deploy/k8s`: infrastructure in the namespace `infra`, the
@@ -128,12 +128,14 @@ The approved stack. Changing an item here is a constitution amendment.
   step.
 - **Backend operations**: FastEndpoints, with validators in the endpoint's file and ProblemDetails
   errors. OpenAPI is browsable through Scalar.
-- **Go services**: Go with Kratos v3, for services outside the Marketplace's own rules; today only notifications. APIs are
-  defined in protobuf. pgx on PostgreSQL with goose migrations, in a schema of the service's own. The core Marketplace stays in .NET.
+- **Services**: one language each. C# for Cart and Inventory, Go for Checkout and Notifications, Python with FastAPI and
+  SQLAlchemy for Catalog, TypeScript with Fastify for Payment, Rust with axum for Media. Until a service exists, its part
+  lives in the .NET API.
+- **Calls between services**: gRPC, defined in protobuf.
+- **Go services**: Kratos v3, with APIs defined in protobuf. pgx on PostgreSQL with goose migrations, in a schema or database
+  of the service's own.
 - **Email**: SMTP. Local runs send to Mailpit, which delivers nothing.
 - **Persistence**: EF Core on PostgreSQL. Schema changes go through migrations.
-- **Analytics**: ClickHouse, as a read-only copy that it replicates from PostgreSQL. PostgreSQL stays the
-  source of truth, and only reporting may depend on ClickHouse. Used only where a spec justifies it.
 - **Typed identifiers**: Vogen.
 - **Mapping**: Mapperly (`Riok.Mapperly`), a source generator.
 - **Durable workflows**: Temporal.
@@ -148,7 +150,7 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Telemetry**: OpenTelemetry, sent over OTLP to the Aspire dashboard. The browser sends its part through the
   web server.
 - **Testing**: xUnit v3, NSubstitute for test doubles, Shouldly for assertions and Testcontainers for
-  integration infrastructure. Go services use the standard `testing` package and Testcontainers. Browser end-to-end tests use Playwright for .NET. Load tests use k6.
+  integration infrastructure. Go services use the standard `testing` package and Testcontainers. Browser end-to-end tests use Playwright for .NET.
 
 ## Development Workflow
 
@@ -175,4 +177,4 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Compliance**: `/speckit-plan` runs the Constitution Check gate. `/speckit-analyze` flags
   violations in spec, plan and tasks. Code review confirms them before merge.
 
-**Version**: 1.15.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-27
+**Version**: 1.16.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-27
