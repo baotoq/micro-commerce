@@ -24,6 +24,9 @@ public class MarketplaceFixture : IAsyncLifetime
     private string? _originalWorkingDirectory;
     private IPlaywright? _playwright;
 
+    /// <summary>Screenshots and traces of failed tests, next to the run's reports. Git-ignored (FR-020).</summary>
+    public static string EvidenceDirectory { get; } = Path.GetFullPath("../../../../../TestResults/e2e", AppContext.BaseDirectory);
+
     public DistributedApplication App { get; private set; } = null!;
 
     public IBrowser Browser { get; private set; } = null!;
@@ -52,6 +55,9 @@ public class MarketplaceFixture : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         await PreflightAsync();
+
+        // Only this run's evidence: an old trace next to a passed test would mislead.
+        if (Directory.Exists(EvidenceDirectory)) Directory.Delete(EvidenceDirectory, recursive: true);
 
         using var cts = new CancellationTokenSource(StartupTimeout);
         _originalWorkingDirectory = Directory.GetCurrentDirectory();

@@ -123,6 +123,7 @@ tests/
 ├── MicroCommerce.UnitTests/         # no infrastructure
 ├── MicroCommerce.FunctionalTests/   # API in process, Testcontainers
 ├── MicroCommerce.IntegrationTests/  # whole AppHost, Aspire.Hosting.Testing
+├── MicroCommerce.E2ETests/          # whole AppHost in a real browser, Playwright
 └── load/                            # k6
 ```
 
@@ -168,17 +169,35 @@ background read can't change the version below the edits. Tests render with `ren
 | `tests/MicroCommerce.UnitTests` | Domain rules, validators, the Mapperly response mappings, request context, exception handling, activities with NSubstitute doubles, and the workflow on Temporal's time-skipping test server | No database, container or running service. The Temporal test server binary is downloaded on first use and cached. |
 | `tests/MicroCommerce.FunctionalTests` | Every endpoint in process (FastEndpoints.Testing) with signed test tokens: success, validation, 401 and 403. Also the inbox de-duplication, and the workflow against a real Temporal server. Also the Helm chart that `aspire deploy` installs | A container runtime (Testcontainers: PostgreSQL, ClickHouse, Temporal and Azurite) |
 | `tests/MicroCommerce.IntegrationTests` | The whole AppHost (Aspire.Hosting.Testing): every resource healthy, real Keycloak tokens against `/api/me`, the sample process end to end through the real Dapr sidecar, and an API restart while a process or a Checkout waits | A container runtime and the Dapr CLI (`dapr init --slim`) |
+| `tests/MicroCommerce.E2ETests` | What a person does in Chromium against the whole AppHost: sign-in and passkeys, a Buyer's browsing, Cart and Checkout, a Merchant's Shop, Products, Flash Sales and Traffic Overview, and the Platform Operator area | What the integration tests need, and port 5174 free. Chromium downloads itself on the first run |
 | `src/MicroCommerce.Web` (Vitest) | The home page signed out, signed in, and with the API unreachable; the theme and the Category dialogs; the Variant grid, price, image order and authenticated image helpers | Nothing |
 
 ```bash
 dotnet test --solution MicroCommerce.slnx             # every .NET suite
 dotnet test --project tests/MicroCommerce.UnitTests   # unit tests only
+dotnet test --project tests/MicroCommerce.E2ETests    # browser tests only
 pnpm --dir src/MicroCommerce.Web test                 # web app unit tests
 ```
 
 Integration tests start the AppHost with `--EphemeralResources=true`: they use throwaway containers
 on random ports and random seeded passwords, and remove everything when the run ends. They never
 touch your dev containers or data.
+
+### Browser tests
+
+They run next to your own `aspire run`, with their own throwaway containers. Run one journey (`SignIn`, `Buyer`,
+`Merchant` or `PlatformOperator`) or one test, and set `HEADED=1` to watch the browser:
+
+```bash
+dotnet test --project tests/MicroCommerce.E2ETests -- --filter-trait "Journey=Merchant"
+HEADED=1 dotnet test --project tests/MicroCommerce.E2ETests -- --filter-method "*A_merchant_publishes_a_product*"
+```
+
+The HTML report is in `TestResults/`. A failed test also leaves a screenshot and a trace in `TestResults/e2e/`, which
+the report names. Replay a trace with `npx playwright show-trace <zip>`. Tokens are removed from it, and it never
+contains a password.
+
+### Performance checks
 
 The performance checks (Marketplace with 10,000 Products, Cart and placement with 50 lines) are explicit
 tests, so they only run when asked for:

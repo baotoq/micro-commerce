@@ -55,6 +55,8 @@ Expected:
 
 ## Scenario 2: Sign in (User Story 2, FR-006 to FR-010, SC-003)
 
+`tests/MicroCommerce.E2ETests/Journeys/SignInTests.cs` automates this scenario.
+
 1. In the dashboard, open **Parameters** and copy `dev-buyer-password`.
 2. In the web app, choose **Sign in**. On Keycloak, sign in as `buyer` with that password.
 3. Expected: you return to the web app, which shows "Bea Buyer", the Account ID and
