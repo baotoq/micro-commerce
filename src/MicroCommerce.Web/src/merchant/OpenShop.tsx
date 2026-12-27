@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { StoreIcon } from 'lucide-react'
 import { Navigate, useNavigate } from 'react-router'
+import { EmptyState, ErrorAlert } from '@/components/page'
 import { ApiError, sendJson } from '../api'
 import { errorMessage, fieldErrors } from '../lib/forms'
 import { useSession } from '../session'
@@ -17,7 +19,7 @@ export function OpenShop() {
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
 
-  if (!token) return <p>Sign in to open your Shop.</p>
+  if (!token) return <EmptyState icon={<StoreIcon />}>Sign in to open your Shop.</EmptyState>
   if (me?.merchant) return <Navigate to="/merchant" replace />
 
   const open = async (values: ShopFormValues) => {
@@ -37,9 +39,9 @@ export function OpenShop() {
   const conflict = error instanceof ApiError && error.type ? conflictMessages[error.type] : undefined
 
   return (
-    <section>
-      <h2>Open your Shop</h2>
-      {error !== null && !(error instanceof ApiError && error.status === 400) && <p role="alert">{conflict ?? errorMessage(error)}</p>}
+    <section className="mx-auto flex max-w-2xl flex-col gap-6">
+      <h2 className="text-2xl font-semibold tracking-tight">Open your Shop</h2>
+      {error !== null && !(error instanceof ApiError && error.status === 400) && <ErrorAlert>{conflict ?? errorMessage(error)}</ErrorAlert>}
       <ShopForm initial={emptyShop} submitLabel="Open your Shop" errors={fieldErrors(error)} busy={busy} onSubmit={(v) => void open(v)} />
     </section>
   )

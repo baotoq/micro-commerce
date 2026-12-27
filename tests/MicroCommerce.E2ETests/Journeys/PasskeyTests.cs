@@ -15,13 +15,13 @@ public class PasskeyTests(MarketplaceFixture fixture) : BrowserTest(fixture)
         await Context.Credentials.InstallAsync();
         await SignInAsync(account);
 
-        await Page.GetByRole(AriaRole.Button, new() { Name = "Add a passkey" }).ClickAsync();
+        await ChooseFromAccountMenuAsync(account, "Add a passkey");
         await Page.GetByRole(AriaRole.Button, new() { Name = "Register" }).ClickAsync();
         await Expect(Page.GetByRole(AriaRole.Status)).ToContainTextAsync("Passkey added");
 
         var added = (await Context.Credentials.GetAsync()).ShouldHaveSingleItem();
 
-        await Page.GetByRole(AriaRole.Button, new() { Name = "Sign out" }).ClickAsync();
+        await ChooseFromAccountMenuAsync(account, "Sign out");
         await Page.GetByRole(AriaRole.Button, new() { Name = "Sign in" }).ClickAsync();
 
         // Keycloak's sign-in page asks for a passkey as soon as it opens, and the virtual authenticator answers
@@ -38,7 +38,7 @@ public class PasskeyTests(MarketplaceFixture fixture) : BrowserTest(fixture)
         var account = await Accounts.CreateAsync("passkey", Ct);
         await SignInAsync(account);
 
-        await Page.GetByRole(AriaRole.Button, new() { Name = "Add a passkey" }).ClickAsync();
+        await ChooseFromAccountMenuAsync(account, "Add a passkey");
         await Page.GetByRole(AriaRole.Button, new() { Name = "Cancel" }).ClickAsync();
 
         await Expect(Page.GetByText(account.DisplayName, new() { Exact = true })).ToBeVisibleAsync();

@@ -87,10 +87,16 @@ public abstract class BrowserTest(MarketplaceFixture fixture) : IAsyncLifetime
         await page.GetByLabel("Password", new() { Exact = true }).FillAsync(account.Password);
         await page.GetByRole(AriaRole.Button, new() { Name = "Sign In" }).ClickAsync();
 
-        await Expect(page.GetByRole(AriaRole.Button, new() { Name = "Sign out" })).ToBeVisibleAsync();
-        await Expect(page.GetByText(account.DisplayName, new() { Exact = true })).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Button, new() { Name = account.DisplayName, Exact = true })).ToBeVisibleAsync();
 
         await StartTracingAsync(traced);
+    }
+
+    /// <summary>Opens the signed-in Account's menu in the header and chooses an item.</summary>
+    protected async Task ChooseFromAccountMenuAsync(TestAccount account, string item)
+    {
+        await Page.GetByRole(AriaRole.Button, new() { Name = account.DisplayName, Exact = true }).ClickAsync();
+        await Page.GetByRole(AriaRole.Menuitem, new() { Name = item }).ClickAsync();
     }
 
     private async Task<TracedPage> NewPageAsync(string label)

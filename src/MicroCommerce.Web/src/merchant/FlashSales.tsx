@@ -1,5 +1,16 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { cn } from 'cn'
+import { ZapIcon } from 'lucide-react'
 import { Link } from 'react-router'
+import { toast } from 'sonner'
+import { EmptyState, ErrorAlert } from '@/components/page'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { FieldLegend, FieldSet } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { getJson, sendJson } from '../api'
 import { errorMessage, Field, fieldErrors } from '../lib/forms'
 import { formatPrice } from '../lib/price'
@@ -27,21 +38,39 @@ export function FlashSales() {
   useEffect(load, [load])
 
   return (
-    <section>
-      <h3>Flash Sales</h3>
+    <section className="flex flex-col gap-6">
+      <h3 className="text-lg font-semibold tracking-tight">Flash Sales</h3>
       <ScheduleForm onScheduled={load} />
-      {error !== null && <p role="alert">{errorMessage(error)}</p>}
-      {sales?.items.length === 0 && <p>You have no Flash Sales yet.</p>}
-      <ul>
+      {error !== null && <ErrorAlert>{errorMessage(error)}</ErrorAlert>}
+      {sales?.items.length === 0 && <EmptyState icon={<ZapIcon />}>You have no Flash Sales yet.</EmptyState>}
+      <ul className="flex flex-col gap-3">
         {sales?.items.map((sale) => (
-          <li key={sale.id}>
-            <strong>{sale.status}</strong> · {new Date(sale.startsAt).toLocaleString()} to {new Date(sale.endsAt).toLocaleString()}
-            {sale.limitPerAccount && ` · at most ${sale.limitPerAccount} per Account`}
-            <ul>
+          <li key={sale.id} className="flex flex-col gap-3 rounded-xl border p-4 text-sm">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <Badge variant={sale.status === 'Scheduled' ? 'outline' : 'secondary'} className={cn(sale.status === 'Running' && 'bg-sale text-background')}>
+                {sale.status}
+              </Badge>
+              <span>
+                {new Date(sale.startsAt).toLocaleString()} to {new Date(sale.endsAt).toLocaleString()}
+              </span>
+              {sale.limitPerAccount && <span className="text-muted-foreground">at most {sale.limitPerAccount} per Account</span>}
+            </div>
+            <ul className="flex flex-col gap-1">
               {sale.offers.map((o) => (
-                <li key={o.variantId}>
-                  {o.productId ? <Link to={`/merchant/products/${o.productId}`}>{o.productName}</Link> : 'Deleted Variant'}
-                  {o.optionValues.length > 0 && ` (${o.optionValues.join(' / ')})`} · {formatPrice(o.price)} · {o.sold} of {o.units} sold
+                <li key={o.variantId} className="flex flex-wrap justify-between gap-x-4 tabular-nums">
+                  <span>
+                    {o.productId ? (
+                      <Link to={`/merchant/products/${o.productId}`} className="font-medium underline-offset-4 hover:underline">
+                        {o.productName}
+                      </Link>
+                    ) : (
+                      'Deleted Variant'
+                    )}
+                    {o.optionValues.length > 0 && ` (${o.optionValues.join(' / ')})`}
+                  </span>
+                  <span className="text-muted-foreground">
+                    {formatPrice(o.price)} · {o.sold} of {o.units} sold
+                  </span>
                 </li>
               ))}
             </ul>
@@ -98,6 +127,7 @@ function ScheduleForm({ onScheduled }: { onScheduled: () => void }) {
       })
       setProduct(null)
       setRows({})
+      toast.success('The Flash Sale is scheduled.')
       onScheduled()
     } catch (e) {
       setError(e)
@@ -108,61 +138,83 @@ function ScheduleForm({ onScheduled }: { onScheduled: () => void }) {
   const errors = fieldErrors(error)
   return (
     <form onSubmit={(e) => void submit(e)}>
-      <fieldset disabled={busy}>
-        <legend>Schedule a Flash Sale</legend>
-        {error !== null && <p role="alert">{errors['offers']?.join(' ') ?? errorMessage(error)}</p>}
-        <Field label="Product" field="product" errors={errors}>
-          <select value={product?.id ?? ''} onChange={(e) => choose(e.target.value)} required>
-            <option value="">Choose a Published Product…</option>
-            {products.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Starts (empty: now)" field="startsAt" errors={errors}>
-          <input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
-        </Field>
-        <Field label="Ends" field="endsAt" errors={errors}>
-          <input type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} required />
-        </Field>
-        <Field label="Limit per Account (empty: none)" field="limitPerAccount" errors={errors}>
-          <input type="number" min={1} value={limit} onChange={(e) => setLimit(e.target.value)} />
-        </Field>
-        {product && (
-          <table>
-            <thead>
-              <tr>
-                <th>Variant</th>
-                <th>Normal price</th>
-                <th>Flash Sale price</th>
-                <th>Units</th>
-              </tr>
-            </thead>
-            <tbody>
-              {product.variants.map((v) => {
-                const name = v.optionValues.join(' / ') || 'Default'
-                return (
-                  <tr key={v.id}>
-                    <td>{name}</td>
-                    <td>{formatPrice(v.price)}</td>
-                    <td>
-                      <input type="number" min={1} max={v.price - 1} aria-label={`${name} Flash Sale price`} value={rows[v.id]?.price ?? ''} onChange={(e) => setRow(v.id, { price: e.target.value })} />
-                    </td>
-                    <td>
-                      <input type="number" min={1} aria-label={`${name} units`} required={Boolean(rows[v.id]?.price)} value={rows[v.id]?.units ?? ''} onChange={(e) => setRow(v.id, { units: e.target.value })} />
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        )}
-        <button type="submit" disabled={offers.length === 0}>
-          Schedule Flash Sale
-        </button>
-      </fieldset>
+      <Card>
+        <CardContent>
+          <FieldSet disabled={busy} className="min-w-0">
+            <FieldLegend>Schedule a Flash Sale</FieldLegend>
+            {error !== null && <ErrorAlert>{errors['offers']?.join(' ') ?? errorMessage(error)}</ErrorAlert>}
+            <div className="grid items-start gap-4 sm:grid-cols-2">
+              <Field label="Product" field="product" errors={errors}>
+                <NativeSelect className="w-full" value={product?.id ?? ''} onChange={(e) => choose(e.target.value)} required>
+                  <NativeSelectOption value="">Choose a Published Product…</NativeSelectOption>
+                  {products.map((p) => (
+                    <NativeSelectOption key={p.id} value={p.id}>
+                      {p.name}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </Field>
+              <Field label="Limit per Account (empty: none)" field="limitPerAccount" errors={errors}>
+                <Input type="number" min={1} value={limit} onChange={(e) => setLimit(e.target.value)} />
+              </Field>
+              <Field label="Starts (empty: now)" field="startsAt" errors={errors}>
+                <Input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
+              </Field>
+              <Field label="Ends" field="endsAt" errors={errors}>
+                <Input type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} required />
+              </Field>
+            </div>
+            {product && (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Variant</TableHead>
+                    <TableHead>Normal price</TableHead>
+                    <TableHead>Flash Sale price</TableHead>
+                    <TableHead>Units</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {product.variants.map((v) => {
+                    const name = v.optionValues.join(' / ') || 'Default'
+                    return (
+                      <TableRow key={v.id}>
+                        <TableCell>{name}</TableCell>
+                        <TableCell>{formatPrice(v.price)}</TableCell>
+                        <TableCell>
+                          <Input
+                            type="number"
+                            className="w-32"
+                            min={1}
+                            max={v.price - 1}
+                            aria-label={`${name} Flash Sale price`}
+                            value={rows[v.id]?.price ?? ''}
+                            onChange={(e) => setRow(v.id, { price: e.target.value })}
+                          />
+                        </TableCell>
+                        <TableCell>
+                          <Input
+                            type="number"
+                            className="w-32"
+                            min={1}
+                            aria-label={`${name} units`}
+                            required={Boolean(rows[v.id]?.price)}
+                            value={rows[v.id]?.units ?? ''}
+                            onChange={(e) => setRow(v.id, { units: e.target.value })}
+                          />
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            )}
+            <Button type="submit" className="self-start" disabled={offers.length === 0}>
+              Schedule Flash Sale
+            </Button>
+          </FieldSet>
+        </CardContent>
+      </Card>
     </form>
   )
 }

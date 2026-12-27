@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react'
+import { ShoppingCartIcon, Trash2Icon } from 'lucide-react'
 import { Link } from 'react-router'
+import { ButtonLink } from '@/components/button-link'
+import { EmptyState, ErrorAlert, Loading } from '@/components/page'
+import { Picture } from '@/components/picture'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
 import { getJson, sendJson } from '../api'
 import { errorMessage } from '../lib/forms'
 import { formatPrice } from '../lib/price'
@@ -47,8 +54,8 @@ export function CartPage() {
     if (lineCount !== undefined) setCount(lineCount)
   }, [lineCount, setCount])
 
-  if (!token) return <p>Sign in to see your Cart.</p>
-  if (!cart) return error ? <p role="alert">{error}</p> : <p>Loading…</p>
+  if (!token) return <EmptyState icon={<ShoppingCartIcon />}>Sign in to see your Cart.</EmptyState>
+  if (!cart) return error ? <ErrorAlert>{error}</ErrorAlert> : <Loading />
 
   const change = async (line: CartLine, quantity: number | null) => {
     setBusy(true)
@@ -65,24 +72,48 @@ export function CartPage() {
   }
 
   return (
-    <section>
-      <h2>Cart</h2>
-      {error && <p role="alert">{error}</p>}
+    <section className="flex flex-col gap-6">
+      <h2 className="text-2xl font-semibold tracking-tight">Cart</h2>
+      {error && <ErrorAlert>{error}</ErrorAlert>}
       {cart.lines.length === 0 ? (
-        <p>
+        <EmptyState icon={<ShoppingCartIcon />}>
           Your Cart is empty. <Link to="/">Browse Products</Link>
-        </p>
+        </EmptyState>
       ) : (
-        <>
-          {[...Map.groupBy(cart.lines, (line) => line.shopId)].map(([shopId, lines]) => (
-            <section key={shopId ?? 'unavailable'}>
-              <h3>{shopId ? <Link to={`/shops/${shopId}`}>{lines[0]!.shopName}</Link> : 'No longer available'}</h3>
-              <CartLines lines={lines} busy={busy} onChange={(line, quantity) => void change(line, quantity)} />
-            </section>
-          ))}
-          <Totals items={cart.itemsTotal} shipping={cart.shippingTotal} total={cart.total} />
-          {cart.lines.some((l) => l.reason) ? <p>Fix the marked lines to continue.</p> : <Link to="/checkout">Go to Checkout</Link>}
-        </>
+        <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
+          <div className="flex flex-col gap-6">
+            {[...Map.groupBy(cart.lines, (line) => line.shopId)].map(([shopId, lines]) => (
+              <Card key={shopId ?? 'unavailable'}>
+                <CardHeader>
+                  <h3 className="font-medium">
+                    {shopId ? (
+                      <Link to={`/shops/${shopId}`} className="underline-offset-4 hover:underline">
+                        {lines[0]!.shopName}
+                      </Link>
+                    ) : (
+                      'No longer available'
+                    )}
+                  </h3>
+                </CardHeader>
+                <CardContent>
+                  <CartLines lines={lines} busy={busy} onChange={(line, quantity) => void change(line, quantity)} />
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+          <Card className="lg:sticky lg:top-24">
+            <CardContent className="flex flex-col gap-4">
+              <Totals items={cart.itemsTotal} shipping={cart.shippingTotal} total={cart.total} />
+              {cart.lines.some((l) => l.reason) ? (
+                <p className="text-sm text-destructive">Fix the marked lines to continue.</p>
+              ) : (
+                <ButtonLink to="/checkout" className="h-10">
+                  Go to Checkout
+                </ButtonLink>
+              )}
+            </CardContent>
+          </Card>
+        </div>
       )}
     </section>
   )
@@ -90,43 +121,37 @@ export function CartPage() {
 
 function CartLines({ lines, busy, onChange }: { lines: CartLine[]; busy: boolean; onChange: (line: CartLine, quantity: number | null) => void }) {
   return (
-    <table>
-      <thead>
-        <tr>
-          <th></th>
-          <th>Product</th>
-          <th>Price</th>
-          <th>Quantity</th>
-          <th>Total</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        {lines.map((line) => {
-          const name = line.productName ?? 'Unavailable Product'
-          return (
-            <tr key={line.variantId}>
-              <td>{line.coverImageUrl && <img src={line.coverImageUrl} alt="" width={64} height={64} style={{ objectFit: 'cover' }} />}</td>
-              <td>
-                {line.productId ? <Link to={`/products/${line.productId}`}>{name}</Link> : name}
-                {line.optionValues.length > 0 && ` (${line.optionValues.join(' / ')})`}
-                {line.reason && <small style={{ display: 'block', color: 'crimson' }}>{reasonText(line.reason, line)}</small>}
-              </td>
-              <td>{line.unitPrice !== null && formatPrice(line.unitPrice)}</td>
-              <td>
+    <ul className="divide-y">
+      {lines.map((line) => {
+        const name = line.productName ?? 'Unavailable Product'
+        return (
+          <li key={line.variantId} className="flex gap-4 py-4 first:pt-0 last:pb-0">
+            <Picture src={line.coverImageUrl} className="size-20" />
+            <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-4 gap-y-3">
+              <div className="flex min-w-32 flex-1 flex-col gap-1">
+                {line.productId ? (
+                  <Link to={`/products/${line.productId}`} className="font-medium underline-offset-4 hover:underline">
+                    {name}
+                  </Link>
+                ) : (
+                  <span className="font-medium">{name}</span>
+                )}
+                {line.optionValues.length > 0 && <span className="text-muted-foreground">{line.optionValues.join(' / ')}</span>}
+                {line.unitPrice !== null && <span className="text-muted-foreground tabular-nums">{formatPrice(line.unitPrice)} each</span>}
+                {line.reason && <span className="text-destructive">{reasonText(line.reason, line)}</span>}
+              </div>
+              <div className="flex items-center gap-2">
                 <QuantityInput name={name} line={line} disabled={busy} onChange={(quantity) => onChange(line, quantity)} />
-              </td>
-              <td>{line.lineTotal !== null && formatPrice(line.lineTotal)}</td>
-              <td>
-                <button aria-label={`Remove ${name}`} disabled={busy} onClick={() => onChange(line, null)}>
-                  Remove
-                </button>
-              </td>
-            </tr>
-          )
-        })}
-      </tbody>
-    </table>
+                <span className="w-20 text-right font-semibold tabular-nums">{line.lineTotal !== null && formatPrice(line.lineTotal)}</span>
+                <Button variant="ghost" size="icon" aria-label={`Remove ${name}`} disabled={busy} onClick={() => onChange(line, null)}>
+                  <Trash2Icon />
+                </Button>
+              </div>
+            </div>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 
@@ -139,10 +164,11 @@ function QuantityInput({ name, line, disabled, onChange }: { name: string; line:
   }
 
   return (
-    <input
+    <Input
       // Starts over from the saved quantity after every change.
       key={line.quantity}
       type="number"
+      className="w-16"
       aria-label={`Quantity of ${name}`}
       min={1}
       max={99}
@@ -156,15 +182,13 @@ function QuantityInput({ name, line, disabled, onChange }: { name: string; line:
 
 export function Totals({ items, shipping, total }: { items: number; shipping: number; total: number }) {
   return (
-    <dl>
+    <dl className="grid grid-cols-[1fr_auto] gap-y-2 text-sm tabular-nums [&_dd]:text-right [&_dt]:text-muted-foreground">
       <dt>Items</dt>
       <dd>{formatPrice(items)}</dd>
       <dt>Shipping Fee</dt>
       <dd>{formatPrice(shipping)}</dd>
-      <dt>Total</dt>
-      <dd>
-        <strong>{formatPrice(total)}</strong>
-      </dd>
+      <dt className="border-t pt-3 text-base font-medium text-foreground!">Total</dt>
+      <dd className="border-t pt-3 text-base font-semibold">{formatPrice(total)}</dd>
     </dl>
   )
 }

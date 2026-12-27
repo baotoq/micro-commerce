@@ -1,4 +1,6 @@
+import { SearchXIcon } from 'lucide-react'
 import { Route, Routes } from 'react-router'
+import { EmptyState } from '@/components/page'
 import { CartPage } from './buying/CartPage'
 import { CheckoutList, CheckoutPage } from './buying/Checkouts'
 import { PlaceCheckout } from './buying/PlaceCheckout'
@@ -23,7 +25,7 @@ export function AppRoutes() {
       <Route path="/open-shop" element={<OpenShop />} />
       <Route path="/merchant/*" element={<MerchantCentre />} />
       <Route path="/ops/*" element={<OpsArea />} />
-      <Route path="*" element={<p>Page not found.</p>} />
+      <Route path="*" element={<EmptyState icon={<SearchXIcon />}>Page not found.</EmptyState>} />
     </Routes>
   )
 }

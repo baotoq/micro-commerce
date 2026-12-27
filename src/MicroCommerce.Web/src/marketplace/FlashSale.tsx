@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ZapIcon } from 'lucide-react'
 import { timeLeft } from '../buying/countdown'
 import { formatPrice } from '../lib/price'
 import type { MarketplaceVariant } from './types'
@@ -13,9 +14,9 @@ export function FlashSale({ sale, clockOffset }: { sale: NonNullable<Marketplace
   const left = timeLeft(sale.endsAt, now + clockOffset)
 
   return (
-    <p style={{ color: 'crimson' }}>
-      <strong>Flash Sale</strong> · instead of <s>{formatPrice(sale.normalPrice)}</s> · {sale.remaining} left ·{' '}
-      {left ? `ends in ${left}` : 'ending…'}
+    <p className="rounded-lg bg-sale/10 px-3 py-2 text-sm text-sale tabular-nums">
+      <ZapIcon className="mr-1.5 inline size-4 align-text-bottom" />
+      <strong>Flash Sale</strong> · instead of <s>{formatPrice(sale.normalPrice)}</s> · {sale.remaining} left · {left ? `ends in ${left}` : 'ending…'}
     </p>
   )
 }

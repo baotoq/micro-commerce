@@ -1,12 +1,17 @@
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
+import { fileURLToPath } from 'node:url'
 
 // Aspire injects the ApiService's address through service discovery. Proxying keeps the browser
 // same-origin, so the API needs no CORS policy (research R9).
 const apiUrl = process.env.services__apiservice__https__0 ?? process.env.services__apiservice__http__0
 
 export default defineConfig({
-  plugins: [react({ compiler: true })],
+  plugins: [react({ compiler: true }), tailwindcss()],
+  resolve: {
+    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+  },
   test: {
     environment: 'jsdom',
   },

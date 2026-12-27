@@ -114,7 +114,8 @@ src/
 │   │   ├── Catalog/                 # Categories, Products, images, Marketplace, Reservations, Flash Sales (own DbContext, schema catalog)
 │   │   └── Traffic/                 # Product views, searches, Traffic Overview (own DbContext, schema traffic)
 │   └── Infrastructure/              # Data (EF Core), Messaging (Dapr), Mapping (Mapperly), OpenApi
-└── MicroCommerce.Web/               # React + Vite + TypeScript (pnpm)
+└── MicroCommerce.Web/               # React + Vite + TypeScript (pnpm), Tailwind CSS
+    └── src/components/              # shared components; ui/ holds shadcn/ui's
 
 deploy/                              # local Kubernetes cluster (kind) and a load generator
 
@@ -139,6 +140,12 @@ dotnet ef migrations add <Name> --context CatalogDbContext  -o Features/Catalog/
 dotnet ef migrations add <Name> --context TrafficDbContext  -o Features/Traffic/Data/Migrations
 ```
 
+## Web app components
+
+The web app uses [shadcn/ui](https://ui.shadcn.com/docs/components) on Base UI. Add a component from
+`src/MicroCommerce.Web` with `pnpm dlx shadcn add <component>`; it is copied into `src/components/ui`. Colours
+are the variables in `src/index.css`, for light and dark, so use classes such as `bg-primary`, never fixed colours.
+
 ## Tests
 
 | Suite | Covers | Needs |
@@ -146,7 +153,7 @@ dotnet ef migrations add <Name> --context TrafficDbContext  -o Features/Traffic/
 | `tests/MicroCommerce.UnitTests` | Domain rules, validators, the Mapperly response mappings, request context, exception handling, activities with NSubstitute doubles, and the workflow on Temporal's time-skipping test server | No database, container or running service. The Temporal test server binary is downloaded on first use and cached. |
 | `tests/MicroCommerce.FunctionalTests` | Every endpoint in process (FastEndpoints.Testing) with signed test tokens: success, validation, 401 and 403. Also the inbox de-duplication, and the workflow against a real Temporal server. Also the Helm chart that `aspire deploy` installs | A container runtime (Testcontainers: PostgreSQL, ClickHouse, Temporal and Azurite) |
 | `tests/MicroCommerce.IntegrationTests` | The whole AppHost (Aspire.Hosting.Testing): every resource healthy, real Keycloak tokens against `/api/me`, the sample process end to end through the real Dapr sidecar, and an API restart while a process or a Checkout waits | A container runtime and the Dapr CLI (`dapr init --slim`) |
-| `src/MicroCommerce.Web` (Vitest) | The home page signed out, signed in, and with the API unreachable; the Variant grid, price, image order and authenticated image helpers | Nothing |
+| `src/MicroCommerce.Web` (Vitest) | The home page signed out, signed in, and with the API unreachable; the theme and the Category dialogs; the Variant grid, price, image order and authenticated image helpers | Nothing |
 
 ```bash
 dotnet test --solution MicroCommerce.slnx             # every .NET suite

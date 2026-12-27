@@ -1,4 +1,8 @@
 import { useState, type FormEvent } from 'react'
+import { Button } from '@/components/ui/button'
+import { FieldLegend, FieldSet } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { Field } from '../lib/forms'
 
 export type ShopFormValues = {
@@ -33,28 +37,28 @@ export function ShopForm({
   }
 
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={submit} className="flex max-w-2xl flex-col gap-6">
       <Field label="Shop name" field="shopName" errors={errors}>
-        <input value={values.shopName} onChange={(e) => setValues({ ...values, shopName: e.target.value })} required minLength={3} maxLength={50} />
+        <Input value={values.shopName} onChange={(e) => setValues({ ...values, shopName: e.target.value })} required minLength={3} maxLength={50} />
       </Field>
       <Field label="Description" field="description" errors={errors}>
-        <textarea value={values.description} onChange={(e) => setValues({ ...values, description: e.target.value })} maxLength={2000} />
+        <Textarea value={values.description} onChange={(e) => setValues({ ...values, description: e.target.value })} maxLength={2000} />
       </Field>
-      <fieldset>
-        <legend>Pickup Address</legend>
+      <FieldSet>
+        <FieldLegend>Pickup Address</FieldLegend>
         <Field label="Street" field="pickupAddress.street" errors={errors}>
-          <input value={values.pickupAddress.street} onChange={(e) => setAddress('street', e.target.value)} required maxLength={200} />
+          <Input value={values.pickupAddress.street} onChange={(e) => setAddress('street', e.target.value)} required maxLength={200} />
         </Field>
         <Field label="District" field="pickupAddress.district" errors={errors}>
-          <input value={values.pickupAddress.district} onChange={(e) => setAddress('district', e.target.value)} required maxLength={100} />
+          <Input value={values.pickupAddress.district} onChange={(e) => setAddress('district', e.target.value)} required maxLength={100} />
         </Field>
         <Field label="Province" field="pickupAddress.province" errors={errors}>
-          <input value={values.pickupAddress.province} onChange={(e) => setAddress('province', e.target.value)} required maxLength={100} />
+          <Input value={values.pickupAddress.province} onChange={(e) => setAddress('province', e.target.value)} required maxLength={100} />
         </Field>
-      </fieldset>
-      <button type="submit" disabled={busy}>
+      </FieldSet>
+      <Button type="submit" className="self-start" disabled={busy}>
         {submitLabel}
-      </button>
+      </Button>
     </form>
   )
 }

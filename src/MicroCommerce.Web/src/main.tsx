@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client'
 import { AuthProvider } from 'react-oidc-context'
 import { WebStorageStateStore, type User } from 'oidc-client-ts'
 import { BrowserRouter } from 'react-router'
+import './index.css'
+import { ThemeProvider } from '@/components/theme'
+import { Toaster } from '@/components/ui/sonner'
 import { App } from './App'
 import { returnPath } from './lib/returnPath'
 
@@ -28,7 +31,10 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AuthProvider {...oidcConfig}>
       <BrowserRouter>
-        <App />
+        <ThemeProvider>
+          <App />
+          <Toaster />
+        </ThemeProvider>
       </BrowserRouter>
     </AuthProvider>
   </StrictMode>,
