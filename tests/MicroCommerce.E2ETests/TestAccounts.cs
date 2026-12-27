@@ -108,7 +108,7 @@ public sealed class TestAccounts(MarketplaceFixture fixture)
             response.StatusCode.ShouldBe(HttpStatusCode.OK, "Getting the Keycloak admin token failed.");
             var token = (await response.Content.ReadFromJsonAsync<TokenResponse>(ct))!;
             // Keycloak's admin tokens last 60 s by default, less than the run, so a new one is fetched in time.
-            _adminTokenUntil = DateTimeOffset.UtcNow.AddSeconds(token.ExpiresIn / 2);
+            _adminTokenUntil = DateTimeOffset.UtcNow.AddSeconds(token.ExpiresIn / 2.0);
             _adminToken = token.AccessToken;
             return _adminToken;
         }
