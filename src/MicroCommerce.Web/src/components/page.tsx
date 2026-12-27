@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { CircleAlertIcon } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from '@/components/ui/empty'
 
 /** Something that failed, announced to screen readers. */
@@ -28,6 +29,20 @@ export function EmptyState({ icon, children }: { icon: ReactNode; children: Reac
 
 export function Loading() {
   return <p className="py-16 text-center text-sm text-muted-foreground">Loading…</p>
+}
+
+/** Moves through a list that is newest first. */
+export function Pager({ page, result, onChange }: { page: number; result: { pageSize: number; totalCount: number }; onChange: (page: number) => void }) {
+  return (
+    <nav className="flex justify-center gap-2">
+      <Button variant="outline" disabled={page === 1} onClick={() => onChange(page - 1)}>
+        Newer
+      </Button>
+      <Button variant="outline" disabled={page * result.pageSize >= result.totalCount} onClick={() => onChange(page + 1)}>
+        Older
+      </Button>
+    </nav>
+  )
 }
 
 /** The tabs of an area, such as the Merchant Centre. The current one is raised. */

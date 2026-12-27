@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-26
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "làm hết đi" (build everything on the suggested feature list; this is
 item 6: Payment with a simulated provider)

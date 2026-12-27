@@ -38,11 +38,20 @@ export const checkoutsQuery = (page: number, token: string | undefined) =>
     placeholderData: keepPreviousData,
   })
 
-/** One Checkout. While it awaits payment it is read again at its deadline, then every 2 seconds until the server expires it. */
+/** How soon a Checkout can have changed by itself, or false when it can't. */
+function nextChange({ status, expiresAt, attempts, refunds }: Checkout) {
+  // The payment provider answers when it wants.
+  if (refunds.some((r) => !r.completedAt) || attempts.at(-1)?.status === 'InProgress') return 2000
+  if (status === 'AwaitingPayment') return Math.max(Date.parse(expiresAt) - Date.now(), 2000)
+  // A payment may still arrive too late, and is then refunded.
+  return status === 'Expired' && attempts.length > 0 && refunds.length === 0 && 5000
+}
+
+/** One Checkout. It is read again while a payment or a Refund is on its way, and from its deadline on until the server expires it. */
 export const checkoutQuery = (id: string, token: string | undefined) =>
   queryOptions({
     queryKey: ['checkout', id],
     queryFn: () => getJson<Checkout>(`/api/checkouts/${id}`, token),
     enabled: token !== undefined,
-    refetchInterval: ({ state: { data } }) => data?.status === 'AwaitingPayment' && Math.max(Date.parse(data.expiresAt) - Date.now(), 2000),
+    refetchInterval: ({ state: { data } }) => data !== undefined && nextChange(data),
   })

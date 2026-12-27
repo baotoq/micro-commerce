@@ -20,6 +20,7 @@ internal sealed class CheckoutConfiguration : IEntityTypeConfiguration<Checkout>
         builder.Property(c => c.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(c => c.AccountId).HasColumnName("account_id");
         builder.Property(c => c.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20);
+        builder.Property(c => c.Version).HasColumnName("version").IsConcurrencyToken();
         builder.Property(c => c.PlacedAt).HasColumnName("placed_at");
         builder.Property(c => c.ExpiresAt).HasColumnName("expires_at");
         builder.Property(c => c.ItemsTotal).HasColumnName("items_total");
@@ -27,6 +28,7 @@ internal sealed class CheckoutConfiguration : IEntityTypeConfiguration<Checkout>
         builder.Property(c => c.ShippingTotal).HasColumnName("shipping_total");
         builder.Property(c => c.Total).HasColumnName("total");
         builder.Ignore(c => c.DomainEvents);
+        builder.Ignore(c => c.PaidAt);
 
         builder.OwnsOne(c => c.DeliveryAddress, address =>
         {
@@ -68,6 +70,36 @@ internal sealed class CheckoutConfiguration : IEntityTypeConfiguration<Checkout>
             line.Property(l => l.OptionValues).HasColumnName("option_values");
             line.Property(l => l.UnitPrice).HasColumnName("unit_price");
             line.Property(l => l.Quantity).HasColumnName("quantity");
+        });
+
+        builder.Navigation(c => c.Attempts).HasField("_attempts").UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.OwnsMany(c => c.Attempts, attempt =>
+        {
+            attempt.ToTable("payment_attempts");
+            attempt.WithOwner().HasForeignKey("checkout_id");
+            attempt.HasKey(a => a.Id);
+            attempt.Property(a => a.Id).HasColumnName("id").ValueGeneratedNever();
+            attempt.Property(a => a.StartedAt).HasColumnName("started_at");
+            attempt.Property(a => a.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20);
+            attempt.Property(a => a.ReceivedAmount).HasColumnName("received_amount");
+            attempt.Property(a => a.ReceivedAt).HasColumnName("received_at");
+        });
+
+        builder.Navigation(c => c.Refunds).HasField("_refunds").UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.OwnsMany(c => c.Refunds, refund =>
+        {
+            refund.ToTable("refunds");
+            refund.WithOwner().HasForeignKey("checkout_id");
+            refund.HasKey(r => r.Id);
+            refund.Property(r => r.Id).HasColumnName("id").ValueGeneratedNever();
+            refund.Property(r => r.AttemptId).HasColumnName("attempt_id");
+            refund.Property(r => r.Amount).HasColumnName("amount");
+            refund.Property(r => r.Cause).HasColumnName("cause").HasConversion<string>().HasMaxLength(20);
+            refund.Property(r => r.RequestedAt).HasColumnName("requested_at");
+            refund.Property(r => r.CompletedAt).HasColumnName("completed_at");
+            // The database's own guard against paying an attempt back twice.
+            refund.HasIndex(r => r.AttemptId).IsUnique().HasDatabaseName("ix_refunds_attempt_id");
+            refund.HasIndex(r => r.RequestedAt).IsDescending().HasDatabaseName("ix_refunds_requested_at");
         });
 
         // One Checkout awaiting payment per Account, whatever races (008 plan R5).

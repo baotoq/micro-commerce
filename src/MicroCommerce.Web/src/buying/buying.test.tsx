@@ -3,11 +3,13 @@ import { act, fireEvent, screen } from '@testing-library/react'
 import { useAuth } from 'react-oidc-context'
 import { MemoryRouter } from 'react-router'
 import { App } from '../App'
+import { leaveTo } from '../lib/leave'
 import { AppRoutes } from '../router'
 import type { Cart, CartLine, Checkout, CheckoutPreview } from './types'
 import { renderWithQueries } from '../test/render'
 
 vi.mock('react-oidc-context', () => ({ useAuth: vi.fn() }))
+vi.mock('../lib/leave', () => ({ leaveTo: vi.fn() }))
 
 const line: CartLine = {
   variantId: 'v1', quantity: 2, productId: 'p1', productName: 'Mug', optionValues: ['Red'], shopId: 's1', shopName: 'Sunny Mugs',
@@ -113,7 +115,7 @@ describe('buying pages', () => {
     const checkout: Checkout = {
       id: 'c1', status: 'AwaitingPayment', placedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
       deliveryAddress: { recipientName: 'Bea', phone: '0901234567', street: '12 Lê Lợi', ward: 'Bến Thành', province: 'Hà Nội' },
-      itemsTotal: 240_000, discountTotal: 0, shippingTotal: 30_000, total: 270_000, merchants: [],
+      itemsTotal: 240_000, discountTotal: 0, shippingTotal: 30_000, total: 270_000, merchants: [], paidAt: null, attempts: [], refunds: [],
     }
     const calls = serve({
       ...me,
@@ -134,7 +136,7 @@ describe('buying pages', () => {
   })
 
   it('keeps the typed Delivery Address while the Buyer looks at the Cart, until the Checkout is placed', async () => {
-    const placed = { id: 'c1', status: 'Expired', merchants: [], deliveryAddress: {} }
+    const placed = { id: 'c1', status: 'Expired', merchants: [], deliveryAddress: {}, attempts: [], refunds: [] }
     serve({
       ...me,
       'GET /health': () => ({ body: {} }),
@@ -186,7 +188,7 @@ describe('buying pages', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     let status = 'AwaitingPayment'
     const expiresAt = new Date(Date.now() + 60_000).toISOString()
-    const calls = serve({ ...me, 'GET /api/checkouts/c1': () => ({ body: { id: 'c1', status, expiresAt, merchants: [], deliveryAddress: {} } }) })
+    const calls = serve({ ...me, 'GET /api/checkouts/c1': () => ({ body: { id: 'c1', status, expiresAt, merchants: [], deliveryAddress: {}, attempts: [], refunds: [] } }) })
     const reads = () => calls.filter((c) => c.key === 'GET /api/checkouts/c1').length
     open('/checkouts/c1')
     await screen.findByText('Awaiting Payment')
@@ -277,6 +279,95 @@ describe('buying pages', () => {
       expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Place Checkout' }).disabled).toBe(true)
       fireEvent.click(screen.getByRole('button', { name: 'Remove Voucher LAST' }))
       expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Place Checkout' }).disabled).toBe(false)
+    })
+  })
+
+  describe('paying', () => {
+    const awaiting = {
+      id: 'c1', status: 'AwaitingPayment', expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(), paidAt: null, discountTotal: 0, total: 270_000,
+      merchants: [], deliveryAddress: {}, attempts: [] as unknown[], refunds: [] as unknown[],
+    }
+
+    it('sends the Buyer to the payment provider', async () => {
+      const calls = serve({
+        ...me,
+        'GET /api/checkouts/c1': () => ({ body: awaiting }),
+        'POST /api/checkouts/c1/payment-attempts': () => ({ status: 201, body: { attemptId: 'a1', redirectUrl: '/simulated-provider/a1' } }),
+      })
+      open('/checkouts/c1')
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Pay 270,000' }))
+
+      await vi.waitFor(() => expect(leaveTo).toHaveBeenCalledWith('/simulated-provider/a1'))
+      expect(calls.filter((c) => c.key.startsWith('POST'))).toHaveLength(1)
+    })
+
+    it('says that the last payment failed and offers another try', async () => {
+      serve({ ...me, 'GET /api/checkouts/c1': () => ({ body: { ...awaiting, attempts: [{ id: 'a1', status: 'Failed' }] } }) })
+      open('/checkouts/c1')
+
+      expect((await screen.findByRole('alert')).textContent).toContain("didn't go through")
+      expect(screen.getByRole('button', { name: 'Pay 270,000' })).toBeTruthy()
+    })
+
+    it('says when the provider cannot be reached', async () => {
+      serve({
+        ...me,
+        'GET /api/checkouts/c1': () => ({ body: awaiting }),
+        'POST /api/checkouts/c1/payment-attempts': () => ({ status: 503, body: { type: 'payment-unavailable', title: "Payment isn't available right now." } }),
+      })
+      open('/checkouts/c1')
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Pay 270,000' }))
+
+      expect((await screen.findByRole('alert')).textContent).toContain("Payment isn't available right now.")
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Pay 270,000' }).disabled).toBe(false)
+    })
+
+    it('waits for the confirmation, then shows that it is Paid', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      let body: object = { ...awaiting, attempts: [{ id: 'a1', status: 'InProgress' }] }
+      serve({ ...me, 'GET /api/checkouts/c1': () => ({ body }) })
+      open('/checkouts/c1')
+      expect(await screen.findByText(/Waiting for the payment provider/)).toBeTruthy()
+
+      body = { ...awaiting, status: 'Paid', paidAt: new Date().toISOString(), attempts: [{ id: 'a1', status: 'Succeeded' }] }
+      await act(() => vi.advanceTimersByTimeAsync(2500))
+
+      expect(screen.getByText('Paid')).toBeTruthy()
+      expect(screen.getByText(/Your payment arrived on/)).toBeTruthy()
+      expect(screen.queryByRole('button', { name: /Pay/ })).toBeNull()
+    })
+
+    it('shows a Refund until it is complete', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const refund = { id: 'r1', amount: 270_000, cause: 'CheckoutExpired', completedAt: null as string | null }
+      serve({ ...me, 'GET /api/checkouts/c1': () => ({ body: { ...awaiting, status: 'Expired', attempts: [{ id: 'a1', status: 'Abandoned' }], refunds: [refund] } }) })
+      open('/checkouts/c1')
+      expect(await screen.findByText('Refund in progress')).toBeTruthy()
+      expect(screen.getByText(/after the payment window had closed/)).toBeTruthy()
+
+      refund.completedAt = new Date().toISOString()
+      await act(() => vi.advanceTimersByTimeAsync(2500))
+
+      expect(screen.getByText(/^Refunded on/)).toBeTruthy()
+    })
+
+    it('decides at the simulated provider and returns', async () => {
+      const calls = serve({
+        ...me,
+        'GET /api/simulated-provider/payments/a1': () => ({ body: { attemptId: 'a1', amount: 270_000, returnPath: '/checkouts/c1', status: 'Open' } }),
+        'POST /api/simulated-provider/payments/a1/decision': () => ({ body: {} }),
+        'GET /api/checkouts/c1': () => ({ body: { ...awaiting, attempts: [{ id: 'a1', status: 'InProgress' }] } }),
+      })
+      open('/simulated-provider/a1')
+
+      fireEvent.change(await screen.findByLabelText('Delay in seconds'), { target: { value: '30' } })
+      fireEvent.change(screen.getByLabelText('Times sent'), { target: { value: '2' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
+
+      expect(await screen.findByText(/Waiting for the payment provider/)).toBeTruthy()
+      expect(calls.find((c) => c.key.startsWith('POST'))?.body).toEqual({ approve: true, delaySeconds: 30, times: 2 })
     })
   })
 

@@ -7,10 +7,12 @@ using MicroCommerce.ApiService.Features.Accounts;
 using MicroCommerce.ApiService.Features.Accounts.Data;
 using MicroCommerce.ApiService.Features.Buying;
 using MicroCommerce.ApiService.Features.Buying.Data;
+using MicroCommerce.ApiService.Features.Buying.Payments;
 using MicroCommerce.ApiService.Features.Buying.Vouchers;
 using MicroCommerce.ApiService.Features.Catalog;
 using MicroCommerce.ApiService.Features.Catalog.Data;
 using MicroCommerce.ApiService.Features.Diagnostics;
+using MicroCommerce.ApiService.Features.SimulatedProvider;
 using MicroCommerce.ApiService.Features.Traffic;
 using MicroCommerce.ApiService.Features.Traffic.Data;
 using MicroCommerce.ApiService.Infrastructure;
@@ -101,6 +103,11 @@ builder.Services.AddOptions<BuyingOptions>().BindConfiguration(BuyingOptions.Sec
     .Validate(o => o.IsValid, "Buying: PaymentWindow and ShippingFee must be above 0, and ReservationGrace 0 or more.")
     .ValidateOnStart();
 
+builder.Services.AddOptions<PaymentsOptions>().BindConfiguration(PaymentsOptions.Section).PostConfigure(o =>
+{
+    if (o.ConfirmationKey.Length == 0) o.ConfirmationKey = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+});
+
 // Messaging through the Dapr sidecar (research R6).
 builder.Services.AddDaprClient();
 builder.Services.AddSingleton<IIntegrationEventPublisher, DaprIntegrationEventPublisher>();
@@ -117,7 +124,27 @@ builder.Services.AddHostedTemporalWorker(SampleProcessWorkflow.TaskQueue)
     .AddWorkflow<SampleProcessWorkflow>();
 builder.Services.AddHostedTemporalWorker(CheckoutWorkflow.TaskQueue)
     .AddScopedActivities<CheckoutActivities>()
-    .AddWorkflow<CheckoutWorkflow>();
+    .AddScopedActivities<RefundActivities>()
+    .AddWorkflow<CheckoutWorkflow>()
+    .AddWorkflow<RefundWorkflow>();
+
+// Development, tests and the local cluster (031) pay with a simulated provider. Everywhere else its routes and
+// its worker don't exist, and nothing can be paid until a real one is chosen (009 FR-013).
+var simulatedProvider = builder.Configuration.GetValue($"{SimulatedProviderOptions.Section}:Enabled", builder.Environment.IsDevelopment());
+if (simulatedProvider)
+{
+    builder.Services.AddOptions<SimulatedProviderOptions>().BindConfiguration(SimulatedProviderOptions.Section);
+    builder.Services.AddHttpClient(SimulatedProviderActivities.HttpClientName);
+    builder.Services.AddScoped<IPaymentProvider, SimulatedPaymentProvider>();
+    builder.Services.AddHostedTemporalWorker(SimulatedPaymentProvider.TaskQueue)
+        .AddScopedActivities<SimulatedProviderActivities>()
+        .AddWorkflow<SimulatedPaymentWorkflow>()
+        .AddWorkflow<SimulatedRefundWorkflow>();
+}
+else
+{
+    builder.Services.AddScoped<IPaymentProvider, NoPaymentProvider>();
+}
 
 builder.Services
     .AddFastEndpoints()
@@ -136,6 +163,7 @@ app.UseAuthorization();
 app.UseFastEndpoints(c =>
 {
     c.Endpoints.RoutePrefix = "api";
+    c.Endpoints.Filter = ep => simulatedProvider || ep.EndpointTags?.Contains(SimulatedProviderGroup.Tag) is not true;
     c.Errors.UseProblemDetails();
     // RFC 9457 validation problems with one entry per field, e.g. errors.delaySeconds (FR-015).
     c.Errors.ProducesMetadataType = typeof(HttpValidationProblemDetails);

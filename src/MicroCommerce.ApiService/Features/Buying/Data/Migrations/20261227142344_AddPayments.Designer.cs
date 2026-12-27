@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace MicroCommerce.ApiService.Features.Buying.Data.Migrations;
 
 [DbContext(typeof(BuyingDbContext))]
-[Migration("20261227142044_AddVouchers")]
-partial class AddVouchers
+[Migration("20261227142344_AddPayments")]
+partial class AddPayments
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -53,10 +53,6 @@ partial class AddVouchers
                     .HasColumnType("uuid")
                     .HasColumnName("account_id");
 
-                b.Property<long?>("DiscountTotal")
-                    .HasColumnType("bigint")
-                    .HasColumnName("discount_total");
-
                 b.Property<DateTimeOffset>("ExpiresAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("expires_at");
@@ -83,6 +79,11 @@ partial class AddVouchers
                     .HasColumnType("bigint")
                     .HasColumnName("total");
 
+                b.Property<int>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("integer")
+                    .HasColumnName("version");
+
                 b.HasKey("Id");
 
                 b.HasIndex("AccountId")
@@ -95,73 +96,6 @@ partial class AddVouchers
                     .HasDatabaseName("ix_checkouts_account_id_placed_at");
 
                 b.ToTable("checkouts", "buying");
-            });
-
-        modelBuilder.Entity("MicroCommerce.Domain.Buying.Voucher", b =>
-            {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uuid")
-                    .HasColumnName("id");
-
-                b.Property<string>("Code")
-                    .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)")
-                    .HasColumnName("code");
-
-                b.Property<DateTimeOffset>("EndsAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("ends_at");
-
-                b.Property<Guid>("MerchantId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("merchant_id");
-
-                b.Property<long?>("MinimumSpend")
-                    .HasColumnType("bigint")
-                    .HasColumnName("minimum_spend");
-
-                b.Property<DateTimeOffset>("StartsAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("starts_at");
-
-                b.Property<int>("TotalUses")
-                    .HasColumnType("integer")
-                    .HasColumnName("total_uses");
-
-                b.Property<int>("UsesPerAccount")
-                    .HasColumnType("integer")
-                    .HasColumnName("uses_per_account");
-
-                b.Property<int>("Version")
-                    .IsConcurrencyToken()
-                    .HasColumnType("integer")
-                    .HasColumnName("version");
-
-                b.ComplexProperty(typeof(Dictionary<string, object>), "Discount", "MicroCommerce.Domain.Buying.Voucher.Discount#VoucherDiscount", b1 =>
-                    {
-                        b1.IsRequired();
-
-                        b1.Property<long?>("Amount")
-                            .HasColumnType("bigint")
-                            .HasColumnName("discount_amount");
-
-                        b1.Property<long?>("Limit")
-                            .HasColumnType("bigint")
-                            .HasColumnName("discount_limit");
-
-                        b1.Property<int?>("Percent")
-                            .HasColumnType("integer")
-                            .HasColumnName("discount_percent");
-                    });
-
-                b.HasKey("Id");
-
-                b.HasIndex("MerchantId", "Code")
-                    .IsUnique()
-                    .HasDatabaseName("ix_vouchers_merchant_id_code");
-
-                b.ToTable("vouchers", "buying");
             });
 
         modelBuilder.Entity("MicroCommerce.Domain.Buying.Cart", b =>
@@ -248,10 +182,6 @@ partial class AddVouchers
                             .HasColumnType("uuid")
                             .HasColumnName("merchant_id");
 
-                        b1.Property<long?>("Discount")
-                            .HasColumnType("bigint")
-                            .HasColumnName("discount");
-
                         b1.Property<long>("ShippingFee")
                             .HasColumnType("bigint")
                             .HasColumnName("shipping_fee");
@@ -266,26 +196,9 @@ partial class AddVouchers
                             .HasColumnType("bigint")
                             .HasColumnName("subtotal");
 
-                        b1.Property<string>("VoucherCode")
-                            .HasMaxLength(20)
-                            .HasColumnType("character varying(20)")
-                            .HasColumnName("voucher_code");
-
-                        b1.Property<Guid?>("VoucherId")
-                            .HasColumnType("uuid")
-                            .HasColumnName("voucher_id");
-
                         b1.HasKey("checkout_id", "MerchantId");
 
-                        b1.HasIndex("VoucherId")
-                            .HasDatabaseName("ix_checkout_merchants_voucher_id");
-
                         b1.ToTable("checkout_merchants", "buying");
-
-                        b1.HasOne("MicroCommerce.Domain.Buying.Voucher", null)
-                            .WithMany()
-                            .HasForeignKey("VoucherId")
-                            .OnDelete(DeleteBehavior.Restrict);
 
                         b1.WithOwner()
                             .HasForeignKey("checkout_id");
@@ -335,12 +248,102 @@ partial class AddVouchers
                             .HasForeignKey("checkout_id");
                     });
 
+                b.OwnsMany("MicroCommerce.Domain.Buying.PaymentAttempt", "Attempts", b1 =>
+                    {
+                        b1.Property<Guid>("Id")
+                            .HasColumnType("uuid")
+                            .HasColumnName("id");
+
+                        b1.Property<long?>("ReceivedAmount")
+                            .HasColumnType("bigint")
+                            .HasColumnName("received_amount");
+
+                        b1.Property<DateTimeOffset?>("ReceivedAt")
+                            .HasColumnType("timestamp with time zone")
+                            .HasColumnName("received_at");
+
+                        b1.Property<DateTimeOffset>("StartedAt")
+                            .HasColumnType("timestamp with time zone")
+                            .HasColumnName("started_at");
+
+                        b1.Property<string>("Status")
+                            .IsRequired()
+                            .HasMaxLength(20)
+                            .HasColumnType("character varying(20)")
+                            .HasColumnName("status");
+
+                        b1.Property<Guid>("checkout_id")
+                            .HasColumnType("uuid");
+
+                        b1.HasKey("Id");
+
+                        b1.HasIndex("checkout_id");
+
+                        b1.ToTable("payment_attempts", "buying");
+
+                        b1.WithOwner()
+                            .HasForeignKey("checkout_id");
+                    });
+
+                b.OwnsMany("MicroCommerce.Domain.Buying.Refund", "Refunds", b1 =>
+                    {
+                        b1.Property<Guid>("Id")
+                            .HasColumnType("uuid")
+                            .HasColumnName("id");
+
+                        b1.Property<long>("Amount")
+                            .HasColumnType("bigint")
+                            .HasColumnName("amount");
+
+                        b1.Property<Guid>("AttemptId")
+                            .HasColumnType("uuid")
+                            .HasColumnName("attempt_id");
+
+                        b1.Property<string>("Cause")
+                            .IsRequired()
+                            .HasMaxLength(20)
+                            .HasColumnType("character varying(20)")
+                            .HasColumnName("cause");
+
+                        b1.Property<DateTimeOffset?>("CompletedAt")
+                            .HasColumnType("timestamp with time zone")
+                            .HasColumnName("completed_at");
+
+                        b1.Property<DateTimeOffset>("RequestedAt")
+                            .HasColumnType("timestamp with time zone")
+                            .HasColumnName("requested_at");
+
+                        b1.Property<Guid>("checkout_id")
+                            .HasColumnType("uuid");
+
+                        b1.HasKey("Id");
+
+                        b1.HasIndex("AttemptId")
+                            .IsUnique()
+                            .HasDatabaseName("ix_refunds_attempt_id");
+
+                        b1.HasIndex("RequestedAt")
+                            .IsDescending()
+                            .HasDatabaseName("ix_refunds_requested_at");
+
+                        b1.HasIndex("checkout_id");
+
+                        b1.ToTable("refunds", "buying");
+
+                        b1.WithOwner()
+                            .HasForeignKey("checkout_id");
+                    });
+
+                b.Navigation("Attempts");
+
                 b.Navigation("DeliveryAddress")
                     .IsRequired();
 
                 b.Navigation("Lines");
 
                 b.Navigation("Merchants");
+
+                b.Navigation("Refunds");
             });
 #pragma warning restore 612, 618
     }

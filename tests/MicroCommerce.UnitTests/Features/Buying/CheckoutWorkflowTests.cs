@@ -40,11 +40,29 @@ public class CheckoutWorkflowTests
         (calls[0].At - started).ShouldBeLessThan(TimeSpan.FromMinutes(1));
     }
 
+    [Fact]
+    public async Task A_payment_ends_the_wait_and_consumes_the_stock()
+    {
+        var (calls, started) = await RunAsync(Window, handle => handle.SignalAsync(wf => wf.PaidAsync()));
+
+        var call = calls.ShouldHaveSingleItem();
+        call.Name.ShouldBe("ConsumeReservations");
+        (call.At - started).ShouldBeLessThan(TimeSpan.FromMinutes(5));
+    }
+
+    [Fact]
+    public async Task A_payment_whose_signal_was_lost_is_found_when_the_window_ends()
+    {
+        var (calls, _) = await RunAsync(Window, _ => Task.CompletedTask, paid: true);
+
+        calls.Select(c => c.Name).ShouldBe(["ExpireCheckout", "ConsumeReservations"]);
+    }
+
     private static async Task<(IReadOnlyList<(string Name, DateTime At)> Calls, DateTime Started)> RunAsync(
-        TimeSpan window, Func<WorkflowHandle<CheckoutWorkflow>, Task> act)
+        TimeSpan window, Func<WorkflowHandle<CheckoutWorkflow>, Task> act, bool paid = false)
     {
         await using var env = await WorkflowEnvironment.StartTimeSkippingAsync();
-        var activities = new RecordingActivities();
+        var activities = new RecordingActivities(paid);
         var id = CheckoutId.New();
         var started = await env.GetCurrentTimeAsync();
 
@@ -64,17 +82,24 @@ public class CheckoutWorkflowTests
         return (activities.Calls.Select(c => (c.Name, c.At)).ToList(), started);
     }
 
-    private sealed class RecordingActivities
+    private sealed class RecordingActivities(bool paid)
     {
         private readonly ConcurrentQueue<(string Name, Guid Id, DateTime At)> _calls = new();
 
         public IReadOnlyList<(string Name, Guid Id, DateTime At)> Calls => [.. _calls];
 
         [Activity("ExpireCheckout")]
-        public Task ExpireAsync(Guid id) => Record("ExpireCheckout", id);
+        public async Task<bool> ExpireAsync(Guid id)
+        {
+            await Record("ExpireCheckout", id);
+            return !paid;
+        }
 
         [Activity("ReleaseReservations")]
         public Task ReleaseAsync(Guid id) => Record("ReleaseReservations", id);
+
+        [Activity("ConsumeReservations")]
+        public Task ConsumeAsync(Guid id) => Record("ConsumeReservations", id);
 
         private Task Record(string name, Guid id)
         {

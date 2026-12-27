@@ -86,6 +86,10 @@ public class VoucherTests(MarketplaceFixture fixture) : BrowserTest(fixture)
         await other.GetByRole(AriaRole.Button, new() { Name = "Place Checkout" }).ClickAsync();
         await Expect(other.GetByText("Awaiting Payment")).ToBeVisibleAsync();
         await Expect(other.GetByText("Voucher LASTONE")).ToHaveCountAsync(0);
+
+        // Each pays the total of its own Checkout, with and without the discount.
+        await PayAsync(Page, "130,000");
+        await PayAsync(other, "180,000");
     }
 
     [Fact]
@@ -139,6 +143,15 @@ public class VoucherTests(MarketplaceFixture fixture) : BrowserTest(fixture)
         await FillAddressAsync(page);
         await page.GetByRole(AriaRole.Button, new() { Name = "Place Checkout" }).ClickAsync();
         await Expect(page.GetByText("Awaiting Payment")).ToBeVisibleAsync();
+    }
+
+    private static async Task PayAsync(IPage page, string total)
+    {
+        await page.GetByRole(AriaRole.Button, new() { Name = $"Pay {total}" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Button, new() { Name = "Approve" })).ToBeVisibleAsync();
+        await Expect(page.GetByText(total)).ToBeVisibleAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Approve" }).ClickAsync();
+        await Expect(page.GetByText("Your payment arrived on")).ToBeVisibleAsync();
     }
 
     private static async Task FillAddressAsync(IPage page)

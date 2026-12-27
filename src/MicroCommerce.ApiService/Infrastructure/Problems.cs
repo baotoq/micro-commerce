@@ -26,6 +26,10 @@ public static class Problems
     public const string VoucherCodeTaken = "voucher-code-taken";
     public const string VoucherVersionConflict = "voucher-version-conflict";
     public const string VouchersNotUsable = "vouchers-not-usable";
+    public const string CheckoutPaid = "checkout-paid";
+    public const string CheckoutExpired = "checkout-expired";
+    public const string PaymentUnavailable = "payment-unavailable";
+    public const string SimulatedPaymentDecided = "simulated-payment-decided";
     public const string MerchantRequired = "merchant-required";
     public const string TrafficUnavailable = "traffic-unavailable";
 
@@ -50,6 +54,9 @@ public static class Problems
         [VoucherVersionConflict] = "The Voucher changed since it was read. Reload and try again.",
         [VouchersNotUsable] = "A Voucher can't be used. Remove it and try again.",
         [CheckoutTotalChanged] = "The total changed. Review the Cart and try again.",
+        [CheckoutPaid] = "This Checkout is already Paid.",
+        [CheckoutExpired] = "The payment window has closed, so this Checkout can't be paid any more.",
+        [SimulatedPaymentDecided] = "This payment was already decided.",
     };
 
     /// <summary>A 409 Conflict with one of the contract's conflict types.</summary>
@@ -62,6 +69,13 @@ public static class Problems
             statusCode: StatusCodes.Status503ServiceUnavailable,
             title: "Checkouts can't be placed right now. Try again in a moment.",
             type: CheckoutUnavailable);
+
+    /// <summary>A 503: the payment provider can't be reached, so nothing was started.</summary>
+    public static IResult PaymentUnavailableResult() =>
+        TypedResults.Problem(
+            statusCode: StatusCodes.Status503ServiceUnavailable,
+            title: "Payment isn't available right now. Try again in a moment.",
+            type: PaymentUnavailable);
 
     /// <summary>A 403 for a signed-in Account that owns no Merchant.</summary>
     public static IResult MerchantRequiredResult() =>

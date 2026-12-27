@@ -122,8 +122,12 @@ _Avoid_: Sub-order, purchase, shipment
 The money a Buyer pays for one Checkout, collected once across all of its Orders.
 _Avoid_: Charge, transaction
 
+**Payment provider**:
+The outside company that collects a Payment from the Buyer and pays Refunds. Only its confirmation makes a Checkout Paid, and card and bank details stay with it. In development it is simulated.
+_Avoid_: Gateway, processor, bank
+
 **Payment Attempt**:
-One try at collecting a Checkout's Payment. A Buyer may retry after a failed attempt until the payment window closes; at most one attempt succeeds.
+One try at collecting a Checkout's Payment: _In progress_, _Succeeded_, _Failed_ or _Abandoned_ (the Buyer started another, or the payment window closed). A Buyer may retry until the payment window closes; at most one attempt succeeds.
 _Avoid_: Retry, transaction
 
 **Reservation**:
@@ -185,7 +189,7 @@ Money released from Escrow (minus Commission) that a Merchant has earned but not
 _Avoid_: Wallet, earnings, account balance
 
 **Refund**:
-Money returned to a Buyer: for a Cancelled Order or accepted Return Request (taken from Escrow), or for a Payment that arrives after its Checkout Expired (returned in full; an Expired Checkout is never revived).
+Money returned to a Buyer: for a Cancelled Order or accepted Return Request (taken from Escrow), or for money that can't count as the Payment because it arrived after the Checkout Expired, came on top of a Payment, or wasn't the exact total (returned in full; an Expired Checkout is never revived).
 _Avoid_: Chargeback, reversal
 
 **Payout**:
