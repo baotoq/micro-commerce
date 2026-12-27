@@ -1,3 +1,4 @@
+using System.Diagnostics.Metrics;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -6,6 +7,7 @@ using DotNet.Testcontainers.Containers;
 using MicroCommerce.ApiService.Infrastructure.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.PostgreSql;
@@ -38,6 +40,7 @@ public class DatabaseStartupTests : IAsyncLifetime
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
         {
             b.UseEnvironment("Development");
+            b.ConfigureTestServices(s => s.AddSingleton<IMeterFactory, OwnMeters>());
             b.UseSetting("ConnectionStrings:micro-commerce-db",
                 $"Host=127.0.0.1;Port={_port};Database=micro-commerce-db;Username=postgres;Password={_password};Timeout=2");
             b.UseSetting("Temporal:Address", $"127.0.0.1:{_temporal.GetMappedPublicPort(7233)}");

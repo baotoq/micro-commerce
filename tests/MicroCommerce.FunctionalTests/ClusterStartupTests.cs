@@ -1,3 +1,4 @@
+using System.Diagnostics.Metrics;
 using System.Net;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
@@ -5,6 +6,7 @@ using MicroCommerce.ApiService.Features.Buying.Payments;
 using MicroCommerce.ApiService.Features.Catalog.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.PostgreSql;
@@ -75,6 +77,7 @@ public class ClusterStartupTests : IAsyncLifetime
     private WebApplicationFactory<Program> Copy(bool clusterSettings) => new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
     {
         b.UseEnvironment("Production");
+        b.ConfigureTestServices(s => s.AddSingleton<IMeterFactory, OwnMeters>());
         b.UseSetting("ConnectionStrings:micro-commerce-db", _postgres.GetConnectionString());
         b.UseSetting("ConnectionStrings:blobs", "UseDevelopmentStorage=true");
         b.UseSetting("Aspire:Azure:Storage:Blobs:DisableHealthChecks", "true");

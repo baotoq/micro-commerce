@@ -31,7 +31,10 @@ public class MerchantProductEndpointsTests(ApiFixture App) : TestBase<ApiFixture
         variant.OptionValues.ShouldBeEmpty();
         (variant.Price, variant.Stock, variant.WeightGrams).ShouldBe((120_000L, 10, 400));
 
-        (await merchant.GetOwnProductAsync(product.Id)).ShouldBeEquivalentTo(product);
+        // PostgreSQL keeps microseconds, and .NET's clock on Linux is finer than that.
+        var stored = await merchant.GetOwnProductAsync(product.Id);
+        stored.CreatedAt.ShouldBe(product.CreatedAt, TimeSpan.FromMicroseconds(1));
+        stored.ShouldBeEquivalentTo(product with { CreatedAt = stored.CreatedAt });
     }
 
     [Fact]
@@ -191,7 +194,8 @@ public class MerchantProductEndpointsTests(ApiFixture App) : TestBase<ApiFixture
     {
         var (owner, _, _) = await App.NewMerchantAsync();
         var (stranger, _, _) = await App.NewMerchantAsync();
-        var product = await owner.CreateSimpleProductAsync();
+        // Read back, because PostgreSQL keeps fewer digits of a second than the creation answers.
+        var product = await owner.GetOwnProductAsync((await owner.CreateSimpleProductAsync()).Id);
 
         (await stranger.GetAsync($"/api/merchant/products/{product.Id}", Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await stranger.PutAsJsonAsync($"/api/merchant/products/{product.Id}", UpdateBody(product, name: "Hijacked"), Ct))
@@ -329,8 +333,12 @@ public class ProductOptionsEndpointsTests(ApiFixture App) : TestBase<ApiFixture>
 
         var response = await merchant.PutAsJsonAsync($"/api/merchant/products/{product.Id}", new
         {
-            name = "Tee", description = (string?)null, categoryId = kitchen, options = new[] { Colour, Size },
-            variants = Grid(["Red", "Blue"], ["S", "M", "L"], stock: 99), version = product.Version,
+            name = "Tee",
+            description = (string?)null,
+            categoryId = kitchen,
+            options = new[] { Colour, Size },
+            variants = Grid(["Red", "Blue"], ["S", "M", "L"], stock: 99),
+            version = product.Version,
         }, Ct);
 
         var edited = (await response.Content.ReadFromJsonAsync<MerchantProductDto>(Ct))!;
@@ -348,8 +356,12 @@ public class ProductOptionsEndpointsTests(ApiFixture App) : TestBase<ApiFixture>
 
         var response = await merchant.PutAsJsonAsync($"/api/merchant/products/{product.Id}", new
         {
-            name = "Tee", description = (string?)null, categoryId = kitchen, options = Array.Empty<object>(),
-            variants = new[] { ProductHelpers.VariantRequest() }, version = product.Version,
+            name = "Tee",
+            description = (string?)null,
+            categoryId = kitchen,
+            options = Array.Empty<object>(),
+            variants = new[] { ProductHelpers.VariantRequest() },
+            version = product.Version,
         }, Ct);
 
         (await response.Content.ReadFromJsonAsync<MerchantProductDto>(Ct))!.Variants.ShouldHaveSingleItem().OptionValues.ShouldBeEmpty();

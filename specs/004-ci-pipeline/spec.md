@@ -4,14 +4,14 @@
 
 **Created**: 2026-12-26
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "làm hết đi" (build everything on the suggested feature list; this is
 item 2: set up CI again)
 
 ## Overview
 
-The repository has no continuous integration today. A pull request can be merged without anyone
+The repository had no continuous integration when this was written. A pull request can be merged without anyone
 knowing whether the solution builds or its tests pass, although the constitution says `master` must
 always build and pass all tests. This feature checks every pull request and every change to `master`
 automatically and shows the result on the pull request.
@@ -97,7 +97,8 @@ browser check fails.
 ### Functional Requirements
 
 - **FR-001**: Every pull request and every change to `master` MUST be checked automatically for
-  build, formatting, unit tests, functional tests, integration tests and web app tests.
+  build, formatting, unit tests, functional tests, integration tests, web app tests and the notification
+  service's tests (019, added after this spec was written).
 - **FR-002**: Each of these MUST report its own pass or fail result on the pull request.
 - **FR-003**: The checks MUST use the tool versions the repository pins and the locked dependency
   versions. A run MUST NOT change them.
