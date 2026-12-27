@@ -1,6 +1,6 @@
 # The images to run, on top of values.yaml.
 parameters:
   apiservice:
-    apiservice_image: "localhost:5001/apiservice:aaaaaaaaaa"
+    apiservice_image: "ghcr.io/baotoq/micro-commerce/apiservice:55e2d08b7136cbb74dec46111f1c655c59cfce38"
   web:
-    web_image: "localhost:5001/web:aaaaaaaaaa"
+    web_image: "ghcr.io/baotoq/micro-commerce/web:55e2d08b7136cbb74dec46111f1c655c59cfce38"
