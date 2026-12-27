@@ -177,6 +177,9 @@ public class MarketplaceFixture : IAsyncLifetime
         // Vite may listen on IPv4 or IPv6 loopback, so check both.
         foreach (var address in new[] { IPAddress.Loopback, IPAddress.IPv6Loopback })
         {
+            // Some containers have no IPv6, and creating the socket would throw.
+            if (address.AddressFamily == AddressFamily.InterNetworkV6 && !Socket.OSSupportsIPv6) continue;
+
             try
             {
                 using var client = new TcpClient(address.AddressFamily);
