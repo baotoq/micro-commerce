@@ -6,4 +6,9 @@
     <ProjectReference Include="..\..\src\MicroCommerce.ApiService\MicroCommerce.ApiService.csproj" />
   </ItemGroup>
 
+  <!-- Linked, not referenced: the e2e project starts the whole Marketplace for any test in it. -->
+  <ItemGroup>
+    <Compile Include="..\MicroCommerce.E2ETests\TraceRedactor.cs" Link="Infrastructure\TraceRedactor.cs" />
+  </ItemGroup>
+
 </Project>

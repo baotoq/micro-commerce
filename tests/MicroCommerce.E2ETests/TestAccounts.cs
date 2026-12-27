@@ -26,8 +26,11 @@ public sealed class TestAccounts(MarketplaceFixture fixture)
 
     private readonly SemaphoreSlim _adminLock = new(1, 1);
     private string? _adminToken;
+    private DateTimeOffset _adminTokenUntil;
 
-    private sealed record TokenResponse([property: JsonPropertyName("access_token")] string AccessToken);
+    private sealed record TokenResponse(
+        [property: JsonPropertyName("access_token")] string AccessToken,
+        [property: JsonPropertyName("expires_in")] int ExpiresIn);
 
     /// <summary>The seeded Buyer, "Bea Buyer". Owns no Merchant, and no test gives it one.</summary>
     public TestAccount Buyer => new("buyer", fixture.BuyerPassword, "Bea Buyer");
@@ -89,7 +92,7 @@ public sealed class TestAccounts(MarketplaceFixture fixture)
         await _adminLock.WaitAsync(ct);
         try
         {
-            if (_adminToken is not null) return _adminToken;
+            if (_adminToken is not null && DateTimeOffset.UtcNow < _adminTokenUntil) return _adminToken;
 
             var response = await fixture.KeycloakClient.PostAsync(
                 "/realms/master/protocol/openid-connect/token",
@@ -103,9 +106,10 @@ public sealed class TestAccounts(MarketplaceFixture fixture)
                 ct);
 
             response.StatusCode.ShouldBe(HttpStatusCode.OK, "Getting the Keycloak admin token failed.");
-            // Keycloak's admin tokens last 60 s by default; tests create Accounts early, and a later
-            // expiry shows up as a 401 on CreateAsync, which would be fixed here, not retried.
-            _adminToken = (await response.Content.ReadFromJsonAsync<TokenResponse>(ct))!.AccessToken;
+            var token = (await response.Content.ReadFromJsonAsync<TokenResponse>(ct))!;
+            // Keycloak's admin tokens last 60 s by default, less than the run, so a new one is fetched in time.
+            _adminTokenUntil = DateTimeOffset.UtcNow.AddSeconds(token.ExpiresIn / 2.0);
+            _adminToken = token.AccessToken;
             return _adminToken;
         }
         finally

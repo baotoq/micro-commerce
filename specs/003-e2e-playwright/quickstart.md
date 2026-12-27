@@ -91,4 +91,4 @@ Expected: all 10 runs pass. No test retries exist, so a pass is a real pass.
 ## Coverage check (SC-003)
 
 Every row of the [mapping table](data-model.md#browser-test--scenario-mapping) has a test. The
-`Journey` trait counts in the report match: SignIn 1, Buyer ≥ 5, Merchant ≥ 5, PlatformOperator ≥ 3.
+`Journey` trait counts in the report match: SignIn ≥ 1, Buyer ≥ 5, Merchant ≥ 5, PlatformOperator ≥ 3.
