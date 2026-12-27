@@ -1,6 +1,6 @@
 <!--
 Sync Impact Report
-- Version: 1.3.0 → 1.4.0 (MINOR: k6 joins the testing stack)
+- Version: 1.4.0 → 1.5.0 (MINOR: k6 joins the testing stack)
 - Why: the Flash Sale (022) has to hold up in a rush, requested on 2026-12-27.
 - Templates: none affected.
 -->
@@ -124,7 +124,7 @@ The approved stack. Changing an item here is a constitution amendment.
   errors. OpenAPI is browsable through Scalar.
 - **Persistence**: EF Core on PostgreSQL. Schema changes go through migrations.
 - **Typed identifiers**: Vogen.
-- **Mapping**: Mapster.
+- **Mapping**: Mapperly (`Riok.Mapperly`), a source generator.
 - **Durable workflows**: Temporal.
 - **Asynchronous messaging**: Dapr (pub/sub).
 - **Caching**: Redis, only where a spec justifies it.
@@ -160,4 +160,4 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Compliance**: `/speckit-plan` runs the Constitution Check gate. `/speckit-analyze` flags
   violations in spec, plan and tasks. Code review confirms them before merge.
 
-**Version**: 1.4.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-27
+**Version**: 1.5.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-27
