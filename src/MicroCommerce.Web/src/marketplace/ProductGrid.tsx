@@ -53,7 +53,7 @@ export function ProductGrid({ query, categoryId, shopId }: { query?: string; cat
               <div>{p.name}</div>
             </Link>
             <div>{formatPriceRange(p.minPrice, p.maxPrice)}</div>
-            {p.onFlashSale && <strong style={{ color: 'crimson' }}>Flash Sale</strong>}
+            {p.onFlashSale && <div style={{ color: 'crimson', fontWeight: 'bold' }}>Flash Sale</div>}
             {!p.available && <div>Sold out</div>}
             <Link to={`/shops/${p.shop.id}`}>{p.shop.shopName}</Link>
           </li>

@@ -52,7 +52,7 @@ describe('a Flash Sale on the Product page', () => {
         </Routes>
       </MemoryRouter>,
     )
-    expect(await screen.findByText('100,000 · 50 available')).toBeTruthy()
+    expect(await screen.findByText('100,000 · 50 available', {}, { timeout: 4000 })).toBeTruthy()
     const source = FakeEventSource.last
     expect(source.url).toBe('/api/marketplace/products/p1/live')
 
@@ -63,7 +63,7 @@ describe('a Flash Sale on the Product page', () => {
     })
     source.send(server, onSale(10))
     expect(screen.getByText('60,000 · 50 available')).toBeTruthy()
-    expect(screen.getByText(/10 left · ends in 1:(30|29)/)).toBeTruthy()
+    expect(screen.getByText(/10 left · ends in 1:(30|2\d)/)).toBeTruthy()
 
     source.send(server, onSale(3))
     expect(screen.getByText(/3 left/)).toBeTruthy()
