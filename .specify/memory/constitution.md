@@ -1,7 +1,7 @@
 <!--
 Sync Impact Report
-- Version: 1.12.0 → 1.13.0 (MINOR: Go with Kratos, and Mailpit, join the approved stack for the notification service).
-- Why: notifications (019) are a service of their own, requested in Go on 2026-12-27. Principles VI and VII named only .NET's logger and package file.
+- Version: 1.14.0 → 1.15.0 (MINOR: Argo CD Image Updater commits image tags, GitHub Actions doesn't)
+- Why: the cluster's side should record what it deploys (036), requested on 2026-12-27.
 - Templates: none affected.
 -->
 # MicroCommerce Constitution
@@ -120,9 +120,12 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Runtime and language**: .NET 11 and C#, with nullable reference types enabled and warnings
   treated as errors.
 - **Local orchestration**: .NET Aspire. One AppHost command starts every component.
-- **Cluster deployment**: Kubernetes with Helm, generated from the AppHost by Aspire. Local clusters (kind)
-  only, until a spec justifies more. Terraform creates the cluster, and Argo CD deploys to it what the `gitops`
-  branch says. GitHub Actions writes that branch and pushes the images to GHCR; it has no access to a cluster.
+- **Cluster deployment**: Kubernetes with Kustomize, in `deploy/k8s`: infrastructure in the namespace `infra`, the
+  Marketplace's own services in one namespace per environment. Local clusters (kind) only, until a spec justifies
+  more. Terraform creates the cluster, and Argo CD deploys to it what `master` says. GitHub Actions pushes the images
+  to GHCR; it can't write to the repository or reach a cluster. Argo CD Image Updater commits the new image tags. For
+  work that isn't merged, `aspire deploy` installs a Helm chart generated from the AppHost; a test keeps the two in
+  step.
 - **Backend operations**: FastEndpoints, with validators in the endpoint's file and ProblemDetails
   errors. OpenAPI is browsable through Scalar.
 - **Go services**: Go with Kratos v3, for services outside the Marketplace's own rules; today only notifications. APIs are
@@ -172,4 +175,4 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Compliance**: `/speckit-plan` runs the Constitution Check gate. `/speckit-analyze` flags
   violations in spec, plan and tasks. Code review confirms them before merge.
 
-**Version**: 1.13.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-27
+**Version**: 1.15.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-27

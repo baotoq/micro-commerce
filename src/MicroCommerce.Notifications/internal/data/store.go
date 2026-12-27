@@ -39,7 +39,7 @@ func OpenStore(ctx context.Context, url string) (*Store, error) {
 		// The error could quote the password.
 		return nil, errors.New("DATABASE_URL isn't a PostgreSQL address")
 	}
-	config.ConnConfig.Tracer = otelpgx.NewTracer(otelpgx.WithTrimSQLInSpanName(), otelpgx.WithDisableConnectionDetailsInAttributes())
+	config.ConnConfig.Tracer = otelpgx.NewTracer(otelpgx.WithDisableConnectionDetailsInAttributes())
 	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)

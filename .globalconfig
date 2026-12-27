@@ -1,0 +1,13 @@
+is_global = true
+
+# SonarAnalyzer.CSharp runs SonarCloud's C# rules in the build, where a finding is an error. These are the ones that
+# SonarCloud's profile ("Sonar way comprehensive") turns on and the package leaves off.
+dotnet_diagnostic.S107.severity = warning
+dotnet_diagnostic.S110.severity = warning
+dotnet_diagnostic.S1192.severity = warning
+dotnet_diagnostic.S1479.severity = warning
+dotnet_diagnostic.S2342.severity = warning
+dotnet_diagnostic.S2436.severity = warning
+dotnet_diagnostic.S3776.severity = warning
+dotnet_diagnostic.S6664.severity = warning
+dotnet_diagnostic.S6669.severity = warning

@@ -82,8 +82,8 @@ internal static class KubernetesDeployment
         EndpointReference? telemetry = null;
         k8s.WithDashboard(dashboard => telemetry = dashboard.GetEndpoint("otlp-http"));
 
-        // The registry that Terraform starts next to the cluster. Only `aspire deploy` pushes there: images for
-        // Argo CD come from GHCR (036).
+        // The registry that Terraform starts next to the cluster. Only `aspire deploy` pushes there: Argo CD
+        // deploys deploy/k8s with images from GHCR (036).
 #pragma warning disable ASPIRECOMPUTE003 // Container registries are experimental
         var registry = builder.AddContainerRegistry("registry", "localhost:5001");
         api.WithContainerRegistry(registry);
@@ -113,7 +113,7 @@ internal static class KubernetesDeployment
         .PublishAsKubernetesService(k =>
         {
             AddConfigMap(k, "keycloak-realms", "realms", "/opt/keycloak/data/import", Directory
-                .GetFiles(Path.Combine(appHostDirectory, "Realms"), "*.json")
+                .GetFiles(Path.Combine(appHostDirectory, "../../deploy/k8s/infra/keycloak/realms"), "*.json")
                 .ToDictionary(f => Path.GetFileName(f), File.ReadAllText));
             Container(k).ReadinessProbe = HttpProbe("/health/ready", 9000);
             ExposeOnNode(k, KeycloakNodePort);

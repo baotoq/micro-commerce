@@ -1,0 +1,21 @@
+# Argo CD Image Updater looks for new images every 2 minutes and commits their tags to
+# marketplace/overlays/dev/kustomization.yaml, on the branch the application follows. Argo CD then deploys that commit.
+apiVersion: argocd-image-updater.argoproj.io/v1alpha1
+kind: ImageUpdater
+metadata:
+  name: marketplace
+spec:
+  writeBackConfig:
+    method: git:secret:image-updater-git # deploy/terraform/argocd.tf
+    gitConfig:
+      writeBackTarget: kustomization
+  applicationRefs:
+    - namePattern: marketplace-dev
+      images:
+        # The Deliver workflow tags each image 1.0.<run number>. kustomize.name is the image's name in base/.
+        - alias: api
+          imageName: ghcr.io/baotoq/micro-commerce/apiservice:1.x
+          manifestTargets: { kustomize: { name: api } }
+        - alias: web
+          imageName: ghcr.io/baotoq/micro-commerce/web:1.x
+          manifestTargets: { kustomize: { name: web } }

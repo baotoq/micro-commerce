@@ -5,3 +5,123 @@ root = true
 end_of_line = lf
 indent_style = space
 trim_trailing_whitespace = true
+
+# Migrations are generated.
+[**/Migrations/*.cs]
+dotnet_diagnostic.S1186.severity = none
+dotnet_diagnostic.S1192.severity = none
+dotnet_diagnostic.S4581.severity = none
+
+# What Sonar already found when its rules joined the build. Fix the finding and delete its line; don't add any.
+
+[src/MicroCommerce.ApiService/Features/Buying/BuyerCart.cs]
+dotnet_diagnostic.S3358.severity = none
+dotnet_diagnostic.S3776.severity = none
+
+[src/MicroCommerce.ApiService/Features/Buying/Payments/ReceiveConfirmation.cs]
+dotnet_diagnostic.S1994.severity = none
+
+[src/MicroCommerce.ApiService/Features/Buying/Payments/StartPaymentAttempt.cs]
+dotnet_diagnostic.S1994.severity = none
+dotnet_diagnostic.S3776.severity = none
+
+[src/MicroCommerce.ApiService/Features/Buying/PlaceCheckout.cs]
+dotnet_diagnostic.S107.severity = none
+dotnet_diagnostic.S3358.severity = none
+dotnet_diagnostic.S3776.severity = none
+
+[src/MicroCommerce.ApiService/Features/Buying/Vouchers/MerchantVoucherEndpoints.cs]
+dotnet_diagnostic.S3358.severity = none
+
+[src/MicroCommerce.ApiService/Features/Buying/Vouchers/VoucherUse.cs]
+dotnet_diagnostic.S3358.severity = none
+
+[src/MicroCommerce.ApiService/Features/Catalog/Data/ProductConfiguration.cs]
+dotnet_diagnostic.S3878.severity = none
+
+[src/MicroCommerce.ApiService/Features/Catalog/FlashSales/LiveOffers.cs]
+dotnet_diagnostic.S3776.severity = none
+
+[src/MicroCommerce.ApiService/Features/Catalog/Marketplace/ProductSearch.cs]
+dotnet_diagnostic.S927.severity = none
+
+[src/MicroCommerce.ApiService/Features/Catalog/Moderation/ModerationEndpoints.cs]
+dotnet_diagnostic.S1994.severity = none
+
+[src/MicroCommerce.ApiService/Features/Catalog/ProductImages/UploadImage.cs]
+dotnet_diagnostic.S6667.severity = none
+
+[src/MicroCommerce.ApiService/Features/Catalog/StockReservations.cs]
+dotnet_diagnostic.S3267.severity = none
+
+[src/MicroCommerce.ApiService/Features/Diagnostics/SampleProcessCompletedSubscriber.cs]
+dotnet_diagnostic.S8949.severity = none
+
+[src/MicroCommerce.ApiService/Program.cs]
+dotnet_diagnostic.S1118.severity = none
+dotnet_diagnostic.S1192.severity = none
+
+[src/MicroCommerce.AppHost/AppHost.cs]
+dotnet_diagnostic.S1313.severity = none
+dotnet_diagnostic.S3776.severity = none
+dotnet_diagnostic.S6966.severity = none
+
+[src/MicroCommerce.AppHost/KubernetesDeployment.cs]
+dotnet_diagnostic.S107.severity = none
+dotnet_diagnostic.S1075.severity = none
+dotnet_diagnostic.S8969.severity = none
+
+[src/MicroCommerce.Domain/Buying/Cart.cs]
+dotnet_diagnostic.S2365.severity = none
+
+[src/MicroCommerce.Domain/Buying/Checkout.cs]
+dotnet_diagnostic.S107.severity = none
+dotnet_diagnostic.S2365.severity = none
+
+[src/MicroCommerce.Domain/Buying/Voucher.cs]
+dotnet_diagnostic.S3358.severity = none
+
+[src/MicroCommerce.Domain/Catalog/FlashSale.cs]
+dotnet_diagnostic.S3358.severity = none
+
+[src/MicroCommerce.Domain/Catalog/Product.cs]
+dotnet_diagnostic.S107.severity = none
+dotnet_diagnostic.S2365.severity = none
+
+[src/MicroCommerce.Domain/SharedKernel/DomainRuleViolation.cs]
+dotnet_diagnostic.S3376.severity = none
+
+[src/MicroCommerce.ServiceDefaults/Extensions.cs]
+dotnet_diagnostic.S125.severity = none
+dotnet_diagnostic.S3241.severity = none
+
+[tests/MicroCommerce.E2ETests/CatalogArrange.cs]
+dotnet_diagnostic.S107.severity = none
+
+[tests/MicroCommerce.FunctionalTests/ApiFixture.cs]
+dotnet_diagnostic.S2325.severity = none
+dotnet_diagnostic.S3220.severity = none
+dotnet_diagnostic.S3878.severity = none
+
+[tests/MicroCommerce.FunctionalTests/ClusterStartupTests.cs]
+dotnet_diagnostic.S3220.severity = none
+dotnet_diagnostic.S3878.severity = none
+
+[tests/MicroCommerce.FunctionalTests/DatabaseStartupTests.cs]
+dotnet_diagnostic.S3220.severity = none
+dotnet_diagnostic.S3878.severity = none
+
+[tests/MicroCommerce.FunctionalTests/Features/Catalog/CategoryEndpointsTests.cs]
+dotnet_diagnostic.S2325.severity = none
+
+[tests/MicroCommerce.FunctionalTests/Features/Catalog/FlashSaleTests.cs]
+dotnet_diagnostic.S108.severity = none
+
+[tests/MicroCommerce.FunctionalTests/Features/Catalog/MerchantProductEndpointsTests.cs]
+dotnet_diagnostic.S3878.severity = none
+
+[tests/MicroCommerce.FunctionalTests/Performance/MarketplacePerformanceTests.cs]
+dotnet_diagnostic.S2094.severity = none
+
+[tests/MicroCommerce.IntegrationTests/StartupTests.cs]
+dotnet_diagnostic.S2699.severity = none

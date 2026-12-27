@@ -1,0 +1,17 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dashboard
+spec:
+  replicas: 1
+  template:
+    spec:
+      containers:
+        - name: dashboard
+          image: mcr.microsoft.com/aspire/dashboard:17.0
+          env:
+            - { name: ASPIRE_DASHBOARD_TELEMETRY_OPTOUT, value: "true" }
+          ports:
+            - { name: http, containerPort: 18888 }
+            - { name: otlp-grpc, containerPort: 18889 }
+            - { name: otlp-http, containerPort: 18890 }

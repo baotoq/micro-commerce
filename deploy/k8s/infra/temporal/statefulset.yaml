@@ -1,0 +1,29 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: temporal
+spec:
+  serviceName: temporal
+  replicas: 1
+  template:
+    spec:
+      securityContext:
+        fsGroup: 2000
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: temporal
+          image: temporalio/temporal:1.11.0
+          args: [server, start-dev, --ip, 0.0.0.0, --db-filename, /temporal-data/temporal.db]
+          ports:
+            - { name: grpc, containerPort: 7233 }
+            - { name: ui, containerPort: 8233 }
+          readinessProbe:
+            tcpSocket: { port: grpc }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          volumeMounts:
+            - { name: data, mountPath: /temporal-data }
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: temporal-data

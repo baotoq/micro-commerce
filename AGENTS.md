@@ -5,6 +5,20 @@ is in [CONTEXT.md](CONTEXT.md), and how to run and test the app is in [README.md
 
 ## Pull requests
 
+A pull request stays a draft until it needs nothing but a review.
+
+- Before pushing, run the static analysis for what you changed ([README](README.md#static-analysis)) and the tests.
+  Fix what it finds. Don't add to the lists of old findings, and don't silence a rule without a comment that says why.
+- Open the pull request as a draft. Wait until every check on its last commit has finished, SonarCloud included.
+- Read SonarCloud's findings, also when its quality gate passed: a passed gate can still leave issues. Fix the new ones
+  in the same pull request. If one is wrong, say so in the description.
+- Only then mark it ready and ask for a review. If you push again, wait for the checks again before you ask for a merge.
+
+SonarCloud's open issues for a pull request, without signing in:
+`https://sonarcloud.io/api/issues/search?componentKeys=baotoq_micro-commerce&resolved=false&pullRequest=<number>`
+
+### Screenshots
+
 A pull request that changes what a user sees MUST show screenshots of the changed UI in its description.
 
 - Take them from the running app (`aspire run`), not from a mockup. Cover every changed screen, and the

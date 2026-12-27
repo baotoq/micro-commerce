@@ -12,6 +12,7 @@ engineering rules are in [the constitution](.specify/memory/constitution.md).
 | Aspire CLI | 17.0 | `aspire --version` |
 | Node.js and pnpm | Node 24 or later, pnpm | `node -v && pnpm -v` |
 | Go | 1.27.5 or later (`brew install go`) | `go version` |
+| golangci-lint | 2.16.0 ([install](https://golangci-lint.run/docs/welcome/install/local/)) | `golangci-lint version` |
 | Container runtime | Docker or Podman | `docker info` or `podman info` |
 | Dapr CLI and runtime | 1.19 or later | `dapr --version` |
 
@@ -58,7 +59,7 @@ Then:
   **Add a passkey** to sign in with a fingerprint, face or PIN the next time.
 
 Dev runs keep their containers and data volumes between runs. Keycloak imports the realm only when
-it doesn't have it yet, so after editing `src/MicroCommerce.AppHost/Realms/micro-commerce-realm.json`,
+it doesn't have it yet, so after editing `deploy/k8s/infra/keycloak/realms/micro-commerce-realm.json`,
 delete the Keycloak container and its volume. **Coming from before 029?** The realm now has passkeys turned
 on (and, since 002, the `merchant` user), so delete them once. **Coming from before 019?** The same goes: without the
 notification service's client, no email is sent.
@@ -100,9 +101,13 @@ your emails** it turns off the emails that aren't about money ([019](specs/019-n
 
 ## Run on Kubernetes
 
-The same AppHost also runs on a local [kind](https://kind.sigs.k8s.io/) cluster, where the API scales from 2 to 6 copies
-with load. Git decides what runs there: after a merge to `master`, the Deliver workflow pushes the images to GHCR and the
-generated Helm chart to the `gitops` branch, and [Argo CD](https://argo-cd.readthedocs.io/) in the cluster deploys it.
+The Marketplace also runs on a local [kind](https://kind.sigs.k8s.io/) cluster, where the API scales from 2 to 6 copies
+with load. Its own services are in the namespace `dev`, and what they need, such as PostgreSQL and Keycloak, in `infra`.
+
+Git decides what runs there. [deploy/k8s](deploy/k8s) describes it with [Kustomize](https://kustomize.io/). After a merge
+to `master`, the Deliver workflow pushes the images to GHCR.
+[Argo CD Image Updater](https://argocd-image-updater.readthedocs.io/) in the cluster commits their tags to that folder, and
+[Argo CD](https://argo-cd.readthedocs.io/) deploys it.
 
 It needs Docker, Terraform 1.11 or later and `kubectl`, and the ports `aspire run` uses (5173 and 8080), so stop
 that first.
@@ -113,12 +118,17 @@ terraform -chdir=deploy/terraform apply                      # the cluster, Argo
 terraform -chdir=deploy/terraform output account_passwords   # to sign in
 ```
 
+Image Updater needs a GitHub token and a signing key:
+[set them up once](specs/036-gitops/quickstart.md#scenario-2-let-new-versions-deploy-themselves-us1). Without a token the
+cluster stays on the image tags that are in Git.
+
 Then open <http://localhost:5173>, or Argo CD at <http://localhost:8081>. [The quickstart](specs/036-gitops/quickstart.md)
 shows how to roll back and how to try work that isn't merged with `aspire deploy`. To put load on it, kill copies and see
 what survives, follow [031's quickstart](specs/031-kubernetes-deployment/quickstart.md) from scenario 2.
 `terraform -chdir=deploy/terraform destroy` removes everything.
 
-A Secret added to the AppHost also goes in `deploy/terraform/secrets.tf`; a test fails until it does.
+A setting, image or Secret added to the AppHost also goes in `deploy/k8s` or `deploy/terraform/secrets.tf`; a test fails
+until it does.
 
 The cluster has no ClickHouse, so the Traffic Overview reports itself as unavailable there. The notification service isn't
 there yet either, so the bell stays hidden and nothing is emailed.
@@ -128,13 +138,12 @@ there yet either, so the bell stays hidden and nothing is emailed.
 ```text
 global.json                          # SDK 11.0.101, Microsoft.Testing.Platform runner
 MicroCommerce.slnx
-Directory.Build.props                # nullable, warnings as errors
+Directory.Build.props                # nullable, warnings as errors, Sonar's analyzer
 Directory.Packages.props             # every package version, pinned centrally
 
 src/
 ├── MicroCommerce.AppHost/           # Aspire: postgres, clickhouse, redis, temporal, keycloak, azurite, dapr pubsub, apiservice and notifications + sidecars, mailpit, web
-│   ├── ClickHouse/                  # where ClickHouse finds PostgreSQL; values come from ${ENV}
-│   └── Realms/                      # Keycloak dev realm; passwords are ${ENV} placeholders
+│   └── ClickHouse/                  # where ClickHouse finds PostgreSQL; values come from ${ENV}
 ├── MicroCommerce.ServiceDefaults/   # OpenTelemetry, health checks, service discovery, resilience
 ├── MicroCommerce.Domain/            # aggregates, value objects and typed IDs; references only Vogen
 ├── MicroCommerce.ApiService/
@@ -152,7 +161,13 @@ src/
 └── MicroCommerce.Web/               # React + Vite + TypeScript (pnpm), Tailwind CSS
     └── src/components/              # shared components; ui/ holds shadcn/ui's
 
-deploy/                              # Terraform for the local cluster (kind) with Argo CD, chart rendering, a load generator
+deploy/
+├── k8s/                             # what Argo CD deploys, with Kustomize
+│   ├── infra/                       # namespace infra: PostgreSQL, Redis, Temporal, Keycloak and its realm, storage, dashboard
+│   └── marketplace/                 # base/ with the API and the web app; overlays/dev/ for namespace dev
+├── terraform/                       # the local cluster (kind), Argo CD and the Secrets
+├── web.Dockerfile
+└── load.mjs                         # load generator
 
 tests/
 ├── MicroCommerce.UnitTests/         # no infrastructure
@@ -207,6 +222,26 @@ dark theme.
 
 Never copy API data into a store. A form that saves against a `version` spreads `forForm` into its query, so a
 background read can't change the version below the edits. Tests render with `renderWithQueries` from `src/test`.
+
+## Static analysis
+
+SonarCloud analyses every pull request. Its rules also run locally, so that a finding fails here first:
+
+```bash
+dotnet build MicroCommerce.slnx                        # C#: SonarAnalyzer.CSharp, as errors
+pnpm --dir src/MicroCommerce.Web lint                  # web app: TypeScript, and ESLint with SonarJS
+(cd src/MicroCommerce.Notifications && golangci-lint run)  # Go: linters that match Sonar's rules
+```
+
+What was already there when the rules came in is listed in `.editorconfig`, `src/MicroCommerce.Web/eslint-suppressions.json`
+and `src/MicroCommerce.Notifications/.golangci.yml`. Those lists only get shorter: fix new findings instead of adding them.
+After fixing an old one in the web app, run `pnpm exec eslint . --prune-suppressions` there.
+
+Only SonarCloud finds duplicated code, conditions that never change (S2583), and problems in CSS, HTML, shell scripts,
+Dockerfiles and Kubernetes manifests.
+
+The web app has two TypeScripts: `typescript-7` compiles it, and `typescript` is version 6 for typescript-eslint, which
+doesn't support 7 yet.
 
 ## Tests
 

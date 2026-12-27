@@ -1,11 +1,11 @@
-# Builds what Argo CD deploys (036): the images go to GHCR, and the Helm chart that names them to the gitops
-# branch. The clusters take it from there; nothing here has access to one.
+# Builds the images and pushes them to GHCR (036). Argo CD Image Updater in the cluster finds them and commits their
+# tags to deploy/k8s; nothing here writes to the repository or has access to a cluster.
 name: Deliver
 
 on:
   push:
     branches: [master]
-    paths: ['src/**', 'deploy/render-chart.sh', 'Directory.*.props', 'global.json', '.github/workflows/deliver.yml']
+    paths: ['src/**', 'deploy/web.Dockerfile', 'Directory.*.props', 'global.json', '.github/workflows/deliver.yml']
   workflow_dispatch:
 
 # One at a time and in order, so that an older commit never replaces a newer one.
@@ -16,17 +16,18 @@ permissions: {}
 
 env:
   IMAGES: ghcr.io/${{ github.repository }}
-  TAG: ${{ github.sha }}
+  # Image Updater picks the highest version, so it has to grow with every run.
+  TAG: 1.0.${{ github.run_number }}
 
 jobs:
   deliver:
-    # Only master is deployed, also when started by hand.
+    # Only master is delivered, also when started by hand.
     if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
-      contents: write # the gitops branch
-      packages: write # the images
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -39,10 +40,8 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
 
-      - name: Render the chart
-        run: deploy/render-chart.sh "$RUNNER_TEMP/marketplace" "$IMAGES" "$TAG"
-
       # Both images are built for x64 and Arm, so they also run on an Apple silicon Mac.
+      # Each names its commit in the label org.opencontainers.image.revision; for the API, PublishRepositoryUrl adds it.
       - name: Build and push the API
         run: >
           dotnet publish src/MicroCommerce.ApiService --configuration Release -t:PublishContainer
@@ -50,15 +49,14 @@ jobs:
           -p:ContainerRegistry=ghcr.io
           -p:ContainerRepository="${IMAGES#ghcr.io/}/apiservice"
           -p:ContainerImageTag="$TAG"
+          -p:PublishRepositoryUrl=true
 
       - name: Build and push the web app
         run: |
-          # Aspire generated this Dockerfile with the chart. Its build stage writes static files, so it runs
-          # on the runner's own architecture; only the last stage differs per platform.
-          sed -i 's/^FROM node:/FROM --platform=$BUILDPLATFORM node:/' "$RUNNER_TEMP/marketplace/web.Dockerfile"
           docker buildx build --platform linux/amd64,linux/arm64 --push \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-            --tag "$IMAGES/web:$TAG" --file "$RUNNER_TEMP/marketplace/web.Dockerfile" src/MicroCommerce.Web
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --tag "$IMAGES/web:$TAG" --file deploy/web.Dockerfile src/MicroCommerce.Web
 
       - name: Check that a cluster can pull the images
         run: |
@@ -73,21 +71,3 @@ jobs:
             }
           done
           exit "${private:-0}"
-
-      - name: Update the gitops branch
-        run: |
-          rm "$RUNNER_TEMP/marketplace/web.Dockerfile"
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          if git fetch --depth 1 origin gitops; then
-            git worktree add -B gitops "$RUNNER_TEMP/gitops" FETCH_HEAD
-          else
-            git worktree add --orphan -b gitops "$RUNNER_TEMP/gitops"
-          fi
-          cd "$RUNNER_TEMP/gitops"
-          rm -rf marketplace
-          cp -r "$RUNNER_TEMP/marketplace" marketplace
-          git add --all marketplace
-          git diff --cached --quiet && exit
-          git commit --message "Deploy ${TAG::7}" --message "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$TAG"
-          git push origin gitops

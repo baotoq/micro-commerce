@@ -4,12 +4,23 @@ using System.Text.RegularExpressions;
 namespace MicroCommerce.FunctionalTests;
 
 /// <summary>
-/// The Helm chart that the AppHost publishes (031). Publishing needs no cluster and no container, so this
+/// The Helm chart that the AppHost publishes (031), and that deploy/k8s keeps up with it (036). Publishing needs no cluster and no container, so this
 /// catches an AppHost change that breaks `aspire deploy`. Whether the chart runs is checked by hand (quickstart).
 /// </summary>
 public class KubernetesChartTests : IAsyncLifetime
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
+
+    private static readonly string Deploy = Path.GetFullPath("../../../../../deploy", AppContext.BaseDirectory);
+
+    // Aspire adds these for other languages and for its own service discovery. Nothing here reads them.
+    private static readonly string[] Unused =
+    [
+        "MICRO_COMMERCE_DB_HOST", "MICRO_COMMERCE_DB_PORT", "MICRO_COMMERCE_DB_USERNAME", "MICRO_COMMERCE_DB_PASSWORD",
+        "MICRO_COMMERCE_DB_DATABASENAME", "MICRO_COMMERCE_DB_URI", "MICRO_COMMERCE_DB_JDBCCONNECTIONSTRING",
+        "NODE_ENV", "APISERVICE_HTTP", "APISERVICE_HTTPS", "services__apiservice__http__0",
+        "VITE_OIDC_AUTHORITY", "VITE_OIDC_CLIENT_ID", // Built into the bundle: .env.production.
+    ];
 
     private readonly string _output = Directory.CreateTempSubdirectory("marketplace-chart-").FullName;
 
@@ -81,19 +92,39 @@ public class KubernetesChartTests : IAsyncLifetime
         secrets.Split('\n').Where(l => l.StartsWith("    ")).ShouldAllBe(l => l.EndsWith("\"\""));
     }
 
-    // 036 FR-004: with GitOps, Terraform creates the Secrets that the chart would otherwise bring.
-    [Fact]
-    public void Terraform_creates_every_secret_the_chart_expects()
+    // 036 FR-002: Argo CD deploys deploy/k8s, which is written by hand. These compare it with the chart, so a
+    // change to the AppHost that is missing there fails.
+    [Theory]
+    [InlineData("apiservice", "marketplace/base/api/config.env", "marketplace/overlays/dev/api.env")]
+    [InlineData("web", "marketplace/base/web/config.env")]
+    [InlineData("keycloak", "infra/keycloak/config.env")]
+    public void Kustomize_sets_what_the_AppHost_sets(string component, params string[] files)
     {
-        var expected = Directory.GetFiles(Path.Combine(_output, "templates"), "secrets.yaml", SearchOption.AllDirectories)
-            .Select(File.ReadAllText)
-            .SelectMany(s => Keys(s.Split("stringData:")[1], "^  (\\w+):").Select(key => $"{Keys(s, "^  name: \"(.+)\"").Single()}/{key}"));
+        var expected = Keys(Read($"templates/{component}/config.yaml").Split("\ndata:")[1], @"^  (\w+):").Except(Unused);
 
-        var terraform = File.ReadAllText(Path.GetFullPath("../../../../../deploy/terraform/secrets.tf", AppContext.BaseDirectory));
-        var created = Regex.Matches(terraform, @"^    ([\w-]+-secrets) = \{\r?\n(.*?)^    \}", RegexOptions.Multiline | RegexOptions.Singleline, Timeout)
-            .SelectMany(m => Keys(m.Groups[2].Value, @"^      (\w+)\s+=").Select(key => $"{m.Groups[1].Value}/{key}"));
+        expected.Except(files.SelectMany(f => Keys(ReadDeployed(f), @"^(\w+)="))).ShouldBeEmpty();
+    }
 
-        created.ShouldBe(expected, ignoreOrder: true);
+    [Fact]
+    public void Kustomize_runs_the_images_the_AppHost_runs()
+    {
+        var expected = Directory.GetFiles(Path.Combine(_output, "templates"), "*.yaml", SearchOption.AllDirectories)
+            .SelectMany(f => Keys(File.ReadAllText(f), "image: \"([^{\"]+)\""));
+        var deployed = DeployedYaml().SelectMany(y => Keys(y, "image: (.+:.+)$"));
+
+        expected.Except(deployed).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Terraform_creates_every_secret_the_pods_need()
+    {
+        var terraform = File.ReadAllText(Path.Combine(Deploy, "terraform/secrets.tf"));
+        var keys = Directory.GetFiles(Path.Combine(_output, "templates"), "secrets.yaml", SearchOption.AllDirectories)
+            .SelectMany(f => Keys(File.ReadAllText(f).Split("stringData:")[1], @"^  (\w+):")).Except(Unused);
+        var names = DeployedYaml().SelectMany(y => Keys(y, @"secret(?:Key)?Ref: \{ name: ([\w-]+)"));
+
+        keys.Except(Keys(terraform, @"^ +(\w+)\s+= ")).ShouldBeEmpty();
+        names.Except(Keys(terraform, @"^      ([\w-]+) = \{")).ShouldBeEmpty();
     }
 
     public ValueTask DisposeAsync()
@@ -101,6 +132,11 @@ public class KubernetesChartTests : IAsyncLifetime
         Directory.Delete(_output, recursive: true);
         return ValueTask.CompletedTask;
     }
+
+    private static string ReadDeployed(string file) => File.ReadAllText(Path.Combine(Deploy, "k8s", file));
+
+    private static IEnumerable<string> DeployedYaml() =>
+        Directory.GetFiles(Path.Combine(Deploy, "k8s"), "*.yaml", SearchOption.AllDirectories).Select(File.ReadAllText);
 
     private static IEnumerable<string> Keys(string text, string pattern) =>
         Regex.Matches(text, pattern, RegexOptions.Multiline, Timeout).Select(m => m.Groups[1].Value);
