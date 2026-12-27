@@ -187,6 +187,11 @@ public class TrafficEndpointsTests(ApiFixture App) : TestBase<ApiFixture>
             () => report.ReadAsync(MerchantId.New(), TrafficPeriod.LastDays(7, DateTimeOffset.UtcNow), Ct));
     }
 
+    [Fact]
+    public async Task An_environment_without_clickhouse_reports_the_figures_as_unavailable() =>
+        await Should.ThrowAsync<TrafficUnavailableException>(
+            () => new TrafficReport().ReadAsync(MerchantId.New(), TrafficPeriod.LastDays(7, DateTimeOffset.UtcNow), Ct));
+
     private static Task<HttpResponseMessage> PostViewAsync(HttpClient client, Guid productId, string? searchQuery) =>
         client.PostAsJsonAsync($"/api/marketplace/products/{productId}/views", new { searchQuery }, Ct);
 

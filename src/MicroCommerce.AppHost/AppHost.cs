@@ -1,11 +1,16 @@
 using CommunityToolkit.Aspire.Hosting.Dapr;
 using Microsoft.Extensions.Configuration;
+using MicroCommerce.AppHost;
 
 var builder = DistributedApplication.CreateBuilder(args);
 
 // Integration tests pass --EphemeralResources=true to get throwaway containers
 // instead of reusing the persistent dev containers and their data volumes.
 var ephemeral = builder.Configuration.GetValue<bool>("EphemeralResources");
+
+// `aspire publish` and `aspire deploy` turn this same model into a Helm chart (031). Kubernetes-only
+// settings live in KubernetesDeployment.cs.
+var publishing = builder.ExecutionContext.IsPublishMode;
 
 // Ephemeral runs get random ports unless they also pass --FixedPorts=true:
 // the browser sign-in needs Keycloak on 8080 and the web app on 5173 (see the realm file).
@@ -21,12 +26,7 @@ var operatorPassword = AddSecret("dev-operator-password");
 var merchantPassword = AddSecret("dev-merchant-password");
 var daprAppApiToken = AddSecret("dapr-app-api-token");
 
-var clickhousePassword = AddSecret("clickhouse-password");
-
-// Logical replication feeds ClickHouse (030 research R1). The limit keeps a ClickHouse that is gone for
-// long from filling the disk with WAL: it loses its replication slot instead (R2).
-var postgres = builder.AddPostgres("postgres")
-    .WithArgs("-c", "wal_level=logical", "-c", "max_slot_wal_keep_size=1GB");
+var postgres = builder.AddPostgres("postgres");
 // Plain TCP: the Dapr pub/sub component below doesn't enable TLS, and Redis is only reached locally.
 #pragma warning disable ASPIRECERTIFICATES001 // WithoutHttpsCertificate is experimental
 var redis = builder.AddRedis("redis").WithoutHttpsCertificate();
@@ -41,79 +41,39 @@ var temporal = builder.AddContainer("temporal", "temporalio/temporal", "1.11.0")
 // The persistent volume keeps an imported realm, so delete the volume after editing the realm file.
 // The stable port keeps the token issuer, and so the browser's OIDC session, the same across runs.
 var keycloak = builder.AddKeycloak("keycloak", port: fixedPorts ? 8080 : null)
-    .WithRealmImport("./Realms")
     .WithEnvironment("MC_BUYER_PASSWORD", buyerPassword)
     .WithEnvironment("MC_OPERATOR_PASSWORD", operatorPassword)
     .WithEnvironment("MC_MERCHANT_PASSWORD", merchantPassword);
+if (!publishing) keycloak.WithRealmImport("./Realms"); // A bind mount; the cluster gets a ConfigMap.
 var keycloakIssuer = ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}/realms/micro-commerce");
 
 if (!ephemeral)
 {
-    postgres.WithDataVolume().WithLifetime(ContainerLifetime.Persistent);
-    redis.WithDataVolume().WithLifetime(ContainerLifetime.Persistent);
-    keycloak.WithDataVolume().WithLifetime(ContainerLifetime.Persistent);
+    // The cluster's persistent volumes are matched by name; local volumes keep their generated names.
+    postgres.WithDataVolume(publishing ? "postgres-data" : null).WithLifetime(ContainerLifetime.Persistent);
+    redis.WithDataVolume(publishing ? "redis-data" : null).WithLifetime(ContainerLifetime.Persistent);
+    keycloak.WithDataVolume(publishing ? "keycloak-data" : null).WithLifetime(ContainerLifetime.Persistent);
     temporal.WithArgs("--db-filename", "/temporal-data/temporal.db")
         .WithVolume("temporal-data", "/temporal-data").WithLifetime(ContainerLifetime.Persistent);
 }
 
 var db = postgres.AddDatabase("micro-commerce-db");
 
-// The Traffic Overview's figures (constitution 1.5.0). ClickHouse subscribes to PostgreSQL itself, with the
-// address and credentials below; the API tells it which tables (TrafficReplication).
-var postgresEndpoint = postgres.GetEndpoint("tcp");
-var clickhouse = builder.AddContainer("clickhouse", "clickhouse/clickhouse-server", "26.12.8.12")
-    .WithHttpEndpoint(targetPort: 8123, name: "http")
-    .WithHttpHealthCheck("/ping")
-    .WithBindMount("./ClickHouse/marketplace-postgres.xml", "/etc/clickhouse-server/config.d/marketplace-postgres.xml", isReadOnly: true)
-    .WithBindMount("./ClickHouse/traffic-user.xml", "/etc/clickhouse-server/users.d/traffic-user.xml", isReadOnly: true)
-    .WithEnvironment("CLICKHOUSE_USER", "traffic")
-    .WithEnvironment("CLICKHOUSE_PASSWORD", clickhousePassword)
-    .WithEnvironment("MC_POSTGRES_HOST", postgresEndpoint.Property(EndpointProperty.Host))
-    .WithEnvironment("MC_POSTGRES_PORT", postgresEndpoint.Property(EndpointProperty.Port))
-    .WithEnvironment("MC_POSTGRES_DATABASE", db.Resource.DatabaseName)
-    .WithEnvironment("MC_POSTGRES_USER", "postgres")
-    .WithEnvironment("MC_POSTGRES_PASSWORD", postgres.Resource.PasswordParameter);
-if (!ephemeral)
-{
-    clickhouse.WithVolume("clickhouse-data", "/var/lib/clickhouse").WithLifetime(ContainerLifetime.Persistent);
-}
-
-var clickhouseHttp = clickhouse.GetEndpoint("http");
-
 // Product images (constitution 1.1.0): Azure Blob Storage, run locally as the Azurite emulator.
 // Persistent like the other resources, unless this is an ephemeral (test) run.
-var storage = builder.AddAzureStorage("storage").RunAsEmulator(emulator =>
-{
-    // Newer than Aspire's default: an older Azurite rejects the Blob SDK's API version.
-    emulator.WithImageTag("3.38.0");
-    if (!ephemeral)
+IResourceBuilder<IResourceWithConnectionString> blobs = publishing
+    ? builder.AddClusterStorage("storage", "blobs")
+    : builder.AddAzureStorage("storage").RunAsEmulator(emulator =>
     {
-        emulator.WithDataVolume().WithLifetime(ContainerLifetime.Persistent);
-    }
-});
-var blobs = storage.AddBlobs("blobs");
-
-// Registers the lifecycle hook that starts each sidecar with the Dapr CLI (`dapr init --slim`).
-builder.AddDapr();
-
-// Dapr pub/sub on Aspire's own Redis, which requires a password (research R6, spike T011(b)).
-// AddDaprPubSub would generate an in-memory component and drop the metadata, so the component
-// type is named explicitly. Both values reach daprd through the toolkit's environment secret store,
-// never through a file.
-var redisEndpoint = redis.GetEndpoint("tcp");
-var pubsub = builder.AddDaprComponent("pubsub", "pubsub.redis")
-    .WithMetadata("redisHost", ReferenceExpression.Create($"{redisEndpoint.Property(EndpointProperty.Host)}:{redisEndpoint.Property(EndpointProperty.Port)}"))
-    .WithMetadata("redisPassword", redis.Resource.PasswordParameter!);
+        // Newer than Aspire's default: an older Azurite rejects the Blob SDK's API version.
+        emulator.WithImageTag("3.38.0");
+        if (!ephemeral)
+        {
+            emulator.WithDataVolume().WithLifetime(ContainerLifetime.Persistent);
+        }
+    }).AddBlobs("blobs");
 
 var api = builder.AddDotnetProject("apiservice", "../MicroCommerce.ApiService/MicroCommerce.ApiService.csproj")
-    .WithDaprSidecar(sidecar => sidecar
-        // Only pub/sub is used. With the addresses left at their defaults, daprd waits for a placement and a
-        // scheduler service that `dapr init --slim` doesn't start, and never reports healthy.
-        .WithOptions(new DaprSidecarOptions { AppId = "apiservice", PlacementHostAddress = "", SchedulerHostAddress = "" })
-        // The sidecar resource has no WithEnvironment; the toolkit copies environment callbacks
-        // from it onto the daprd process. daprd then sends the token as the dapr-api-token header.
-        .WithAnnotation(new EnvironmentCallbackAnnotation(c => c.EnvironmentVariables["APP_API_TOKEN"] = daprAppApiToken.Resource))
-        .WithReference(pubsub))
     .WithEnvironment("APP_API_TOKEN", daprAppApiToken)
     .WithExternalHttpEndpoints()
     // Over plain HTTP, so the check doesn't depend on the machine trusting the ASP.NET dev certificate.
@@ -122,15 +82,46 @@ var api = builder.AddDotnetProject("apiservice", "../MicroCommerce.ApiService/Mi
     .WaitFor(db)
     .WithReference(blobs)
     .WaitFor(blobs)
-    // No WaitFor: the API starts without ClickHouse and keeps trying to reach it.
-    .WithEnvironment("ConnectionStrings__clickhouse", ReferenceExpression.Create(
-        $"Host={clickhouseHttp.Property(EndpointProperty.Host)};Port={clickhouseHttp.Property(EndpointProperty.Port)};Username=traffic;Password={clickhousePassword};Timeout=5"))
     .WaitFor(redis)
     .WithEnvironment("Temporal__Address", temporal.GetEndpoint("grpc").Property(EndpointProperty.HostAndPort))
     .WithEnvironment("Temporal__Namespace", "default")
     .WaitFor(temporal)
     .WithEnvironment("Authentication__Schemes__Bearer__Authority", keycloakIssuer)
     .WaitFor(keycloak);
+
+// The Traffic Overview's figures (constitution 1.6.0). ClickHouse subscribes to PostgreSQL itself, with the
+// address and credentials below; the API tells it which tables (TrafficReplication). Local runs only: the
+// bind mounts can't be published, and without ClickHouse only the Traffic Overview is unavailable.
+if (!publishing)
+{
+    // Logical replication feeds ClickHouse (030 research R1). The limit keeps a ClickHouse that is gone for
+    // long from filling the disk with WAL: it loses its replication slot instead (R2).
+    postgres.WithArgs("-c", "wal_level=logical", "-c", "max_slot_wal_keep_size=1GB");
+
+    var clickhousePassword = AddSecret("clickhouse-password");
+    var postgresEndpoint = postgres.GetEndpoint("tcp");
+    var clickhouse = builder.AddContainer("clickhouse", "clickhouse/clickhouse-server", "26.12.8.12")
+        .WithHttpEndpoint(targetPort: 8123, name: "http")
+        .WithHttpHealthCheck("/ping")
+        .WithBindMount("./ClickHouse/marketplace-postgres.xml", "/etc/clickhouse-server/config.d/marketplace-postgres.xml", isReadOnly: true)
+        .WithBindMount("./ClickHouse/traffic-user.xml", "/etc/clickhouse-server/users.d/traffic-user.xml", isReadOnly: true)
+        .WithEnvironment("CLICKHOUSE_USER", "traffic")
+        .WithEnvironment("CLICKHOUSE_PASSWORD", clickhousePassword)
+        .WithEnvironment("MC_POSTGRES_HOST", postgresEndpoint.Property(EndpointProperty.Host))
+        .WithEnvironment("MC_POSTGRES_PORT", postgresEndpoint.Property(EndpointProperty.Port))
+        .WithEnvironment("MC_POSTGRES_DATABASE", db.Resource.DatabaseName)
+        .WithEnvironment("MC_POSTGRES_USER", "postgres")
+        .WithEnvironment("MC_POSTGRES_PASSWORD", postgres.Resource.PasswordParameter);
+    if (!ephemeral)
+    {
+        clickhouse.WithVolume("clickhouse-data", "/var/lib/clickhouse").WithLifetime(ContainerLifetime.Persistent);
+    }
+
+    // No WaitFor: the API starts without ClickHouse and keeps trying to reach it.
+    var clickhouseHttp = clickhouse.GetEndpoint("http");
+    api.WithEnvironment("ConnectionStrings__clickhouse", ReferenceExpression.Create(
+        $"Host={clickhouseHttp.Property(EndpointProperty.Host)};Port={clickhouseHttp.Property(EndpointProperty.Port)};Username=traffic;Password={clickhousePassword};Timeout=5"));
+}
 
 var web = builder.AddViteApp("web", "../MicroCommerce.Web")
     .WithPnpm()
@@ -165,6 +156,34 @@ if (webPort is { } port)
 else if (fixedPorts)
 {
     web.WithEndpoint("http", e => e.Port = 5173);
+}
+
+if (publishing)
+{
+    builder.AddMarketplaceKubernetes(api, web, postgres, redis, temporal, keycloak, db.Resource.DatabaseName);
+}
+else
+{
+    // Registers the lifecycle hook that starts each sidecar with the Dapr CLI (`dapr init --slim`).
+    builder.AddDapr();
+
+    // Dapr pub/sub on Aspire's own Redis, which requires a password (research R6, spike T011(b)).
+    // AddDaprPubSub would generate an in-memory component and drop the metadata, so the component
+    // type is named explicitly. Both values reach daprd through the toolkit's environment secret store,
+    // never through a file.
+    var redisEndpoint = redis.GetEndpoint("tcp");
+    var pubsub = builder.AddDaprComponent("pubsub", "pubsub.redis")
+        .WithMetadata("redisHost", ReferenceExpression.Create($"{redisEndpoint.Property(EndpointProperty.Host)}:{redisEndpoint.Property(EndpointProperty.Port)}"))
+        .WithMetadata("redisPassword", redis.Resource.PasswordParameter!);
+
+    api.WithDaprSidecar(sidecar => sidecar
+        // Only pub/sub is used. With the addresses left at their defaults, daprd waits for a placement and a
+        // scheduler service that `dapr init --slim` doesn't start, and never reports healthy.
+        .WithOptions(new DaprSidecarOptions { AppId = "apiservice", PlacementHostAddress = "", SchedulerHostAddress = "" })
+        // The sidecar resource has no WithEnvironment; the toolkit copies environment callbacks
+        // from it onto the daprd process. daprd then sends the token as the dapr-api-token header.
+        .WithAnnotation(new EnvironmentCallbackAnnotation(c => c.EnvironmentVariables["APP_API_TOKEN"] = daprAppApiToken.Resource))
+        .WithReference(pubsub));
 }
 
 builder.Build().Run();

@@ -5,7 +5,7 @@
 ## Setup
 
 - [X] T001 Try `MaterializedPostgreSQL` through restarts and a lost volume (research R1)
-- [X] T002 Amend the constitution to 1.5.0 and add the glossary terms
+- [X] T002 Amend the constitution to 1.6.0 and add the glossary terms
 - [X] T003 Add `ClickHouse.Driver`, the `clickhouse` resource and logical replication to the AppHost
 
 ## User Story 1: views over time

@@ -5,7 +5,7 @@ using MicroCommerce.ApiService.Infrastructure.Data;
 namespace MicroCommerce.ApiService.Features.Traffic;
 
 /// <summary>
-/// Development only: once the migrations have created the Traffic tables, has ClickHouse subscribe to
+/// Only where the API applies migrations and has ClickHouse: once the migrations have created the Traffic tables, has ClickHouse subscribe to
 /// them through PostgreSQL's logical replication (CDC, 030 research R1). It keeps retrying in the
 /// background, so the API runs without ClickHouse (FR-009). ClickHouse finds PostgreSQL through the
 /// <c>marketplace_postgres</c> named collection in its own configuration, so no credentials pass through here.

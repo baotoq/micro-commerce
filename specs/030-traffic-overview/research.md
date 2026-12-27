@@ -53,8 +53,10 @@ has `(searched_at, id)`.
 
 - The AppHost gives ClickHouse the PostgreSQL address and credentials as a *named collection* filled from
   environment variables. They never pass through the API or a SQL statement.
-- The API creates the replicated database after its migrations, in Development only and with retries, like
-  `DatabaseMigrator`. The tables must exist first.
+- The API creates the replicated database after its migrations, where it applies them itself and with
+  retries, like `DatabaseMigrator`. The tables must exist first.
+- The local Kubernetes cluster (031) has no ClickHouse, because Aspire can't publish the bind mounts that
+  configure it. Views and searches are still recorded there; the Traffic Overview answers 503.
 - ClickHouse is not part of the API's `/health`: without it, only the Traffic Overview is unavailable (FR-009).
 
 ## R6. Client and chart libraries

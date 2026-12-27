@@ -33,11 +33,10 @@ builder.AddNpgsqlDbContext<CatalogDbContext>("micro-commerce-db",
 builder.AddNpgsqlDbContext<TrafficDbContext>("micro-commerce-db",
     configureDbContextOptions: o => o.UseNpgsql(TrafficDbContext.ConfigureNpgsql));
 
-// ClickHouse's copy of the Traffic tables (constitution 1.5.0). Not a health check: without it, only the
-// Traffic Overview is unavailable (030 research R5).
-builder.Services.AddSingleton<IClickHouseClient>(sp => new ClickHouseClient(
-    sp.GetRequiredService<IConfiguration>().GetConnectionString("clickhouse")
-        ?? throw new InvalidOperationException("The clickhouse connection string is missing.")));
+// ClickHouse's copy of the Traffic tables (constitution 1.6.0). Optional and not a health check: without it,
+// only the Traffic Overview is unavailable (030 research R5). The local cluster (031) has none.
+var clickHouse = builder.Configuration.GetConnectionString("clickhouse");
+if (clickHouse is not null) builder.Services.AddSingleton<IClickHouseClient>(_ => new ClickHouseClient(clickHouse));
 builder.Services.AddSingleton<TrafficReport>();
 
 // Product images in Azure Blob Storage, Azurite locally (constitution 1.1.0, research R7).
@@ -46,11 +45,12 @@ builder.Services.AddSingleton<MicroCommerce.ApiService.Features.Catalog.ProductI
     MicroCommerce.ApiService.Features.Catalog.ProductImages.BlobProductImageStore>();
 
 // Development brings the schema up to date itself, retrying until PostgreSQL is reachable (FR-004).
-if (builder.Environment.IsDevelopment())
+// So does the local cluster (031), where several copies may do it at once.
+if (builder.Configuration.GetValue("Database:MigrateOnStartup", builder.Environment.IsDevelopment()))
 {
     builder.Services.AddSingleton<DatabaseMigrationStatus>();
     builder.Services.AddHostedService<DatabaseMigrator>();
-    builder.Services.AddHostedService<TrafficReplication>();
+    if (clickHouse is not null) builder.Services.AddHostedService<TrafficReplication>();
     builder.Services.AddHealthChecks().AddCheck<DatabaseMigrationHealthCheck>("database-migrations");
 }
 

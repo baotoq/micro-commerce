@@ -15,14 +15,15 @@ public sealed record TrafficFigures(
     IReadOnlyList<(ProductId ProductId, long Views)> TopProducts,
     IReadOnlyList<KeywordTraffic> TopKeywords);
 
-/// <summary>The figures can't be read now: ClickHouse is unreachable or has no copy of the tables yet.</summary>
-public sealed class TrafficUnavailableException(Exception inner) : Exception("The Traffic Overview's figures can't be read.", inner);
+/// <summary>The figures can't be read now: ClickHouse isn't configured, is unreachable or has no copy of the tables yet.</summary>
+public sealed class TrafficUnavailableException(Exception? inner = null) : Exception("The Traffic Overview's figures can't be read.", inner);
 
 /// <summary>
 /// Reads one Merchant's figures from ClickHouse's copy of the Traffic tables. The
 /// MaterializedPostgreSQL engine applies FINAL itself, so a row delivered twice counts once.
+/// An environment without ClickHouse has no client.
 /// </summary>
-public sealed class TrafficReport(IClickHouseClient clickHouse)
+public sealed class TrafficReport(IClickHouseClient? clickHouse = null)
 {
     public const int Top = 10;
 
@@ -71,6 +72,8 @@ public sealed class TrafficReport(IClickHouseClient clickHouse)
     /// <summary>Views by day cover the period and the one before it; the rest covers the period only.</summary>
     public async Task<TrafficFigures> ReadAsync(MerchantId merchantId, TrafficPeriod period, CancellationToken ct)
     {
+        if (clickHouse is null) throw new TrafficUnavailableException();
+
         try
         {
             var viewsByDay = QueryAsync(ViewsByDay, merchantId, period.Previous.Start, period.End,
@@ -99,7 +102,7 @@ public sealed class TrafficReport(IClickHouseClient clickHouse)
             new ClickHouseDbParameter { ParameterName = "from", Value = from.ToUnixTimeMilliseconds() },
             new ClickHouseDbParameter { ParameterName = "to", Value = to.ToUnixTimeMilliseconds() },
         };
-        await using var reader = await clickHouse.ExecuteReaderAsync(sql, parameters, cancellationToken: ct);
+        await using var reader = await clickHouse!.ExecuteReaderAsync(sql, parameters, cancellationToken: ct);
         var rows = new List<T>();
         while (await reader.ReadAsync(ct)) rows.Add(read(reader));
         return rows;

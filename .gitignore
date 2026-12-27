@@ -250,3 +250,6 @@ test-results/
 qa/evidence/
 .claude/scheduled_tasks.lock
 .superpowers/
+
+# `aspire deploy` writes the chart here, with the generated secrets in plain text
+aspire-output/
