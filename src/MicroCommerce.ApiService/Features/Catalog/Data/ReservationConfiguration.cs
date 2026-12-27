@@ -18,7 +18,9 @@ internal sealed class ReservationConfiguration : IEntityTypeConfiguration<Reserv
         builder.Property(r => r.State).HasColumnName("state").HasConversion<string>().HasMaxLength(16);
         builder.Property(r => r.HoldUntil).HasColumnName("hold_until");
 
-        // Every Availability read sums a Variant's active Reservations; released ones only pile up.
+        // Every Availability read sums a Variant's active Reservations; ended ones only pile up.
         builder.HasIndex(r => r.VariantId).HasFilter("state = 'Reserved'").HasDatabaseName("ix_reservations_variant_id_reserved");
+        // What a Flash Sale sold includes the paid ones, which the index above leaves out.
+        builder.HasIndex(r => new { r.FlashSaleId, r.VariantId }).HasFilter("flash_sale_id IS NOT NULL").HasDatabaseName("ix_reservations_flash_sale_id_variant_id");
     }
 }

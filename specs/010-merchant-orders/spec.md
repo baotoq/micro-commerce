@@ -48,13 +48,13 @@ The Merchant packs the Order and marks it Shipped.
 
 **Why this priority**: It is the Merchant's side of the sale.
 
-**Independent Test**: Mark an Order Shipped. Confirm its status for both sides, that stock dropped
-by the quantities and that it can no longer be cancelled.
+**Independent Test**: Mark an Order Shipped. Confirm its status for both sides, that stock did
+not change and that it can no longer be cancelled.
 
 **Acceptance Scenarios**:
 
-1. **Given** an Order To Ship, **When** its Merchant marks it Shipped, **Then** it is Shipped, its
-   Reservations are consumed and the Buyer sees when it shipped.
+1. **Given** an Order To Ship, **When** its Merchant marks it Shipped, **Then** it is Shipped
+   and the Buyer sees when it shipped.
 2. **Given** a Shipped or Cancelled Order, **When** the Merchant marks it Shipped, **Then** nothing
    changes for the first and it is refused for the second.
 3. **Given** a Suspended Merchant with an Order To Ship, **When** it ships it, **Then** that works.
@@ -74,7 +74,7 @@ including its Shipping Fee, its stock available again, and the other Order unaff
 **Acceptance Scenarios**:
 
 1. **Given** an Order To Ship, **When** the Buyer cancels it, **Then** it is Cancelled, its Order
-   line total and Shipping Fee are refunded and its Reservations released.
+   line total and Shipping Fee are refunded and its units are back in stock.
 2. **Given** an Order To Ship, **When** the Merchant cancels it with a reason, **Then** the same
    happens and the Buyer sees the reason.
 3. **Given** a Shipped Order, **When** either side tries to cancel, **Then** it is refused.
@@ -121,14 +121,14 @@ Marketplace meanwhile, and confirm it is Cancelled and refunded once.
   separate amount and the Delivery Address.
 - **FR-003**: Order status MUST follow the glossary. This feature covers To Ship, Shipped and
   Cancelled.
-- **FR-004**: The owning Merchant MUST be able to mark an Order To Ship as Shipped, which consumes
-  its Reservations.
+- **FR-004**: The owning Merchant MUST be able to mark an Order To Ship as Shipped. Its units
+  already left stock when the Checkout was Paid (007).
 - **FR-005**: The Buyer and the owning Merchant MUST be able to cancel an Order while it is To Ship
   and at no other time. A Merchant MUST give a reason of at most 500 characters.
 - **FR-006**: An Order MUST be Cancelled automatically if it is not Shipped within 3 days of
   becoming To Ship. The length MUST be configurable, and this MUST survive restarts.
 - **FR-007**: Cancelling MUST refund the Order line total and the Shipping Fee in full, exactly
-  once, and release the Order's Reservations.
+  once, and put the Order's units back into stock exactly once.
 - **FR-008**: Orders of the same Checkout MUST be shipped and cancelled independently.
 - **FR-009**: Of competing changes to one Order, exactly one MUST succeed.
 - **FR-010**: Buyers MUST see only their own Orders, and a Merchant only its own. Anything else is

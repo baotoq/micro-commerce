@@ -26,12 +26,12 @@ it is Paid.
 **Why this priority**: Without it no sale ever completes.
 
 **Independent Test**: Place a Checkout, approve the Payment, and confirm the Checkout is Paid, does
-not expire when the window closes, and keeps its stock reserved.
+not expire when the window closes, and its units left stock.
 
 **Acceptance Scenarios**:
 
 1. **Given** a Checkout Awaiting Payment, **When** the Buyer pays and the provider confirms,
-   **Then** the Checkout becomes Paid and its Reservations no longer lapse.
+   **Then** the Checkout becomes Paid and its Reservations are consumed.
 2. **Given** a Buyer who closes the browser right after approving, **When** the provider confirms,
    **Then** the Checkout still becomes Paid.
 3. **Given** a Paid Checkout, **When** the Buyer tries to pay again, **Then** it is refused.
@@ -106,8 +106,8 @@ Confirm it stays Expired and exactly one Refund of the full amount is made.
   Awaiting Payment and its window is open.
 - **FR-002**: A Payment MUST be for the Checkout's exact total, covering all of its Merchants.
 - **FR-003**: At most one attempt MUST count as successful for a Checkout.
-- **FR-004**: A confirmed attempt MUST make the Checkout Paid, stop its expiry and confirm its
-  Reservations.
+- **FR-004**: A confirmed attempt MUST make the Checkout Paid, stop its expiry and consume its
+  Reservations (007).
 - **FR-005**: A failed or abandoned attempt MUST leave the Checkout Awaiting Payment, without
   extending the window.
 - **FR-006**: Payment MUST depend on the provider's confirmation only, never on what the Buyer's

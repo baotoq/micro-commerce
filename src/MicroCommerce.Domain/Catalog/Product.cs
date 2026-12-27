@@ -74,6 +74,18 @@ public sealed class Product : AggregateRoot<ProductId>
         Version++;
     }
 
+    /// <summary>
+    /// Sold units leave stock (007 FR-008), whatever the Product's status now. It bumps the version, so a Merchant
+    /// who read the old stock can't save it back. A Variant that was edited away has no stock to lower.
+    /// </summary>
+    public void DeductStock(VariantId variantId, int quantity)
+    {
+        if (quantity <= 0) throw new DomainRuleViolation("The quantity sold must be above 0");
+        if (_variants.SingleOrDefault(v => v.Id == variantId) is not { } variant) return;
+        variant.Deduct(quantity);
+        Version++;
+    }
+
     public const int MaxImages = 9;
 
     /// <summary>Appends an image; the first image is the cover (FR-020, FR-021).</summary>

@@ -46,19 +46,41 @@ public sealed class Reservation
         };
     }
 
-    /// <summary>Frees the stock. Repeating it changes nothing.</summary>
-    public void Release() => State = ReservationState.Released;
+    /// <summary>Frees the stock. Changes nothing once the Reservation has ended (007 FR-009).</summary>
+    public void Release()
+    {
+        if (State == ReservationState.Reserved) State = ReservationState.Released;
+    }
+
+    /// <summary>
+    /// Its Checkout was Paid, so the units leave stock. True only the first time, so that they leave it once.
+    /// It works past the deadline too: a payment made in time counts, however late it is handled.
+    /// </summary>
+    public bool Consume()
+    {
+        if (State != ReservationState.Reserved) return false;
+        State = ReservationState.Consumed;
+        return true;
+    }
 
     /// <summary>The Reservations that count against Availability at <paramref name="now"/>.</summary>
     public static Expression<Func<Reservation, bool>> ActiveAt(DateTimeOffset now) =>
         r => r.State == ReservationState.Reserved && r.HoldUntil > now;
+
+    /// <summary>
+    /// The Reservations whose units count as sold at <paramref name="now"/>, which is what a Flash Sale counts:
+    /// the active ones and those that were paid for (022 FR-011).
+    /// </summary>
+    public static Expression<Func<Reservation, bool>> SoldAt(DateTimeOffset now) =>
+        r => r.State == ReservationState.Consumed || (r.State == ReservationState.Reserved && r.HoldUntil > now);
 }
 
-/// <summary>Reserved → Released.</summary>
+/// <summary>Reserved → Released, or Consumed once its Checkout is Paid.</summary>
 public enum ReservationState
 {
     Reserved,
     Released,
+    Consumed,
 }
 
 public static class Availability
