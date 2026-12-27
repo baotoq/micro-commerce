@@ -5,7 +5,7 @@ import { WebVitalsInstrumentation } from '@opentelemetry/browser-instrumentation
 import { startBrowserSdk } from '@opentelemetry/browser-sdk'
 
 /** Query strings hold what visitors search for and Keycloak's sign-in codes, so none of them leaves the browser. */
-export const withoutQuery = (url: string) => url.replace(/[?#].*$/s, '')
+export const withoutQuery = (url: string) => url.replace(/[?#].*/s, '')
 
 /** Groups addresses that differ only in their IDs. */
 export const template = (path: string) => path.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, '{id}')

@@ -48,11 +48,10 @@ public class KubernetesChartTests : IAsyncLifetime
     [Fact]
     public void The_browsers_telemetry_reaches_the_dashboard()
     {
-        // The address in KubernetesDeployment.cs is written out, so a renamed or moved dashboard shows here.
         var dashboard = Read("templates/k8s-dashboard/service.yaml");
         dashboard.ShouldContain("name: \"k8s-dashboard-service\"");
         dashboard.ShouldContain("port: 18890");
-        Read("values.yaml").ShouldContain("http://k8s-dashboard-service:18890");
+        Read("values.yaml").ShouldContain("k8s-dashboard-service:18890");
     }
 
     // FR-009

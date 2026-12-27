@@ -79,6 +79,8 @@ internal static class KubernetesDeployment
     {
         var k8s = builder.AddKubernetesEnvironment("k8s")
             .WithHelm(helm => helm.WithNamespace("marketplace").WithReleaseName("marketplace").WithChartName("marketplace"));
+        EndpointReference? telemetry = null;
+        k8s.WithDashboard(dashboard => telemetry = dashboard.GetEndpoint("otlp-http"));
 
         // The registry that deploy/cluster.sh starts next to the cluster.
 #pragma warning disable ASPIRECOMPUTE003 // Container registries are experimental
@@ -99,7 +101,7 @@ internal static class KubernetesDeployment
 
         ConfigureKeycloak(keycloak.WithPersistentVolume(k8s.AddPersistentVolume("keycloak-data").WithCapacity("1Gi")), builder.AppHostDirectory);
         ConfigureApi(api);
-        ConfigureWeb(web, api);
+        ConfigureWeb(web, api, telemetry!);
     }
 
     private static void ConfigureKeycloak(IResourceBuilder<KeycloakResource> keycloak, string appHostDirectory) => keycloak
@@ -158,7 +160,8 @@ internal static class KubernetesDeployment
             });
         });
 
-    private static void ConfigureWeb(IResourceBuilder<ViteAppResource> web, IResourceBuilder<DotnetProjectResource> api) => web
+    private static void ConfigureWeb(
+        IResourceBuilder<ViteAppResource> web, IResourceBuilder<DotnetProjectResource> api, EndpointReference telemetry) => web
         .PublishAsStaticWebsite("/api", api)
         // The home page shows whether the API is up. Vite's dev server proxies this path too.
         .WithEnvironment("REVERSEPROXY__ROUTES__health__CLUSTERID", "api")
@@ -168,7 +171,7 @@ internal static class KubernetesDeployment
         .WithEnvironment("REVERSEPROXY__ROUTES__otlp__MATCH__PATH", "/otlp/{**path}")
         .WithEnvironment("REVERSEPROXY__ROUTES__otlp__MATCH__METHODS__0", "POST")
         .WithEnvironment("REVERSEPROXY__ROUTES__otlp__TRANSFORMS__0__PathRemovePrefix", "/otlp")
-        .WithEnvironment("REVERSEPROXY__CLUSTERS__otlp__DESTINATIONS__dashboard__ADDRESS", "http://k8s-dashboard-service:18890")
+        .WithEnvironment("REVERSEPROXY__CLUSTERS__otlp__DESTINATIONS__dashboard__ADDRESS", telemetry)
         // The static file server has no fallback for client-side routes such as /products/{id}, so every
         // path without a file is proxied back to it as index.html.
         .WithEnvironment("REVERSEPROXY__ROUTES__spa__CLUSTERID", "spa")
