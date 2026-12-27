@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/client"
 
 	"github.com/baotoq/micro-commerce/notifications/internal/biz"
@@ -76,8 +78,9 @@ func TestAnEventOfAKindWithoutEmailIsNotEmailed(t *testing.T) {
 	deliver(t, "checkout-expired", buyer, "e1", paid())
 
 	n := only(t, buyer.token(t))
-	if _, err := temporal.DescribeWorkflowExecution(t.Context(), "notification-email-"+n.ID, ""); err == nil {
-		t.Error("an email was started")
+	var missing *serviceerror.NotFound
+	if _, err := temporal.DescribeWorkflow(t.Context(), "notification-email-"+n.ID, ""); !errors.As(err, &missing) {
+		t.Errorf("an email was started, or: %v", err)
 	}
 }
 
