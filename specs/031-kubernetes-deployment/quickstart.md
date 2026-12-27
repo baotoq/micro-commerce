@@ -2,14 +2,18 @@
 
 **Feature**: [spec.md](spec.md) | **Results so far**: [research.md, R8](research.md)
 
+**Since 036**, Terraform creates the cluster and Argo CD deploys to it: see [its quickstart](../036-gitops/quickstart.md).
+Scenarios 2 and 3 work on both. Scenario 1 is for deploying from your machine.
+
 ## Prerequisites
 
-The README's, plus `kubectl`, `kind` and Helm 4. Stop `aspire run` first: both use ports 5173 and 8080.
+The README's, plus `kubectl`, Terraform and Helm 4. Stop `aspire run` first: both use ports 5173 and 8080.
 
 ## Scenario 1: Deploy (US1)
 
 ```bash
-deploy/cluster.sh
+terraform -chdir=deploy/terraform init
+terraform -chdir=deploy/terraform apply -var gitops=false
 aspire deploy
 kubectl config set-context --current --namespace marketplace
 kubectl get pods --watch
@@ -58,5 +62,5 @@ and `{"delaySeconds": 30}`, kill every API copy, and read it back. `completedAt`
 ## Remove everything
 
 ```bash
-deploy/cluster.sh delete
+terraform -chdir=deploy/terraform destroy
 ```

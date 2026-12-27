@@ -253,3 +253,12 @@ qa/evidence/
 
 # `aspire deploy` writes the chart here, with the generated secrets in plain text
 aspire-output/
+
+# Terraform. The state holds the cluster's passwords. The lock file is committed.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*_override.tf
+# The kubeconfig that the kind provider writes, with an administrator key.
+deploy/terraform/*-config

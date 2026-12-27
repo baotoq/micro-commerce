@@ -88,17 +88,25 @@ reload.
 
 ## Run on Kubernetes
 
-The same AppHost deploys to a local [kind](https://kind.sigs.k8s.io/) cluster, where the API scales from
-2 to 6 copies with load. It needs Docker, `kubectl`, `kind` and Helm 4, and the ports `aspire run` uses
-(5173 and 8080), so stop that first.
+The same AppHost also runs on a local [kind](https://kind.sigs.k8s.io/) cluster, where the API scales from 2 to 6 copies
+with load. Git decides what runs there: after a merge to `master`, the Deliver workflow pushes the images to GHCR and the
+generated Helm chart to the `gitops` branch, and [Argo CD](https://argo-cd.readthedocs.io/) in the cluster deploys it.
+
+It needs Docker, Terraform 1.11 or later and `kubectl`, and the ports `aspire run` uses (5173 and 8080), so stop
+that first.
 
 ```bash
-deploy/cluster.sh          # three nodes, an image registry and metrics-server
-aspire deploy              # builds the images, generates the Helm chart and installs it
+terraform -chdir=deploy/terraform init
+terraform -chdir=deploy/terraform apply                      # the cluster, Argo CD and the Marketplace
+terraform -chdir=deploy/terraform output account_passwords   # to sign in
 ```
 
-Then open <http://localhost:5173>. To put load on it, kill copies and see what survives, follow
-[the quickstart](specs/031-kubernetes-deployment/quickstart.md). `deploy/cluster.sh delete` removes everything.
+Then open <http://localhost:5173>, or Argo CD at <http://localhost:8081>. [The quickstart](specs/036-gitops/quickstart.md)
+shows how to roll back and how to try work that isn't merged with `aspire deploy`. To put load on it, kill copies and see
+what survives, follow [031's quickstart](specs/031-kubernetes-deployment/quickstart.md) from scenario 2.
+`terraform -chdir=deploy/terraform destroy` removes everything.
+
+A Secret added to the AppHost also goes in `deploy/terraform/secrets.tf`; a test fails until it does.
 
 The cluster has no ClickHouse, so the Traffic Overview reports itself as unavailable there.
 
@@ -127,7 +135,7 @@ src/
 └── MicroCommerce.Web/               # React + Vite + TypeScript (pnpm), Tailwind CSS
     └── src/components/              # shared components; ui/ holds shadcn/ui's
 
-deploy/                              # local Kubernetes cluster (kind) and a load generator
+deploy/                              # Terraform for the local cluster (kind) with Argo CD, chart rendering, a load generator
 
 tests/
 ├── MicroCommerce.UnitTests/         # no infrastructure
