@@ -19,7 +19,7 @@ public class MarketplaceFixture : IAsyncLifetime
     public const int WebPort = 5174;
 
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromMinutes(5);
-    private static readonly string[] Resources = ["apiservice", "keycloak", "temporal", "web", "notifications"];
+    private static readonly string[] Resources = ["apiservice", "keycloak", "temporal", "web", "notifications", "mailpit"];
 
     private string? _originalWorkingDirectory;
     private IPlaywright? _playwright;
@@ -40,6 +40,9 @@ public class MarketplaceFixture : IAsyncLifetime
 
     /// <summary>The identity provider's origin as the browser sees it, for example <c>http://localhost:49152</c>.</summary>
     public string KeycloakUrl { get; private set; } = null!;
+
+    /// <summary>Mailpit, which catches every email of the run. Its address also opens in the browser.</summary>
+    public HttpClient MailpitClient { get; private set; } = null!;
 
     public TestAccounts Accounts { get; private set; } = null!;
 
@@ -94,6 +97,7 @@ public class MarketplaceFixture : IAsyncLifetime
 
         ApiClient = App.CreateHttpClient("apiservice", "http");
         KeycloakClient = App.CreateHttpClient("keycloak", "http");
+        MailpitClient = App.CreateHttpClient("mailpit", "http");
         Accounts = new TestAccounts(this);
 
         // Installs Chromium into the per-user Playwright cache on first use; a no-op afterwards (research R4).
@@ -115,6 +119,7 @@ public class MarketplaceFixture : IAsyncLifetime
             _playwright?.Dispose();
             ApiClient?.Dispose();
             KeycloakClient?.Dispose();
+            MailpitClient?.Dispose();
             if (App is not null) await App.DisposeAsync();
         }
         finally

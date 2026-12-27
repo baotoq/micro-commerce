@@ -12,6 +12,9 @@ namespace MicroCommerce.E2ETests;
 /// </summary>
 public sealed record TestAccount(string Username, string Password, string DisplayName)
 {
+    /// <summary>The verified address it signs in with, in the dev realm and for fresh Accounts alike.</summary>
+    public string Email => $"{Username}@micro-commerce.test";
+
     public override string ToString() => Username;
 }
 
@@ -45,7 +48,7 @@ public sealed class TestAccounts(MarketplaceFixture fixture)
     public async Task<TestAccount> CreateAsync(string role, CancellationToken ct)
     {
         var username = $"e2e-{role}-{TestRun.Suffix}-{TestRun.Next()}".ToLowerInvariant();
-        var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+        var account = new TestAccount(username, Convert.ToHexString(RandomNumberGenerator.GetBytes(16)), $"E2E {role}");
 
         using var request = new HttpRequestMessage(HttpMethod.Post, $"/admin/realms/{Realm}/users")
         {
@@ -53,11 +56,11 @@ public sealed class TestAccounts(MarketplaceFixture fixture)
             {
                 username,
                 enabled = true,
-                email = $"{username}@micro-commerce.test",
+                email = account.Email,
                 emailVerified = true,
                 firstName = "E2E",
                 lastName = role,
-                credentials = new[] { new { type = "password", value = password, temporary = false } },
+                credentials = new[] { new { type = "password", value = account.Password, temporary = false } },
                 requiredActions = Array.Empty<string>(),
             }),
         };
@@ -65,7 +68,7 @@ public sealed class TestAccounts(MarketplaceFixture fixture)
 
         var response = await fixture.KeycloakClient.SendAsync(request, ct);
         response.StatusCode.ShouldBe(HttpStatusCode.Created, $"Creating the test Account {username} failed.");
-        return new TestAccount(username, password, $"E2E {role}");
+        return account;
     }
 
     /// <summary>A real access token for the Account, from the dev realm's test-only password-grant client.</summary>
