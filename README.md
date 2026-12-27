@@ -12,6 +12,7 @@ engineering rules are in [the constitution](.specify/memory/constitution.md).
 | Aspire CLI | 17.0 | `aspire --version` |
 | Node.js and pnpm | Node 24 or later, pnpm | `node -v && pnpm -v` |
 | Go | 1.27.5 or later (`brew install go`) | `go version` |
+| golangci-lint | 2.16.0 ([install](https://golangci-lint.run/docs/welcome/install/local/)) | `golangci-lint version` |
 | Container runtime | Docker or Podman | `docker info` or `podman info` |
 | Dapr CLI and runtime | 1.19 or later | `dapr --version` |
 
@@ -128,7 +129,7 @@ there yet either, so the bell stays hidden and nothing is emailed.
 ```text
 global.json                          # SDK 11.0.101, Microsoft.Testing.Platform runner
 MicroCommerce.slnx
-Directory.Build.props                # nullable, warnings as errors
+Directory.Build.props                # nullable, warnings as errors, Sonar's analyzer
 Directory.Packages.props             # every package version, pinned centrally
 
 src/
@@ -207,6 +208,26 @@ dark theme.
 
 Never copy API data into a store. A form that saves against a `version` spreads `forForm` into its query, so a
 background read can't change the version below the edits. Tests render with `renderWithQueries` from `src/test`.
+
+## Static analysis
+
+SonarCloud analyses every pull request. Its rules also run locally, so that a finding fails here first:
+
+```bash
+dotnet build MicroCommerce.slnx                        # C#: SonarAnalyzer.CSharp, as errors
+pnpm --dir src/MicroCommerce.Web lint                  # web app: TypeScript, and ESLint with SonarJS
+(cd src/MicroCommerce.Notifications && golangci-lint run)  # Go: linters that match Sonar's rules
+```
+
+What was already there when the rules came in is listed in `.editorconfig`, `src/MicroCommerce.Web/eslint-suppressions.json`
+and `src/MicroCommerce.Notifications/.golangci.yml`. Those lists only get shorter: fix new findings instead of adding them.
+After fixing an old one in the web app, run `pnpm exec eslint . --prune-suppressions` there.
+
+Only SonarCloud finds duplicated code, conditions that never change (S2583), and problems in CSS, HTML, shell scripts,
+Dockerfiles and Kubernetes manifests.
+
+The web app has two TypeScripts: `typescript-7` compiles it, and `typescript` is version 6 for typescript-eslint, which
+doesn't support 7 yet.
 
 ## Tests
 

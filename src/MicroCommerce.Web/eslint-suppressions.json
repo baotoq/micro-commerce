@@ -1,0 +1,271 @@
+{
+  "src/App.tsx": {
+    "a11y/prefer-tag-over-role": {
+      "count": 1
+    }
+  },
+  "src/buying/AddToCart.tsx": {
+    "a11y/label-has-associated-control": {
+      "count": 1
+    },
+    "a11y/prefer-tag-over-role": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "src/buying/CartPage.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
+    }
+  },
+  "src/buying/Checkouts.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
+    }
+  },
+  "src/buying/Payment.tsx": {
+    "a11y/prefer-tag-over-role": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
+    }
+  },
+  "src/buying/PlaceCheckout.tsx": {
+    "sonarjs/deprecation": {
+      "count": 2
+    }
+  },
+  "src/buying/SimulatedProvider.tsx": {
+    "a11y/prefer-tag-over-role": {
+      "count": 1
+    }
+  },
+  "src/buying/VoucherField.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "src/buying/queries.ts": {
+    "sonarjs/void-use": {
+      "count": 1
+    }
+  },
+  "src/components/confirm.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "src/components/page.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 4
+    }
+  },
+  "src/components/picture.tsx": {
+    "a11y/prefer-tag-over-role": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
+    }
+  },
+  "src/components/ui/alert-dialog.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 4
+    }
+  },
+  "src/components/ui/dialog.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 7
+    }
+  },
+  "src/components/ui/dropdown-menu.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 7
+    }
+  },
+  "src/components/ui/field.tsx": {
+    "a11y/prefer-tag-over-role": {
+      "count": 1
+    },
+    "react/no-array-index-key": {
+      "count": 1
+    }
+  },
+  "src/components/ui/separator.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "src/components/ui/toggle-group.tsx": {
+    "react/no-unstable-context-value": {
+      "count": 1
+    }
+  },
+  "src/lib/forms.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "src/lib/queryClient.test.ts": {
+    "sonarjs/deprecation": {
+      "count": 1
+    }
+  },
+  "src/lib/telemetry.test.ts": {
+    "sonarjs/cors": {
+      "count": 1
+    },
+    "sonarjs/public-static-readonly": {
+      "count": 1
+    }
+  },
+  "src/lib/traffic.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/marketplace/FlashSale.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "src/marketplace/Home.tsx": {
+    "sonarjs/deprecation": {
+      "count": 2
+    }
+  },
+  "src/marketplace/ProductGrid.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "src/marketplace/ProductPage.test.tsx": {
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    }
+  },
+  "src/marketplace/ProductPage.tsx": {
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 2
+    }
+  },
+  "src/marketplace/flashSale.test.tsx": {
+    "sonarjs/public-static-readonly": {
+      "count": 1
+    }
+  },
+  "src/merchant/FlashSales.tsx": {
+    "sonarjs/deprecation": {
+      "count": 2
+    }
+  },
+  "src/merchant/ImageManager.tsx": {
+    "a11y/label-has-associated-control": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "src/merchant/ProductForm.tsx": {
+    "react/no-array-index-key": {
+      "count": 1
+    },
+    "sonarjs/deprecation": {
+      "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 3
+    }
+  },
+  "src/merchant/ProductList.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "src/merchant/ShopForm.tsx": {
+    "sonarjs/deprecation": {
+      "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "src/merchant/ShopProfile.tsx": {
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    }
+  },
+  "src/merchant/TrafficOverview.test.tsx": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/merchant/TrafficOverview.tsx": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "src/merchant/ViewsChart.tsx": {
+    "a11y/prefer-tag-over-role": {
+      "count": 2
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "src/merchant/Vouchers.tsx": {
+    "sonarjs/deprecation": {
+      "count": 2
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "src/notifications/NotificationText.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "src/notifications/NotificationsPage.tsx": {
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "src/notifications/notifications.test.tsx": {
+    "sonarjs/void-use": {
+      "count": 1
+    }
+  },
+  "src/ops/CategoryTree.tsx": {
+    "sonarjs/deprecation": {
+      "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/prefer-read-only-props": {
+      "count": 1
+    }
+  },
+  "src/ops/ProductModeration.tsx": {
+    "sonarjs/deprecation": {
+      "count": 2
+    }
+  }
+}
