@@ -115,8 +115,8 @@ func (o *OIDC) discover(ctx context.Context) (*oidc.IDTokenVerifier, error) {
 		return nil, fmt.Errorf("identity provider: no usable configuration (status %d)", resp.StatusCode)
 	}
 
-	// The keys are fetched in the background later, so not with this request's context.
-	keys := oidc.NewRemoteKeySet(oidc.ClientContext(context.Background(), o.client), configuration.Keys)
+	// The keys are fetched again long after this request, so its end must not stop that.
+	keys := oidc.NewRemoteKeySet(oidc.ClientContext(context.WithoutCancel(ctx), o.client), configuration.Keys)
 	o.verifier = oidc.NewVerifier(configuration.Issuer, keys, &oidc.Config{ClientID: o.audience})
 	return o.verifier, nil
 }

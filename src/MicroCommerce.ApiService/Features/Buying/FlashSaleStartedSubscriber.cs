@@ -62,6 +62,6 @@ public sealed class FlashSaleStartedSubscriber(BuyingDbContext db, IIntegrationE
             }
         }
 
-        await Send.OkAsync(ct);
+        await Send.OkAsync(cancellation: ct);
     }
 }
