@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useAuth } from 'react-oidc-context'
 import { MemoryRouter } from 'react-router'
 import { App } from './App'
@@ -27,6 +27,7 @@ describe('App', () => {
   beforeEach(() => vi.mocked(useAuth).mockReset())
   afterEach(() => {
     cleanup()
+    window.history.replaceState({}, '', '/')
     vi.unstubAllGlobals()
   })
 
@@ -89,6 +90,39 @@ describe('App', () => {
     )
 
     expect(await screen.findByRole('link', { name: 'Merchant Centre' })).toBeTruthy()
+  })
+
+  it('sends the Account to Keycloak to add a passkey', async () => {
+    const signinRedirect = vi.fn()
+    vi.mocked(useAuth).mockReturnValue({ ...signedIn, signinRedirect } as unknown as Auth)
+    respond({ '/health': () => ok() })
+
+    render(
+      <MemoryRouter>
+        <App />
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a passkey' }))
+
+    expect(signinRedirect).toHaveBeenCalledWith({ extraQueryParams: { kc_action: 'webauthn-register-passwordless' } })
+  })
+
+  it.each([
+    ['success', true],
+    ['cancelled', false],
+  ])('after Keycloak returns with %s, says the passkey was added: %s', async (status, shown) => {
+    window.history.replaceState({}, '', `/?kc_action_status=${status}`)
+    vi.mocked(useAuth).mockReturnValue(signedIn as unknown as Auth)
+    respond({ '/health': () => ok() })
+
+    render(
+      <MemoryRouter>
+        <App />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('button', { name: 'Add a passkey' })).toBeTruthy()
+    expect(screen.queryByText(/^Passkey added/) !== null).toBe(shown)
   })
 
   it('reports an unreachable API', async () => {
