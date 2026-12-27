@@ -11,7 +11,20 @@ variable "repo_url" {
 }
 
 variable "revision" {
-  description = "The branch, tag or commit of repo_url to deploy. The Deliver workflow writes to the gitops branch."
+  description = "The branch of repo_url to deploy. Argo CD Image Updater commits new image tags to it."
   type        = string
-  default     = "gitops"
+  default     = "master"
+}
+
+variable "github_token" {
+  description = "A fine-grained GitHub token for repo_url with Contents: read and write, for Argo CD Image Updater. Without it the cluster stays on the image tags that are in Git."
+  type        = string
+  default     = null
+  sensitive   = true
+}
+
+variable "git_email" {
+  description = "The author of the commits with image tags: an address of the GitHub account that has the signing key."
+  type        = string
+  default     = "23026508+baotoq@users.noreply.github.com"
 }

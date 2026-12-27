@@ -10,3 +10,5 @@
 - [x] T006 README and quickstart
 - [x] T007 [US1] After the merge: the first run of the Deliver workflow, and a deploy from GHCR
 - [x] T008 Namespaces `infra` and `dev` with Kustomize, and tests that compare them with the AppHost
+- [x] T009 [US1] Argo CD Image Updater commits the image tags; the workflow only builds, and the `gitops` branch is retired
+- [ ] T010 [US1] After the merge: the first tag commit on GitHub, signed and deployed

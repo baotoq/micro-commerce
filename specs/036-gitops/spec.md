@@ -32,8 +32,8 @@ A developer merges a pull request. The cluster runs the new version a few minute
 1. **Given** a running cluster, **When** a change to the Marketplace is merged, **Then** it is built, recorded in Git
    and deployed.
 2. **Given** a change to documentation only, **When** it is merged, **Then** nothing is deployed.
-3. **Given** a deployed version, **When** the commit that recorded it is reverted, **Then** the previous version runs
-   again.
+3. **Given** a deployed version, **When** its change is reverted on `master`, **Then** a version without it is built and
+   deployed.
 
 ---
 
@@ -64,8 +64,9 @@ A developer merges a pull request. The cluster runs the new version a few minute
 
 ### Edge Cases
 
-- **An image the cluster can't pull**: The version isn't recorded in Git, so the cluster keeps the one it has.
+- **An image the cluster can't pull**: The new pods don't start, and the old ones keep serving. The workflow fails and names the image.
 - **Two merges in quick succession**: They are delivered in order; the last one wins.
+- **No GitHub token**: The cluster runs the image tags that are in Git, and doesn't follow new ones.
 - **A secret added to the AppHost only**: A test fails, because the cluster wouldn't have it.
 
 ## Requirements *(mandatory)*
@@ -73,9 +74,11 @@ A developer merges a pull request. The cluster runs the new version a few minute
 - **FR-001**: What runs in the cluster MUST be recorded in Git, with the exact version of each image.
 - **FR-002**: Infrastructure and the Marketplace's own services MUST be in separate namespaces and files, one folder per
   component. A setting, image or secret that the AppHost has and they lack MUST fail a test.
-- **FR-003**: The cluster MUST fetch what it runs. Nothing outside it may need access to it.
-- **FR-004**: Secrets MUST be generated per cluster and MUST NOT reach Git.
-- **FR-005**: The deployment tool MUST be limited to this repository and those namespaces.
+- **FR-003**: The cluster MUST fetch what it runs, and record new image versions in Git itself. Nothing outside it may
+  need access to it, and the build MUST NOT write to the repository.
+- **FR-004**: Secrets MUST be generated per cluster, except the GitHub token, and MUST NOT reach Git.
+- **FR-005**: The deployment tool MUST be limited to this repository and those namespaces, and in its own
+  namespace to the list of images to follow.
 - **FR-006**: The images MUST run on x64 and Arm machines.
 - **FR-007**: What is specific to a local cluster MUST be kept apart from the rest.
 - **FR-008**: `aspire run` MUST behave as before.
