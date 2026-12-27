@@ -1,0 +1,44 @@
+#!/bin/sh
+# Formats the staged C# and Go files. Skip it once with `git commit --no-verify`.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+
+list=$(mktemp)
+trap 'rm -f "$list"' EXIT
+
+# Writes the staged files that match a pattern to $list. One that also has unstaged changes is left alone,
+# because staging it again would commit those too.
+staged() {
+  : >"$list"
+  git -c core.quotePath=off diff --cached --name-only --diff-filter=ACMR -- "$1" | while IFS= read -r file; do
+    if git diff --quiet -- "$file"; then
+      printf '%s\n' "$file" >>"$list"
+    else
+      echo "pre-commit: not formatted, because only a part of it is staged: $file" >&2
+    fi
+  done
+  [ -s "$list" ]
+}
+
+# Runs a command with the files in $list as its last arguments, then stages what it changed.
+format() {
+  tr '\n' '\0' <"$list" | xargs -0 "$@"
+  tr '\n' '\0' <"$list" | xargs -0 git add --
+}
+
+if staged '*.cs'; then
+  if command -v dotnet >/dev/null; then
+    # Whitespace only, which takes a second. The code style rules need a build, so they run before a push.
+    format dotnet format whitespace . --folder --include
+  else
+    echo 'pre-commit: dotnet is not installed, so C# is not formatted.' >&2
+  fi
+fi
+
+if staged '*.go'; then
+  if command -v gofmt >/dev/null; then
+    format gofmt -w
+  else
+    echo 'pre-commit: gofmt is not installed, so Go is not formatted.' >&2
+  fi
+fi

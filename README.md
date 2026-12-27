@@ -19,8 +19,8 @@ engineering rules are in [the constitution](.specify/memory/constitution.md).
 One-time setup:
 
 ```bash
-dapr init --slim                      # installs daprd only; no containers
-pnpm --dir src/MicroCommerce.Web install
+dapr init --slim                           # installs daprd only; no containers
+pnpm --dir src/MicroCommerce.Web install   # also turns on the Git hooks
 ```
 
 **Podman users** need these environment variables in their shell profile. Aspire and
@@ -136,6 +136,7 @@ there yet either, so the bell stays hidden and nothing is emailed.
 ## Layout
 
 ```text
+.githooks/                           # format before a commit, lint before a push
 .github/workflows/                   # ci.yml tests, deliver.yml builds what Argo CD deploys
 global.json                          # SDK 11.0.101, Microsoft.Testing.Platform runner
 MicroCommerce.slnx
@@ -237,6 +238,15 @@ pnpm --dir src/MicroCommerce.Web lint                  # web app: TypeScript, an
 What was already there when the rules came in is listed in `.editorconfig`, `src/MicroCommerce.Web/eslint-suppressions.json`
 and `src/MicroCommerce.Notifications/.golangci.yml`. Those lists only get shorter: fix new findings instead of adding them.
 After fixing an old one in the web app, run `pnpm exec eslint . --prune-suppressions` there.
+
+Two Git hooks, in `.githooks`, look only at what changed:
+
+| When | What happens |
+|------|--------------|
+| `git commit` | The staged C# and Go files are formatted. The web app has no formatter. |
+| `git push` | The commands above run for the parts that changed, plus `dotnet format --verify-no-changes` for C#. A finding stops the push. |
+
+A tool that isn't installed is skipped with a message. `--no-verify` skips a hook once; CI still checks everything.
 
 Only SonarCloud finds duplicated code, conditions that never change (S2583), and problems in CSS, HTML, shell scripts,
 Dockerfiles and Kubernetes manifests.
