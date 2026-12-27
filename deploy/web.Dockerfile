@@ -6,11 +6,12 @@ FROM --platform=$BUILDPLATFORM node:22-slim AS build
 WORKDIR /app
 RUN npm install --global pnpm@10.30.1
 COPY package.json pnpm-lock.yaml ./
-RUN --mount=type=cache,target=/pnpm/store pnpm install --frozen-lockfile
+RUN --mount=type=cache,target=/pnpm/store pnpm install --frozen-lockfile --ignore-scripts
 COPY . .
 RUN pnpm run build
 
 FROM mcr.microsoft.com/dotnet/nightly/yarp:2.3-preview
 WORKDIR /app
 COPY --from=build /app/dist /app/wwwroot
+USER $APP_UID
 ENTRYPOINT ["dotnet", "/app/yarp.dll"]
