@@ -1,0 +1,197 @@
+# Builds and tests every pull request and every change to master (004). "CI passed" sums up the others: it is
+# the one check to require before merging. README.md says how to run each suite locally.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+# A newer commit on a pull request stops the runs of its older ones. Runs on master always finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  # Not `paths-ignore`: a required check of a workflow that never starts would block the pull request forever.
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.changes.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Look for anything but documentation
+        id: changes
+        env:
+          # A pull request is checked out as a merge, whose first parent is the target branch.
+          BASE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^1' }}
+        run: |
+          code=true
+          if [ "$GITHUB_EVENT_NAME" = push ]; then git fetch --quiet --depth 1 origin "$BASE" || BASE=; fi
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && [ -n "$BASE" ]; then
+            files=$(git diff --name-only "$BASE" HEAD)
+            echo "$files"
+            grep -qvE '\.md$|^(specs|docs)/' <<<"$files" || code=false
+          fi
+          echo "code=$code" >>"$GITHUB_OUTPUT"
+
+  build:
+    name: Build and format
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - run: dotnet build MicroCommerce.slnx
+      - run: dotnet format MicroCommerce.slnx --verify-no-changes --no-restore
+
+  web:
+    name: Web app
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
+        with:
+          package_json_file: src/MicroCommerce.Web/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: src/MicroCommerce.Web/pnpm-lock.yaml
+      - run: pnpm --dir src/MicroCommerce.Web install --frozen-lockfile
+      - run: pnpm --dir src/MicroCommerce.Web build
+      - run: pnpm --dir src/MicroCommerce.Web test
+
+  notifications:
+    name: Notification service
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: src/MicroCommerce.Notifications
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: src/MicroCommerce.Notifications/go.mod
+          cache-dependency-path: src/MicroCommerce.Notifications/go.sum
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          [ -z "$unformatted" ] || { echo "::error::Not formatted: $unformatted"; exit 1; }
+      - run: go vet ./...
+      - run: go test -race ./...
+
+  test:
+    name: ${{ matrix.suite }} tests
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: Unit
+            project: tests/MicroCommerce.UnitTests
+          - suite: Functional
+            project: tests/MicroCommerce.FunctionalTests
+          # These two start the whole AppHost: the web app, the Go service and the Dapr sidecars too.
+          - suite: Integration
+            project: tests/MicroCommerce.IntegrationTests
+            marketplace: true
+          - suite: Browser
+            project: tests/MicroCommerce.E2ETests
+            marketplace: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - if: matrix.marketplace
+        uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
+        with:
+          package_json_file: src/MicroCommerce.Web/package.json
+      - if: matrix.marketplace
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: src/MicroCommerce.Web/pnpm-lock.yaml
+      - if: matrix.marketplace
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: src/MicroCommerce.Notifications/go.mod
+          cache-dependency-path: src/MicroCommerce.Notifications/go.sum
+      - if: matrix.marketplace
+        name: Install Dapr
+        env:
+          DAPR_CLI: 1.19.1
+          DAPR_CLI_SHA256: 6e9a339d261e430e5914909cc4443572573c197c174c3e14504c34116831de3b
+          DAPR_RUNTIME: 1.19.3
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfLO --retry 3 "https://github.com/dapr/cli/releases/download/v$DAPR_CLI/dapr_linux_amd64.tar.gz"
+          echo "$DAPR_CLI_SHA256  dapr_linux_amd64.tar.gz" | sha256sum --check
+          sudo tar -xzf dapr_linux_amd64.tar.gz -C /usr/local/bin dapr
+          dapr init --slim --runtime-version "$DAPR_RUNTIME"
+      # Before the tests, so that a package that can't be downloaded doesn't look like a failed test.
+      - if: matrix.marketplace
+        run: |
+          pnpm --dir src/MicroCommerce.Web install --frozen-lockfile
+          go -C src/MicroCommerce.Notifications build ./...
+      - run: dotnet build ${{ matrix.project }}
+
+      # A time limit of its own, so that the report of a run that hangs is still kept.
+      - name: Test
+        timeout-minutes: 20
+        run: dotnet test --project ${{ matrix.project }} --no-build --report-xunit-html --report-xunit-trx --results-directory TestResults
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.suite }} test report
+          path: TestResults/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Skipped checks (documentation only) count as passed. Cancelled ones don't.
+  passed:
+    name: CI passed
+    needs: [changes, build, web, notifications, test]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

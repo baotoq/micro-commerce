@@ -10,7 +10,7 @@ engineering rules are in [the constitution](.specify/memory/constitution.md).
 |------|---------|-------|
 | .NET SDK | 11.0.101 (pinned in `global.json`) | `dotnet --version` |
 | Aspire CLI | 17.0 | `aspire --version` |
-| Node.js and pnpm | Node 24 or later, pnpm | `node -v && pnpm -v` |
+| Node.js and pnpm | Node 24 or later, pnpm 10.30.1 (pinned in the web app's `package.json`) | `node -v && pnpm -v` |
 | Go | 1.27.5 or later (`brew install go`) | `go version` |
 | Container runtime | Docker or Podman | `docker info` or `podman info` |
 | Dapr CLI and runtime | 1.19 or later | `dapr --version` |
@@ -126,6 +126,7 @@ there yet either, so the bell stays hidden and nothing is emailed.
 ## Layout
 
 ```text
+.github/workflows/                   # ci.yml tests, deliver.yml builds what Argo CD deploys
 global.json                          # SDK 11.0.101, Microsoft.Testing.Platform runner
 MicroCommerce.slnx
 Directory.Build.props                # nullable, warnings as errors
@@ -227,7 +228,28 @@ pnpm --dir src/MicroCommerce.Web test                 # web app unit tests
 go -C src/MicroCommerce.Notifications test -race ./... # notification service
 ```
 
-Integration tests start the AppHost with `--EphemeralResources=true`: they use throwaway containers
+### On every pull request
+
+The [CI workflow](.github/workflows/ci.yml) runs all of these on GitHub for each pull request and each change to `master`:
+
+| Check | Runs |
+|-------|------|
+| `Build and format` | `dotnet build MicroCommerce.slnx`, then `dotnet format MicroCommerce.slnx --verify-no-changes` |
+| `Unit tests`, `Functional tests`, `Integration tests`, `Browser tests` | The four .NET suites above, each on its own machine |
+| `Web app` | `pnpm --dir src/MicroCommerce.Web build` and its tests |
+| `Notification service` | `gofmt`, `go vet` and the Go tests |
+| `CI passed` | Nothing: it passes when none of the others failed |
+
+A failed suite keeps its report for 14 days, at the bottom of the run's **Summary**; for the browser tests that includes the
+screenshots and traces. A change to documentation only (`*.md`, `specs/`, `docs/`) skips the suites.
+To run it for a branch without a pull request, choose **Actions › CI › Run workflow**.
+
+To keep a red pull request from being merged, the repository's owner adds `CI passed` under **Settings › Rules › Rulesets ›
+master › Require status checks to pass**. The others don't need to be listed.
+
+### Integration tests
+
+They start the AppHost with `--EphemeralResources=true`: they use throwaway containers
 on random ports and random seeded passwords, and remove everything when the run ends. They never
 touch your dev containers or data.
 

@@ -75,7 +75,9 @@ public class AnnouncementTests(ApiFixture app) : TestBase<ApiFixture>
 
         (await merchant.PostAsJsonAsync("/api/merchant/flash-sales", new
         {
-            startsAt, endsAt = startsAt.AddHours(1), offers = new[] { new { variantId = onSale.Variants[0].Id, price = 60_000, units = 5 } },
+            startsAt,
+            endsAt = startsAt.AddHours(1),
+            offers = new[] { new { variantId = onSale.Variants[0].Id, price = 60_000, units = 5 } },
         }, Ct)).StatusCode.ShouldBe(HttpStatusCode.Created);
         Published<FlashSaleStartedV1>().ShouldNotContain(e => e.Offers.Any(o => o.ProductId == onSale.Id));
 

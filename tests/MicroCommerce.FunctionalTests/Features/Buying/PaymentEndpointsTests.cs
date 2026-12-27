@@ -62,13 +62,19 @@ public class PaymentEndpointsTests(ApiFixture app) : TestBase<ApiFixture>
         var product = await merchant.PublishedAsync(price: 100_000, stock: 5);
         (await merchant.PostAsJsonAsync("/api/merchant/vouchers", new
         {
-            code = "MINUS25", discountPercent = 25, startsAt = DateTimeOffset.UtcNow.AddMinutes(-1), endsAt = DateTimeOffset.UtcNow.AddDays(1), totalUses = 1,
+            code = "MINUS25",
+            discountPercent = 25,
+            startsAt = DateTimeOffset.UtcNow.AddMinutes(-1),
+            endsAt = DateTimeOffset.UtcNow.AddDays(1),
+            totalUses = 1,
         }, Ct)).StatusCode.ShouldBe(HttpStatusCode.Created);
         var buyer = app.ClientFor(TestActor.Buyer());
         await buyer.AddedToCartAsync(product.Variants[0].Id, 2);
         var placed = await buyer.PostAsJsonAsync("/api/checkouts", new
         {
-            deliveryAddress = BuyingHelpers.Delivery, expectedTotal = 180_000, vouchers = new[] { new { merchantId = shop.MerchantId, code = "MINUS25" } },
+            deliveryAddress = BuyingHelpers.Delivery,
+            expectedTotal = 180_000,
+            vouchers = new[] { new { merchantId = shop.MerchantId, code = "MINUS25" } },
         }, Ct);
         placed.StatusCode.ShouldBe(HttpStatusCode.Created, await placed.Content.ReadAsStringAsync(Ct));
         var checkout = (await placed.Content.ReadFromJsonAsync<CheckoutDto>(Ct))!;
