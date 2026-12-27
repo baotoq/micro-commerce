@@ -162,6 +162,16 @@ _Awaiting Payment_ → _Paid_, or _Expired_ if no Payment Attempt succeeds withi
 **Order status**:
 Starts at _To Ship_, when its Checkout is Paid. _To Ship_ → _Shipped_ → _Delivered_ → _Completed_; also _Cancelled_ (before shipping) and _Return Requested_ → _Refunded_ or back to the Delivered path if the request is rejected. An Order still To Ship can be cancelled by the Buyer or the Merchant, and is cancelled automatically when the ship-by deadline passes. An Order becomes Completed when the Buyer confirms receipt or the confirmation period lapses, and that is when its money leaves Escrow. While Return Requested, the Order stays in Escrow and does not Complete. Cancelled and Refunded Orders are paid back from Escrow, never from a Merchant Balance.
 
+### Notifications
+
+**Notification**:
+One message to one Account about something that happened to what it buys or sells, shown under the bell until it is 90 days old. Important ones are also emailed.
+_Avoid_: Alert, message, inbox item
+
+**Email preference**:
+Whether an Account wants emails about one kind of Notification. Emails about money can't be turned off.
+_Avoid_: Subscription, opt-in
+
 ### Shipping
 
 **Carrier**:

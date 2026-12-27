@@ -1,4 +1,6 @@
 using FastEndpoints;
+using MicroCommerce.ApiService.Features.Buying;
+using MicroCommerce.ApiService.Features.Catalog.FlashSales;
 using MicroCommerce.ApiService.Features.Diagnostics;
 
 namespace MicroCommerce.ApiService.Infrastructure.Messaging;
@@ -25,6 +27,7 @@ public sealed class DaprSubscribeEndpoint : EndpointWithoutRequest<IReadOnlyList
         Send.OkAsync(
         [
             new DaprSubscription(DaprIntegrationEventPublisher.PubSubName, SampleProcessCompletedV1.Topic, SampleProcessCompletedSubscriber.Route),
+            new DaprSubscription(DaprIntegrationEventPublisher.PubSubName, FlashSaleStartedV1.Topic, FlashSaleStartedSubscriber.Route),
         ],
         ct);
 }

@@ -19,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { cartQuery } from './buying/queries'
+import { Bell } from './notifications/Bell'
 import { AppRoutes } from './router'
 import { useSession } from './session'
 
@@ -153,6 +154,7 @@ export function App() {
             </Link>
           </h1>
           <div className="flex items-center gap-2 sm:order-last">
+            <Bell />
             <ThemeToggle />
             <Account />
           </div>

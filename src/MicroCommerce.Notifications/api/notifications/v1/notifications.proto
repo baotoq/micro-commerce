@@ -1,0 +1,106 @@
+syntax = "proto3";
+
+package notifications.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/baotoq/micro-commerce/notifications/api/notifications/v1;v1";
+
+// NotificationService serves the signed-in Account its own Notifications (019). Every call needs an access token, and
+// whose Notifications it is about follows from that token alone.
+service NotificationService {
+  // ListNotifications returns a page, newest first, and how many are unread in all.
+  rpc ListNotifications(ListNotificationsRequest) returns (NotificationPage) {
+    option (google.api.http) = {get: "/api/notifications"};
+  }
+
+  // WatchNotifications says when to read the list again, over server-sent events. It carries no content, so it can't
+  // differ from the list. It ends with the access token; the web app then opens a new one.
+  rpc WatchNotifications(WatchNotificationsRequest) returns (stream NotificationsEvent) {
+    option (google.api.http) = {get: "/api/notifications/live"};
+  }
+
+  // MarkAllRead marks everything the Account has as read.
+  rpc MarkAllRead(MarkAllReadRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {post: "/api/notifications/read"};
+  }
+
+  // MarkRead marks one Notification as read. Repeating it changes nothing.
+  rpc MarkRead(MarkReadRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {post: "/api/notifications/{id}/read"};
+  }
+
+  // ListEmailPreferences returns every kind that is emailed, and whether the Account gets it.
+  rpc ListEmailPreferences(ListEmailPreferencesRequest) returns (EmailPreferences) {
+    option (google.api.http) = {get: "/api/notifications/email-preferences"};
+  }
+
+  // SetEmailPreference turns the emails of one kind on or off.
+  rpc SetEmailPreference(SetEmailPreferenceRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {
+      put: "/api/notifications/email-preferences/{kind}"
+      body: "*"
+    };
+  }
+}
+
+message ListNotificationsRequest {
+  // The first page is 1, which is also the default.
+  optional int32 page = 1;
+  // 20 by default, at most 100.
+  optional int32 page_size = 2;
+}
+
+message Notification {
+  string id = 1;
+  string kind = 2;
+  string title = 3;
+  string text = 4;
+  // The page of the web app it leads to.
+  string link = 5;
+  google.protobuf.Timestamp created_at = 6;
+  // Unset while it is unread.
+  google.protobuf.Timestamp read_at = 7;
+}
+
+message NotificationPage {
+  repeated Notification items = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+  int32 total_count = 4;
+  int32 unread_count = 5;
+}
+
+message WatchNotificationsRequest {}
+
+message NotificationsEvent {
+  // False only keeps the connection open.
+  bool changed = 1;
+}
+
+message MarkAllReadRequest {}
+
+message MarkReadRequest {
+  string id = 1;
+}
+
+message ListEmailPreferencesRequest {}
+
+message EmailPreference {
+  string kind = 1;
+  string label = 2;
+  bool email = 3;
+  // Whether the Account can turn it off.
+  bool optional = 4;
+}
+
+message EmailPreferences {
+  repeated EmailPreference preferences = 1;
+}
+
+message SetEmailPreferenceRequest {
+  string kind = 1;
+  optional bool email = 2;
+}
