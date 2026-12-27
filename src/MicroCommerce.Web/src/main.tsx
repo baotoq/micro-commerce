@@ -28,6 +28,16 @@ const oidcConfig = {
   },
 }
 
+// Before the first render, so that the first API calls are traced too. The page works without it.
+if (import.meta.env.VITE_TELEMETRY === 'true') {
+  try {
+    const { startTelemetry } = await import('./lib/telemetry')
+    startTelemetry()
+  } catch (error) {
+    console.warn('Telemetry could not start', error)
+  }
+}
+
 const queryClient = createQueryClient()
 
 createRoot(document.getElementById('root')!).render(

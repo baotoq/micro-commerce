@@ -20,6 +20,7 @@ public sealed class StartPaymentAttemptEndpoint(
     BuyingDbContext db,
     IPaymentProvider provider,
     TimeProvider timeProvider,
+    BuyingMetrics metrics,
     ILogger<StartPaymentAttemptEndpoint> logger) : Endpoint<GetCheckoutRequest, PaymentAttemptStarted>
 {
     public override void Configure()
@@ -76,6 +77,7 @@ public sealed class StartPaymentAttemptEndpoint(
             // Asking the provider took time, so the payment window may have closed.
             var now = timeProvider.GetUtcNow();
             if (!checkout.CanBePaid(now)) continue;
+            var before = CheckoutProgress.Of(checkout);
             checkout.StartAttempt(attemptId, now);
             try
             {
@@ -87,6 +89,7 @@ public sealed class StartPaymentAttemptEndpoint(
                 continue;
             }
 
+            metrics.Changed(before, checkout);
             logger.LogInformation("Payment Attempt {AttemptId} started for Checkout {CheckoutId}", attemptId, id);
             await Send.ResponseAsync(new PaymentAttemptStarted(attemptId.Value, redirectUrl), StatusCodes.Status201Created, ct);
             return;

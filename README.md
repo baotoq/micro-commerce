@@ -42,6 +42,9 @@ with its Dapr sidecar, and the web app. In Development the API also seeds a star
 Then:
 
 - **Dashboard**: the URL that `aspire run` prints. Every resource should become Running or Healthy.
+  **Traces** follow a click from the browser (`web-browser`) through the API, its database and ClickHouse calls and
+  the Temporal workflows. **Metrics** has the Marketplace's own figures under `apiservice` › `MicroCommerce.Buying`,
+  such as Checkouts by status and failed Payment Attempts ([035](specs/035-telemetry/spec.md)).
 - **Web app**: <http://localhost:5173>.
 - **API reference (Scalar)**: `<apiservice-url>/scalar/v1`, in Development only. The OpenAPI
   document is at `<apiservice-url>/openapi/v1.json`.

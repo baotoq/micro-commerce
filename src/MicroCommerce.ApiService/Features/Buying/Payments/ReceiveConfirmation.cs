@@ -28,6 +28,7 @@ public sealed class ReceiveConfirmationEndpoint(
     ITemporalClient temporal,
     IOptions<PaymentsOptions> options,
     TimeProvider timeProvider,
+    BuyingMetrics metrics,
     ILogger<ReceiveConfirmationEndpoint> logger) : Endpoint<SignedConfirmation>
 {
     /// <summary>How often a change is tried again when the Checkout changed at the same moment.</summary>
@@ -108,6 +109,7 @@ public sealed class ReceiveConfirmationEndpoint(
             var checkout = await db.Checkouts.SingleOrDefaultAsync(c => c.Attempts.Any(a => a.Id == attemptId), ct);
             if (checkout is null) return null;
 
+            var before = CheckoutProgress.Of(checkout);
             if (confirmation.Result == PaymentResult.Approved) checkout.ConfirmAttempt(attemptId, Money.From(confirmation.Amount), timeProvider.GetUtcNow());
             else checkout.FailAttempt(attemptId);
 
@@ -122,6 +124,7 @@ public sealed class ReceiveConfirmationEndpoint(
                 continue;
             }
 
+            metrics.Changed(before, checkout);
             logger.LogInformation("Payment Attempt {AttemptId} of Checkout {CheckoutId} was {Result}; the Checkout is {Status}",
                 attemptId, checkout.Id, confirmation.Result, checkout.Status);
             return checkout;

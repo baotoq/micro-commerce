@@ -47,6 +47,16 @@ public class KubernetesChartTests : IAsyncLifetime
         deployment.ShouldContain("maxUnavailable: 0");
     }
 
+    // 035 FR-006
+    [Fact]
+    public void The_browsers_telemetry_reaches_the_dashboard()
+    {
+        var dashboard = Read("templates/k8s-dashboard/service.yaml");
+        dashboard.ShouldContain("name: \"k8s-dashboard-service\"");
+        dashboard.ShouldContain("port: 18890");
+        Read("values.yaml").ShouldContain("k8s-dashboard-service:18890");
+    }
+
     // FR-009
     [Theory]
     [InlineData("postgres")]

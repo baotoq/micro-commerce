@@ -7,7 +7,28 @@ import { fileURLToPath } from 'node:url'
 // same-origin, so the API needs no CORS policy (research R9).
 const apiUrl = process.env.services__apiservice__https__0 ?? process.env.services__apiservice__http__0
 
-export default defineConfig({
+// Aspire also passes its dashboard's OTLP address and key. Browsers send their telemetry to /otlp and the proxy adds
+// the key, so it never reaches the page (035). Browsers can't speak gRPC, so only an HTTP endpoint will do.
+const { OTEL_EXPORTER_OTLP_ENDPOINT: otlpUrl, OTEL_EXPORTER_OTLP_PROTOCOL: otlpProtocol, OTEL_EXPORTER_OTLP_HEADERS: otlpHeaders } = process.env
+const otlpProxy = otlpUrl && otlpProtocol?.startsWith('http/')
+  ? {
+      '/otlp': {
+        target: otlpUrl,
+        changeOrigin: true,
+        secure: false,
+        rewrite: (path: string) => path.replace(/^\/otlp/, ''),
+        // "name=value,name=value"
+        headers: Object.fromEntries((otlpHeaders ?? '').split(',').filter(Boolean).map((h) => {
+          const [name, ...value] = h.split('=')
+          return [name!.trim(), value.join('=')]
+        })),
+      },
+    }
+  : undefined
+
+export default defineConfig(({ command }) => ({
+  // Builds read it from .env.production instead.
+  define: command === 'serve' && otlpProxy ? { 'import.meta.env.VITE_TELEMETRY': '"true"' } : {},
   plugins: [react({ compiler: true }), tailwindcss()],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
@@ -19,11 +40,12 @@ export default defineConfig({
   server: {
     port: process.env.PORT ? Number(process.env.PORT) : undefined,
     strictPort: true,
-    proxy: apiUrl
-      ? {
-          '/api': { target: apiUrl, changeOrigin: true, secure: false },
-          '/health': { target: apiUrl, changeOrigin: true, secure: false },
-        }
-      : undefined,
+    proxy: {
+      ...(apiUrl && {
+        '/api': { target: apiUrl, changeOrigin: true, secure: false },
+        '/health': { target: apiUrl, changeOrigin: true, secure: false },
+      }),
+      ...otlpProxy,
+    },
   },
-})
+}))

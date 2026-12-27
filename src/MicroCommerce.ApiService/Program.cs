@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using ClickHouse.Driver;
+using ClickHouse.Driver.Diagnostic;
 using FastEndpoints;
 using FastEndpoints.OpenApi;
 using MicroCommerce.ApiService.Features.Accounts;
@@ -24,10 +25,19 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 using Temporalio.Extensions.Hosting;
+using Temporalio.Extensions.OpenTelemetry;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+// What the service defaults don't know about (035): workflows, ClickHouse and the Marketplace's own figures.
+builder.Services.AddOpenTelemetry()
+    .WithTracing(t => t.AddSource(
+        TracingInterceptor.ClientSource.Name,
+        TracingInterceptor.WorkflowsSource.Name,
+        TracingInterceptor.ActivitiesSource.Name,
+        ClickHouseDiagnosticsOptions.ActivitySourceName))
+    .WithMetrics(m => m.AddMeter(BuyingMetrics.MeterName));
 
 builder.AddNpgsqlDbContext<AppDbContext>("micro-commerce-db");
 // One database, one schema per area (002 research R2).
@@ -97,6 +107,7 @@ builder.Services.AddScoped<ICatalogLookup, CatalogLookup>();
 builder.Services.AddScoped<IStockReservations, StockReservations>();
 builder.Services.AddSingleton<MicroCommerce.ApiService.Features.Catalog.FlashSales.LiveOffers>();
 builder.Services.AddScoped<BuyerCart>();
+builder.Services.AddSingleton<BuyingMetrics>();
 builder.Services.AddScoped<VoucherDesk>();
 builder.Services.AddScoped<MerchantVouchers>();
 builder.Services.AddOptions<BuyingOptions>().BindConfiguration(BuyingOptions.Section)
@@ -118,6 +129,8 @@ builder.Services.AddTemporalClient(options =>
 {
     options.TargetHost = builder.Configuration["Temporal:Address"] ?? "localhost:7233";
     options.Namespace = builder.Configuration["Temporal:Namespace"] ?? "default";
+    // The workers take it over from the client. It carries the trace from a request into the workflow it starts.
+    options.Interceptors = [new TracingInterceptor()];
 });
 builder.Services.AddHostedTemporalWorker(SampleProcessWorkflow.TaskQueue)
     .AddScopedActivities<SampleProcessActivities>()
