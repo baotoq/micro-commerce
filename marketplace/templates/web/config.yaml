@@ -21,6 +21,11 @@ data:
   REVERSEPROXY__CLUSTERS__api__DESTINATIONS__destination1__ADDRESS: {{ tpl "{{ .Values.config.web.REVERSEPROXY__CLUSTERS__api__DESTINATIONS__destination1__ADDRESS }}" . | quote }}
   REVERSEPROXY__ROUTES__health__CLUSTERID: {{ tpl "{{ .Values.config.web.REVERSEPROXY__ROUTES__health__CLUSTERID }}" . | quote }}
   REVERSEPROXY__ROUTES__health__MATCH__PATH: {{ tpl "{{ .Values.config.web.REVERSEPROXY__ROUTES__health__MATCH__PATH }}" . | quote }}
+  REVERSEPROXY__ROUTES__otlp__CLUSTERID: {{ tpl "{{ .Values.config.web.REVERSEPROXY__ROUTES__otlp__CLUSTERID }}" . | quote }}
+  REVERSEPROXY__ROUTES__otlp__MATCH__PATH: {{ tpl "{{ .Values.config.web.REVERSEPROXY__ROUTES__otlp__MATCH__PATH }}" . | quote }}
+  REVERSEPROXY__ROUTES__otlp__MATCH__METHODS__0: {{ tpl "{{ .Values.config.web.REVERSEPROXY__ROUTES__otlp__MATCH__METHODS__0 }}" . | quote }}
+  REVERSEPROXY__ROUTES__otlp__TRANSFORMS__0__PathRemovePrefix: {{ tpl "{{ .Values.config.web.REVERSEPROXY__ROUTES__otlp__TRANSFORMS__0__PathRemovePrefix }}" . | quote }}
+  REVERSEPROXY__CLUSTERS__otlp__DESTINATIONS__dashboard__ADDRESS: {{ tpl "{{ .Values.config.web.REVERSEPROXY__CLUSTERS__otlp__DESTINATIONS__dashboard__ADDRESS }}" . | quote }}
   REVERSEPROXY__ROUTES__spa__CLUSTERID: {{ tpl "{{ .Values.config.web.REVERSEPROXY__ROUTES__spa__CLUSTERID }}" . | quote }}
   REVERSEPROXY__ROUTES__spa__MATCH__PATH: {{ tpl "{{ .Values.config.web.REVERSEPROXY__ROUTES__spa__MATCH__PATH }}" . | quote }}
   REVERSEPROXY__ROUTES__spa__ORDER: {{ tpl "{{ .Values.config.web.REVERSEPROXY__ROUTES__spa__ORDER }}" . | quote }}
