@@ -1,6 +1,4 @@
 using MicroCommerce.ApiService.Features.Accounts;
-using MicroCommerce.ApiService.Features.Diagnostics;
-using MicroCommerce.Domain.Diagnostics;
 using MicroCommerce.Domain.SharedKernel;
 using Riok.Mapperly.Abstractions;
 
@@ -18,14 +16,6 @@ public static partial class ResponseMapper
     [MapProperty(nameof(CurrentAccount.Id), nameof(MeResponse.AccountId))]
     public static partial MeResponse ToResponse(this CurrentAccount account, MerchantSummary? merchant);
 
-    /// <param name="completionEventReceivedAt">Not part of the aggregate: GetSampleProcess reads it from the inbox.</param>
-    [MapProperty(nameof(SampleProcess.Delay), nameof(SampleProcessResponse.DelaySeconds))]
-    public static partial SampleProcessResponse ToResponse(this SampleProcess process, DateTimeOffset? completionEventReceivedAt);
-
     // Typed IDs leave the domain as the primitive they wrap.
     private static Guid ToGuid(AccountId id) => id.Value;
-
-    private static Guid ToGuid(SampleProcessId id) => id.Value;
-
-    private static int ToWholeSeconds(TimeSpan delay) => (int)delay.TotalSeconds;
 }

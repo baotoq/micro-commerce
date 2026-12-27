@@ -1,8 +1,6 @@
 using MicroCommerce.Domain.Buying;
 using MicroCommerce.Domain.Catalog;
-using MicroCommerce.Domain.Diagnostics;
 using MicroCommerce.Domain.SharedKernel;
-using MicroCommerce.Domain.Traffic;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
@@ -18,7 +16,6 @@ public sealed class VogenIdSchemaTransformer : IOpenApiSchemaTransformer
     public static readonly IReadOnlySet<Type> IdTypes = new HashSet<Type>
     {
         typeof(AccountId),
-        typeof(SampleProcessId),
         typeof(MerchantId),
         typeof(CheckoutId),
         typeof(PaymentAttemptId),
@@ -27,10 +24,6 @@ public sealed class VogenIdSchemaTransformer : IOpenApiSchemaTransformer
         typeof(ProductId),
         typeof(VariantId),
         typeof(ProductImageId),
-        typeof(FlashSaleId),
-        typeof(VoucherId),
-        typeof(ProductViewId),
-        typeof(ProductSearchId),
     };
 
     public Task TransformAsync(OpenApiSchema schema, OpenApiSchemaTransformerContext context, CancellationToken cancellationToken)

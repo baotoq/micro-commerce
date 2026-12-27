@@ -1,88 +1,62 @@
-import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { useAuth } from 'react-oidc-context'
 import { MemoryRouter } from 'react-router'
 import { App } from '../App'
 import { renderWithQueries } from '../test/render'
+import type { ProductDetail } from './types'
 
 vi.mock('react-oidc-context', () => ({ useAuth: vi.fn() }))
 
-const signedOut = { isLoading: false, isAuthenticated: false, error: undefined, user: null }
-const shop = { id: 's1', shopName: 'Sunny Mugs' }
-const card = { id: 'p1', name: 'Stoneware mug', categoryId: 'c1', minPrice: 1000, maxPrice: 1000, available: true, coverImageUrl: null, shop }
-const detail = { id: 'p1', name: 'Stoneware mug', description: null, category: { id: 'c1', name: 'Kitchen' }, options: [], variants: [], images: [], shop }
-
-function stubApi() {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((input: RequestInfo | URL) => {
-      const url = String(input)
-      const body = url.startsWith('/api/marketplace/products?')
-        ? { items: [card], page: 1, pageSize: 20, totalCount: 1 }
-        : url === '/api/marketplace/products/p1'
-          ? detail
-          : url === '/api/marketplace/categories'
-            ? []
-            : null
-      return Promise.resolve(body ? new Response(JSON.stringify(body)) : new Response(null, { status: 204 }))
-    }),
-  )
+const product: ProductDetail = {
+  id: 'p1',
+  name: 'Stoneware mug',
+  description: null,
+  category: { id: 'c1', name: 'Kitchen' },
+  options: [{ name: 'Size', values: ['Small', 'Large'] }],
+  variants: [
+    { id: 'v1', optionValues: ['Small'], price: 90_000, availability: 5 },
+    { id: 'v2', optionValues: ['Large'], price: 120_000, availability: 0 },
+  ],
+  images: [],
+  shop: { id: 's1', shopName: 'Sunny Mugs' },
 }
 
-const posts = () =>
-  vi
-    .mocked(fetch)
-    .mock.calls.filter(([, init]) => init?.method === 'POST')
-    .map(([url, init]) => [url, JSON.parse(String(init?.body))])
-
-const open = (path: string) =>
+const open = () =>
   renderWithQueries(
-    <StrictMode>
-      <MemoryRouter initialEntries={[path]}>
-        <App />
-      </MemoryRouter>
-    </StrictMode>,
+    <MemoryRouter initialEntries={['/products/p1']}>
+      <App />
+    </MemoryRouter>,
   )
 
-describe('counting views and searches', () => {
+const serve = (response: () => Response) =>
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL) => Promise.resolve(String(input) === '/api/marketplace/products/p1' ? response() : Response.json([]))),
+  )
+
+describe('ProductPage', () => {
   beforeEach(() => {
-    vi.mocked(useAuth).mockReturnValue(signedOut as unknown as ReturnType<typeof useAuth>)
-    stubApi()
-    // The page listens for live offers (022), which jsdom can't do.
-    vi.stubGlobal('EventSource', class extends EventTarget { close() {} })
+    vi.mocked(useAuth).mockReturnValue({ isLoading: false, isAuthenticated: false, user: null } as unknown as ReturnType<typeof useAuth>)
   })
   afterEach(() => {
     vi.unstubAllGlobals()
   })
 
-  it('counts a search, and the view it leads to with its keyword', async () => {
-    open('/')
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: ' mug ' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Search' }))
-    fireEvent.click(await screen.findByRole('link', { name: /Stoneware mug/ }))
+  it('shows the price and Availability of the chosen Variant', async () => {
+    serve(() => Response.json(product))
+    open()
     await screen.findByRole('heading', { name: 'Stoneware mug' })
+    expect(screen.getByText('· 5 available').textContent).toBe('90,000 · 5 available')
 
-    await waitFor(() =>
-      expect(posts()).toEqual([
-        ['/api/marketplace/searches', { query: 'mug' }],
-        ['/api/marketplace/products/p1/views', { searchQuery: 'mug' }],
-      ]),
-    )
+    fireEvent.click(within(screen.getByRole('group', { name: 'Size' })).getByRole('button', { name: 'Large' }))
+    expect(screen.getByText('· Sold out').textContent).toBe('120,000 · Sold out')
   })
 
-  it('counts a Product opened directly once, without a keyword', async () => {
-    open('/products/p1')
-    await screen.findByRole('heading', { name: 'Stoneware mug' })
+  it('says when the Product is not available', async () => {
+    serve(() => Response.json({ title: 'Not Found' }, { status: 404 }))
+    open()
 
-    await waitFor(() => expect(posts()).toEqual([['/api/marketplace/products/p1/views', {}]]))
-  })
-
-  it('waits for the session, so a Merchant is recognised on its own Product', async () => {
-    vi.mocked(useAuth).mockReturnValue({ ...signedOut, isLoading: true } as unknown as ReturnType<typeof useAuth>)
-    open('/products/p1')
-    await screen.findByRole('heading', { name: 'Stoneware mug' })
-
-    expect(posts()).toEqual([])
+    expect(await screen.findByText('This Product is not available.')).toBeTruthy()
   })
 })

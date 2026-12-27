@@ -196,8 +196,7 @@ public class StockDeductionTests(ApiFixture app) : TestBase<ApiFixture>
     private Task ReserveAsync(CheckoutId id, TimeSpan holdFor, params (MerchantProductDto Product, int Quantity)[] lines) =>
         WithReservationsAsync(async r => (await r.ReserveAsync(
             id,
-            AccountId.From(Guid.NewGuid()),
-            lines.ToDictionary(l => VariantId.From(l.Product.Variants[0].Id), l => new ReservationLine(l.Quantity)),
+            lines.ToDictionary(l => VariantId.From(l.Product.Variants[0].Id), l => l.Quantity),
             DateTimeOffset.UtcNow + holdFor,
             Ct)).ShouldBeEmpty());
 

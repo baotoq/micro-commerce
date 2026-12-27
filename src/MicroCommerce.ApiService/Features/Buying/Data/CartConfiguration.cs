@@ -12,7 +12,6 @@ internal sealed class CartConfiguration : IEntityTypeConfiguration<Cart>
         builder.HasKey(c => c.Id);
         builder.Property(c => c.Id).HasColumnName("account_id").ValueGeneratedNever();
         builder.Property(c => c.Version).HasColumnName("version").IsConcurrencyToken();
-        builder.Ignore(c => c.DomainEvents);
 
         builder.Navigation(c => c.Lines).HasField("_lines").UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.OwnsMany(c => c.Lines, line =>

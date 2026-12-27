@@ -138,7 +138,7 @@ internal static class KubernetesDeployment
             AddServiceProbes(container);
             container.Resources = Resources(cpu: "250m", memory: "256Mi", memoryLimit: "768Mi");
 
-            AddDaprSidecar(k, "apiservice");
+            AddDaprSidecar(k, "apiservice", receivesEvents: false);
             RunSeveralCopies(k);
             // Load, not the chart, decides the number of copies: a redeploy must not reset it.
             ((Deployment)k.Workload!).Spec.Replicas = null;
@@ -173,7 +173,7 @@ internal static class KubernetesDeployment
             AddServiceProbes(container);
             container.Resources = Resources(cpu: "50m", memory: "64Mi");
 
-            AddDaprSidecar(k, "notifications");
+            AddDaprSidecar(k, "notifications", receivesEvents: true);
             RunSeveralCopies(k);
         });
 
@@ -215,9 +215,9 @@ internal static class KubernetesDeployment
 
     /// <summary>
     /// daprd as a native sidecar: it starts before the service and stops after it. Only pub/sub is used, so the
-    /// Dapr control plane isn't needed.
+    /// Dapr control plane isn't needed. A service that receives events checks the token that daprd sends.
     /// </summary>
-    private static void AddDaprSidecar(KubernetesResource k, string appId)
+    private static void AddDaprSidecar(KubernetesResource k, string appId, bool receivesEvents)
     {
         var sidecar = new ContainerV1
         {
@@ -232,11 +232,12 @@ internal static class KubernetesDeployment
             },
             Env =
             {
-                new() { Name = "APP_API_TOKEN", ValueFrom = new() { SecretKeyRef = new() { Name = $"{appId}-secrets", Key = "APP_API_TOKEN" } } },
                 new() { Name = "REDIS_PASSWORD", ValueFrom = new() { SecretKeyRef = new() { Name = "redis-secrets", Key = "REDIS_PASSWORD" } } },
             },
             Resources = Resources(cpu: "50m", memory: "64Mi"),
         };
+        if (receivesEvents)
+            sidecar.Env.Add(new() { Name = "APP_API_TOKEN", ValueFrom = new() { SecretKeyRef = new() { Name = $"{appId}-secrets", Key = "APP_API_TOKEN" } } });
         k.Workload!.PodTemplate.Spec.InitContainers.Add(sidecar);
         AddConfigMap(k, $"{appId}-dapr-components", "components", "/components", new() { ["pubsub.yaml"] = PubSubComponent }, sidecar);
     }

@@ -26,7 +26,6 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(16);
         builder.Property(p => p.CreatedAt).HasColumnName("created_at");
         builder.Property(p => p.Version).HasColumnName("version").IsConcurrencyToken();
-        builder.Ignore(p => p.DomainEvents);
 
         // Options are small and always read with the Product: one jsonb column.
         builder.Property(p => p.Options)

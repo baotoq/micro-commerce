@@ -17,29 +17,20 @@ public sealed class Reservation
 
     public VariantId VariantId { get; private init; }
 
-    /// <summary>The Buyer's Account, which a Flash Sale's limit counts by.</summary>
-    public AccountId AccountId { get; private init; }
-
     public int Quantity { get; private init; }
-
-    /// <summary>The Flash Sale whose units this uses; null at the normal price.</summary>
-    public FlashSaleId? FlashSaleId { get; private init; }
 
     public ReservationState State { get; private set; }
 
     /// <summary>When it stops counting even if nobody releases it.</summary>
     public DateTimeOffset HoldUntil { get; private init; }
 
-    public static Reservation Hold(
-        CheckoutId checkoutId, AccountId accountId, VariantId variantId, int quantity, FlashSaleId? flashSaleId, DateTimeOffset holdUntil)
+    public static Reservation Hold(CheckoutId checkoutId, VariantId variantId, int quantity, DateTimeOffset holdUntil)
     {
         if (quantity <= 0) throw new DomainRuleViolation("A Reservation needs a quantity above 0");
         return new Reservation
         {
             CheckoutId = checkoutId,
-            AccountId = accountId,
             VariantId = variantId,
-            FlashSaleId = flashSaleId,
             Quantity = quantity,
             State = ReservationState.Reserved,
             HoldUntil = holdUntil,
@@ -66,13 +57,6 @@ public sealed class Reservation
     /// <summary>The Reservations that count against Availability at <paramref name="now"/>.</summary>
     public static Expression<Func<Reservation, bool>> ActiveAt(DateTimeOffset now) =>
         r => r.State == ReservationState.Reserved && r.HoldUntil > now;
-
-    /// <summary>
-    /// The Reservations whose units count as sold at <paramref name="now"/>, which is what a Flash Sale counts:
-    /// the active ones and those that were paid for (022 FR-011).
-    /// </summary>
-    public static Expression<Func<Reservation, bool>> SoldAt(DateTimeOffset now) =>
-        r => r.State == ReservationState.Consumed || (r.State == ReservationState.Reserved && r.HoldUntil > now);
 }
 
 /// <summary>Reserved → Released, or Consumed once its Checkout is Paid.</summary>

@@ -7,18 +7,16 @@ export type ProductCard = {
   minPrice: number
   maxPrice: number
   available: boolean
-  onFlashSale: boolean
   coverImageUrl: string | null
   shop: ShopSummary
 }
 
-/** A Variant as Buyers see it now. With a Flash Sale, `price` is the lower one. */
+/** A Variant as Buyers see it. */
 export type MarketplaceVariant = {
   id: string
   optionValues: string[]
   price: number
   availability: number
-  flashSale: { normalPrice: number; remaining: number; endsAt: string } | null
 }
 
 export type ProductDetail = {
@@ -30,7 +28,6 @@ export type ProductDetail = {
   variants: MarketplaceVariant[]
   images: { id: string; url: string }[]
   shop: ShopSummary
-  serverTime: string
 }
 
 export type Page<T> = { items: T[]; page: number; pageSize: number; totalCount: number }

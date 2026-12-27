@@ -151,38 +151,12 @@ public static class CatalogArrange
         return new CreatedProduct(product.Id, (await response.Content.ReadFromJsonAsync<Versioned>(JsonSerializerOptions.Web, ct))!.Version, name);
     }
 
-    /// <summary>A Flash Sale of a Product's default Variant that starts now.</summary>
-    public static async Task ScheduleFlashSaleAsync(
-        this MarketplaceFixture fixture, string token, CreatedProduct product, long price, int units, TimeSpan duration, CancellationToken ct, int? limitPerAccount = null)
-    {
-        var now = DateTimeOffset.UtcNow;
-        await SendAsync(fixture, HttpMethod.Post, "/api/merchant/flash-sales", token, new
-        {
-            startsAt = now,
-            endsAt = now + duration,
-            limitPerAccount,
-            offers = new[] { new { variantId = await fixture.VariantIdAsync(product, ct), price, units } },
-        }, HttpStatusCode.Created, ct);
-    }
-
     /// <summary>The Variant with exactly these Option values; the default one when there are none.</summary>
     public static async Task<Guid> VariantIdAsync(this MarketplaceFixture fixture, CreatedProduct product, CancellationToken ct, params string[] optionValues)
     {
         var stored = (await fixture.ApiClient.GetFromJsonAsync<StoredProduct>($"/api/marketplace/products/{product.Id}", ct))!;
         return stored.Variants.Single(v => v.OptionValues.SequenceEqual(optionValues)).Id;
     }
-
-    /// <summary>A Voucher that takes off an amount and runs for an hour.</summary>
-    public static Task CreateVoucherAsync(
-        this MarketplaceFixture fixture, string token, string code, long discountAmount, int totalUses, CancellationToken ct) =>
-        SendAsync(fixture, HttpMethod.Post, "/api/merchant/vouchers", token, new
-        {
-            code,
-            discountAmount,
-            startsAt = DateTimeOffset.UtcNow.AddMinutes(-1),
-            endsAt = DateTimeOffset.UtcNow.AddHours(1),
-            totalUses,
-        }, HttpStatusCode.Created, ct);
 
     /// <summary>A Platform Operator removes the Product from the Marketplace.</summary>
     public static Task RemoveAsync(this MarketplaceFixture fixture, string operatorToken, CreatedProduct product, CancellationToken ct) =>

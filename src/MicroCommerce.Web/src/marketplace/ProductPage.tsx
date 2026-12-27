@@ -1,9 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { cn } from 'cn'
 import { PackageXIcon } from 'lucide-react'
-import { useAuth } from 'react-oidc-context'
-import { Link, useLocation, useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { EmptyState, ErrorAlert, Loading } from '@/components/page'
 import { Picture } from '@/components/picture'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -12,29 +10,13 @@ import { ApiError } from '../api'
 import { AddToCart } from '../buying/AddToCart'
 import { errorMessage } from '../lib/forms'
 import { formatPrice } from '../lib/price'
-import { recordProductView, type FromSearch } from '../lib/traffic'
-import { useSession } from '../session'
-import { FlashSale } from './FlashSale'
-import { useLiveOffers } from './liveOffers'
 import { productQuery } from './queries'
 import type { ProductDetail } from './types'
 
-/** A Published Product: images, details, and each Variant's price and Availability, live. */
+/** A Published Product: images, details, and each Variant's price and Availability. */
 export function ProductPage() {
   const id = useParams().id!
-  const { token } = useSession()
-  const { isLoading: signingIn } = useAuth()
-  const searchQuery = (useLocation().state as FromSearch)?.searchQuery
-  const viewed = useRef<string | null>(null)
   const { data: product, error } = useQuery(productQuery(id))
-
-  // One view per opened Product. It waits for the session, so a Merchant's own visit is recognised.
-  const loadedId = product?.id
-  useEffect(() => {
-    if (!loadedId || signingIn || viewed.current === loadedId) return
-    viewed.current = loadedId
-    recordProductView(loadedId, searchQuery, token)
-  }, [loadedId, signingIn, searchQuery, token])
 
   if (error instanceof ApiError && error.status === 404) return <EmptyState icon={<PackageXIcon />}>This Product is not available.</EmptyState>
   if (!product) return error ? <ErrorAlert>{errorMessage(error)}</ErrorAlert> : <Loading />
@@ -42,13 +24,8 @@ export function ProductPage() {
 }
 
 function Product({ product }: { product: ProductDetail }) {
-  const live = useLiveOffers(product.id)
   const [selected, setSelected] = useState(() => product.options.map((o) => o.values[0] ?? ''))
-
-  // The Merchant may have edited the Variants since: then the live ones win, and the choice may be gone.
-  const variants = live?.variants ?? product.variants
-  const clockOffset = live?.clockOffset ?? 0
-  const variant = variants.find((v) => v.optionValues.every((value, i) => value === selected[i]))
+  const variant = product.variants.find((v) => v.optionValues.every((value, i) => value === selected[i]))
 
   return (
     <article className="grid gap-8 md:grid-cols-2 lg:gap-12">
@@ -65,11 +42,10 @@ function Product({ product }: { product: ProductDetail }) {
         </header>
         {variant && (
           <p className="text-muted-foreground">
-            <span className={cn('text-3xl font-semibold tabular-nums', variant.flashSale ? 'text-sale' : 'text-foreground')}>{formatPrice(variant.price)}</span>
+            <span className="text-3xl font-semibold text-foreground tabular-nums">{formatPrice(variant.price)}</span>
             {` · ${variant.availability > 0 ? `${variant.availability} available` : 'Sold out'}`}
           </p>
         )}
-        {variant?.flashSale && <FlashSale sale={variant.flashSale} clockOffset={clockOffset} />}
         {product.options.map((option, i) => (
           <div key={option.name} className="flex flex-col gap-2">
             <span id={`option-${i}`} className="text-sm font-medium">
@@ -93,7 +69,7 @@ function Product({ product }: { product: ProductDetail }) {
         ))}
         {variant && <AddToCart key={variant.id} variantId={variant.id} availability={variant.availability} />}
         {product.description && <p className="leading-relaxed whitespace-pre-line text-muted-foreground">{product.description}</p>}
-        {variants.length > 1 && (
+        {product.variants.length > 1 && (
           <Table>
             <TableHeader>
               <TableRow>
@@ -103,7 +79,7 @@ function Product({ product }: { product: ProductDetail }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {variants.map((v) => (
+              {product.variants.map((v) => (
                 <TableRow key={v.id}>
                   <TableCell>{v.optionValues.join(' / ')}</TableCell>
                   <TableCell className="text-right tabular-nums">{formatPrice(v.price)}</TableCell>

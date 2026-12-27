@@ -337,7 +337,7 @@ public class CheckoutEndpointsTests(ApiFixture app) : TestBase<ApiFixture>
     {
         using var scope = app.Services.CreateScope();
         var shortfalls = await scope.ServiceProvider.GetRequiredService<IStockReservations>().ReserveAsync(
-            id, AccountId.From(Guid.NewGuid()), products.ToDictionary(p => VariantId.From(p.Variants[0].Id), _ => new ReservationLine(quantity)), holdUntil, Ct);
+            id, products.ToDictionary(p => VariantId.From(p.Variants[0].Id), _ => quantity), holdUntil, Ct);
         shortfalls.ShouldBeEmpty();
     }
 

@@ -33,12 +33,3 @@ public sealed record RefundCompletedV1(string EventId, Guid AccountId, Guid Chec
 
     public static string EventIdFor(Guid refundId) => $"{Topic}:{refundId}";
 }
-
-/// <summary>A Flash Sale started for Variants that an Account has in its Cart.</summary>
-public sealed record CartFlashSaleStartedV1(
-    string EventId, Guid AccountId, Guid FlashSaleId, DateTimeOffset EndsAt, IReadOnlyList<string> ProductNames)
-{
-    public const string Topic = "cart-flash-sale-started";
-
-    public static string EventIdFor(Guid flashSaleId, AccountId accountId) => $"{Topic}:{flashSaleId}:{accountId.Value}";
-}

@@ -54,7 +54,6 @@ public sealed class ListMarketplaceProductsEndpoint(IProductSearch search, IMerc
                 r.MinPrice.Value,
                 r.MaxPrice.Value,
                 r.Available,
-                r.OnFlashSale,
                 r.CoverImageId is { } cover ? MarketplaceUrls.Image(r.Id, cover) : null,
                 new ShopSummary(r.MerchantId.Value, shops[r.MerchantId].ShopName)))
             .ToList();

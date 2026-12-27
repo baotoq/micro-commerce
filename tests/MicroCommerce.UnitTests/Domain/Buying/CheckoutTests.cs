@@ -34,50 +34,6 @@ public class CheckoutTests
         Should.Throw<DomainRuleViolation>(() => Place(Line(MerchantId.New(), Money.MaxValue, 99)));
 
     [Fact]
-    public void A_voucher_reduces_only_its_own_merchants_order_lines()
-    {
-        var (first, second) = (MerchantId.New(), MerchantId.New());
-        var voucher = VoucherOf(first, 100_000);
-
-        var checkout = PlaceWith([voucher], Line(first, 150_000, 2), Line(second, 50_000, 1));
-
-        checkout.Merchants.Select(m => (m.Subtotal.Value, m.Discount?.Value, m.VoucherId, m.VoucherCode?.Value))
-            .ShouldBe([(300_000L, 100_000L, voucher.Id, "TET2027"), (50_000L, (long?)null, (VoucherId?)null, (string?)null)]);
-        (checkout.ItemsTotal.Value, checkout.DiscountTotal?.Value, checkout.Total.Value).ShouldBe((350_000, 100_000, 310_000));
-    }
-
-    [Fact]
-    public void The_shipping_fee_is_always_paid()
-    {
-        var merchant = MerchantId.New();
-
-        var checkout = PlaceWith([VoucherOf(merchant, 100_000)], Line(merchant, 20_000, 1));
-
-        (checkout.DiscountTotal?.Value, checkout.Total.Value).ShouldBe((20_000, 30_000));
-    }
-
-    [Fact]
-    public void Takes_at_most_one_voucher_per_merchant_and_only_of_merchants_in_it()
-    {
-        var merchant = MerchantId.New();
-
-        Should.Throw<DomainRuleViolation>(() => PlaceWith([VoucherOf(merchant, 1), VoucherOf(merchant, 2)], Line(merchant, 1_000, 1)));
-        Should.Throw<DomainRuleViolation>(() => PlaceWith([VoucherOf(MerchantId.New(), 1)], Line(merchant, 1_000, 1)));
-    }
-
-    [Fact]
-    public void An_expired_checkout_no_longer_uses_its_voucher()
-    {
-        var checkout = Place(Line(MerchantId.New(), 1_000, 1));
-        var counts = Checkout.CountsAsVoucherUse.Compile();
-        counts(checkout).ShouldBeTrue();
-
-        checkout.Expire();
-
-        counts(checkout).ShouldBeFalse();
-    }
-
-    [Fact]
     public void Expiring_twice_is_the_same_as_once()
     {
         var checkout = Place(Line(MerchantId.New(), 1_000, 1));
@@ -179,28 +135,10 @@ public class CheckoutTests
         (refund.Amount.Value, refund.Cause).ShouldBe((5, RefundCause.WrongAmount));
     }
 
-    [Fact]
-    public void Paying_takes_the_total_after_the_discount()
-    {
-        var merchant = MerchantId.New();
-        var checkout = PlaceWith([VoucherOf(merchant, 400)], Line(merchant, 1_000, 1));
-        var attempt = checkout.StartAttempt(PaymentAttemptId.New(), Now);
-
-        checkout.ConfirmAttempt(attempt.Id, Money.From(30_600), Now.AddMinutes(1));
-
-        checkout.Status.ShouldBe(CheckoutStatus.Paid);
-        checkout.Refunds.ShouldBeEmpty();
-    }
-
     private static Checkout PlaceOne() => Place(Line(MerchantId.New(), 1_000, 1));
 
-    private static Checkout Place(params PurchaseLine[] lines) => PlaceWith([], lines);
-
-    private static Checkout PlaceWith(IReadOnlyList<Voucher> vouchers, params PurchaseLine[] lines) =>
-        Checkout.Place(CheckoutId.New(), AccountId.From(Guid.NewGuid()), Address, lines, Money.From(30_000), Now, TimeSpan.FromMinutes(15), vouchers);
-
-    private static Voucher VoucherOf(MerchantId merchant, long amount) => Voucher.Create(VoucherId.New(), merchant, new VoucherTerms(
-        VoucherCode.From("TET2027"), VoucherDiscount.OfAmount(Money.From(amount)), null, Now, Now.AddDays(1), 10, 1), Now);
+    private static Checkout Place(params PurchaseLine[] lines) =>
+        Checkout.Place(CheckoutId.New(), AccountId.From(Guid.NewGuid()), Address, lines, Money.From(30_000), Now, TimeSpan.FromMinutes(15));
 
     private static PurchaseLine Line(MerchantId merchant, long price, int quantity) =>
         new(merchant, "Sunny Mugs", ProductId.New(), VariantId.New(), "Mug", ["Red"], Money.From(price), quantity);

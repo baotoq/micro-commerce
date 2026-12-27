@@ -13,7 +13,6 @@ public class StartupTests(AppHostFixture fixture)
     [InlineData("keycloak")]
     [InlineData("storage")]
     [InlineData("blobs")]
-    [InlineData("clickhouse")]
     [InlineData("apiservice")]
     [InlineData("web")]
     [InlineData("mailpit")]

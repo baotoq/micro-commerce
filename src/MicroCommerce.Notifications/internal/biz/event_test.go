@@ -28,12 +28,6 @@ func TestFromEventWritesWhatTheAccountIsTold(t *testing.T) {
 			"Your Checkout expired", "It wasn't paid in time, so its stock was released.", "/checkouts/" + checkout, ""},
 		{RefundCompleted, `"checkoutId":"` + checkout + `","amount":999`,
 			"Refund complete", "999 was paid back to you.", "/checkouts/" + checkout, ""},
-		{CartFlashSaleStarted, `"endsAt":"2027-01-01T12:00:00Z","productNames":["Mug"]`,
-			"Flash Sale in your Cart", "“Mug” is at a lower price while the Flash Sale lasts.", "/cart", "2027-01-01T12:00:00Z"},
-		{CartFlashSaleStarted, `"endsAt":"2027-01-01T12:00:00Z","productNames":["Mug","Bowl"]`,
-			"Flash Sale in your Cart", "“Mug” and 1 more Product are at a lower price while the Flash Sale lasts.", "/cart", "2027-01-01T12:00:00Z"},
-		{CartFlashSaleStarted, `"endsAt":"2027-01-01T12:00:00Z","productNames":["Mug","Bowl","Cup"]`,
-			"Flash Sale in your Cart", "“Mug” and 2 more Products are at a lower price while the Flash Sale lasts.", "/cart", "2027-01-01T12:00:00Z"},
 		{ProductRemoved, `"productId":"` + checkout + `","productName":"Knife"`,
 			"One of your Products was removed", "A Platform Operator removed “Knife” from the Marketplace.", "/merchant/products/" + checkout, ""},
 	}
@@ -70,7 +64,6 @@ func TestFromEventRefusesWhatItCannotUnderstand(t *testing.T) {
 		"no Account":          {CheckoutPaid, `{"eventId":"e1","checkoutId":"` + checkout + `"}`},
 		"no Checkout":         {CheckoutPaid, `{` + head + `}`},
 		"no deadline":         {CheckoutPaymentDue, `{` + head + `,"checkoutId":"` + checkout + `"}`},
-		"no Product names":    {CartFlashSaleStarted, `{` + head + `,"endsAt":"2027-01-01T12:00:00Z"}`},
 		"no Product":          {ProductRemoved, `{` + head + `}`},
 		"a kind nobody knows": {"order-shipped", `{` + head + `}`},
 	} {

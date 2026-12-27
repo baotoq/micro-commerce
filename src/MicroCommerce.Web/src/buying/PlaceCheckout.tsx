@@ -14,10 +14,8 @@ import { useSession } from '../session'
 import { Totals } from './CartPage'
 import { LineSummary } from './Checkouts'
 import { useDeliveryAddress } from './deliveryAddress'
-import { cartQuery, previewQuery } from './queries'
-import { provinces, type Checkout, type DeliveryAddress, type VoucherChoice } from './types'
-import { VoucherField } from './VoucherField'
-import { useVoucherCodes } from './voucherCodes'
+import { cartQuery } from './queries'
+import { provinces, type Checkout, type DeliveryAddress } from './types'
 
 /** Takes the Delivery Address and places a Checkout for the total shown (008). */
 export function PlaceCheckout() {
@@ -26,25 +24,19 @@ export function PlaceCheckout() {
   const queryClient = useQueryClient()
   const { address, change, clear } = useDeliveryAddress()
   const { data: cart, error: loadError } = useQuery(cartQuery(token))
-  const { codes, clear: clearCodes } = useVoucherCodes()
-  // A Shop that left the Cart takes its Voucher along.
-  const shopIds = new Set(cart?.lines.map((line) => line.shopId))
-  const vouchers: VoucherChoice[] = Object.entries(codes).flatMap(([merchantId, code]) => (shopIds.has(merchantId) ? { merchantId, code } : []))
-  const { data: preview, error: previewError } = useQuery(previewQuery(vouchers, token))
   const place = useMutation({
     mutationFn: (expectedTotal: number) =>
-      sendJson<Checkout>('/api/checkouts', { token, body: { deliveryAddress: address, expectedTotal, vouchers } }),
+      sendJson<Checkout>('/api/checkouts', { token, body: { deliveryAddress: address, expectedTotal } }),
     onSuccess: (checkout) => {
       void navigate(`/checkouts/${checkout.id}`)
       clear()
-      clearCodes()
     },
     // It emptied the Cart. When it was refused, prices or Availability may have moved: show the total the next try would confirm.
     onSettled: () => queryClient.invalidateQueries({ queryKey: cartQuery(token).queryKey }),
   })
 
   if (!token) return <EmptyState icon={<ShoppingCartIcon />}>Sign in to check out.</EmptyState>
-  const error = place.error ?? loadError ?? previewError
+  const error = place.error ?? loadError
   if (!cart) return error ? <ErrorAlert>{errorMessage(error)}</ErrorAlert> : <Loading />
 
   const conflict = error instanceof ApiError ? error.type : undefined
@@ -56,12 +48,9 @@ export function PlaceCheckout() {
     )
   }
 
-  // Until the preview is there, what the Vouchers take off isn't known.
-  const totals = vouchers.length > 0 ? preview : { ...cart, discountTotal: 0 }
-  const refused = vouchers.length > 0 && preview?.vouchers.some((v) => v.reason)
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (totals) place.mutate(totals.total)
+    place.mutate(cart.total)
   }
 
   const errors = fieldErrors(error)
@@ -110,18 +99,10 @@ export function PlaceCheckout() {
               <section key={lines[0]!.shopId ?? 'unavailable'} className="flex flex-col gap-2">
                 <h3 className="font-medium">{shopName ?? 'No longer available'}</h3>
                 <LineSummary lines={lines.map((line) => ({ ...line, total: line.lineTotal }))} />
-                {lines[0]!.shopId && (
-                  <VoucherField
-                    shop={{ id: lines[0]!.shopId, name: shopName! }}
-                    vouchers={vouchers}
-                    applied={preview?.vouchers.find((v) => v.merchantId === lines[0]!.shopId)}
-                  />
-                )}
               </section>
             ))}
-            {totals && <Totals items={totals.itemsTotal} discount={totals.discountTotal} shipping={totals.shippingTotal} total={totals.total} />}
-            {refused && <p className="text-sm text-destructive">Remove the Voucher that can't be used to continue.</p>}
-            <Button type="submit" size="lg" disabled={place.isPending || !totals || refused}>
+            <Totals items={cart.itemsTotal} shipping={cart.shippingTotal} total={cart.total} />
+            <Button type="submit" size="lg" disabled={place.isPending}>
               Place Checkout
             </Button>
           </CardContent>

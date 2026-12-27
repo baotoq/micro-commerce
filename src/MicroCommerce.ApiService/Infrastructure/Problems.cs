@@ -15,23 +15,17 @@ public static class Problems
     public const string CategoryHasChildren = "category-has-children";
     public const string CategoryNameTaken = "category-name-taken";
     public const string ImageLimitReached = "image-limit-reached";
-    public const string FlashSaleOverlap = "flash-sale-overlap";
-    public const string FlashSalePrice = "flash-sale-price";
     public const string CartConflict = "cart-conflict";
     public const string CartEmpty = "cart-empty";
     public const string CartLinesNotBuyable = "cart-lines-not-buyable";
     public const string CheckoutOpen = "checkout-open";
     public const string CheckoutTotalChanged = "checkout-total-changed";
     public const string CheckoutUnavailable = "checkout-unavailable";
-    public const string VoucherCodeTaken = "voucher-code-taken";
-    public const string VoucherVersionConflict = "voucher-version-conflict";
-    public const string VouchersNotUsable = "vouchers-not-usable";
     public const string CheckoutPaid = "checkout-paid";
     public const string CheckoutExpired = "checkout-expired";
     public const string PaymentUnavailable = "payment-unavailable";
     public const string SimulatedPaymentDecided = "simulated-payment-decided";
     public const string MerchantRequired = "merchant-required";
-    public const string TrafficUnavailable = "traffic-unavailable";
 
     private static readonly Dictionary<string, string> Titles = new()
     {
@@ -44,15 +38,10 @@ public static class Problems
         [CategoryHasChildren] = "The Category has child Categories.",
         [CategoryNameTaken] = "A sibling Category already has that name.",
         [ImageLimitReached] = "A Product can have at most 9 images.",
-        [FlashSaleOverlap] = "A Variant is already in another Flash Sale at that time.",
-        [FlashSalePrice] = "The price must stay above the Flash Sale price until the Flash Sale ends.",
         [CartConflict] = "The Cart changed since it was read. Reload and try again.",
         [CartEmpty] = "The Cart is empty.",
         [CartLinesNotBuyable] = "Some Cart lines can't be bought. Review the Cart and try again.",
         [CheckoutOpen] = "This Account already has a Checkout awaiting payment.",
-        [VoucherCodeTaken] = "Another of your Vouchers has that code.",
-        [VoucherVersionConflict] = "The Voucher changed since it was read. Reload and try again.",
-        [VouchersNotUsable] = "A Voucher can't be used. Remove it and try again.",
         [CheckoutTotalChanged] = "The total changed. Review the Cart and try again.",
         [CheckoutPaid] = "This Checkout is already Paid.",
         [CheckoutExpired] = "The payment window has closed, so this Checkout can't be paid any more.",
@@ -83,11 +72,4 @@ public static class Problems
             statusCode: StatusCodes.Status403Forbidden,
             title: "Open a Merchant to use the Merchant Centre.",
             type: MerchantRequired);
-
-    /// <summary>A 503 while the Traffic Overview's figures can't be read (030 FR-009).</summary>
-    public static IResult TrafficUnavailableResult() =>
-        TypedResults.Problem(
-            statusCode: StatusCodes.Status503ServiceUnavailable,
-            title: "Traffic figures aren't available right now. Try again in a moment.",
-            type: TrafficUnavailable);
 }

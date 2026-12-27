@@ -17,7 +17,7 @@ partial class BuyingDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227144737_AddVouchers";
+    public override string LastMigrationId => "20261227191205_RemoveVouchers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -54,10 +54,6 @@ partial class BuyingDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("AccountId")
                     .HasColumnType("uuid")
                     .HasColumnName("account_id");
-
-                b.Property<long?>("DiscountTotal")
-                    .HasColumnType("bigint")
-                    .HasColumnName("discount_total");
 
                 b.Property<DateTimeOffset>("ExpiresAt")
                     .HasColumnType("timestamp with time zone")
@@ -102,73 +98,6 @@ partial class BuyingDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_checkouts_account_id_placed_at");
 
                 b.ToTable("checkouts", "buying");
-            });
-
-        modelBuilder.Entity("MicroCommerce.Domain.Buying.Voucher", b =>
-            {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uuid")
-                    .HasColumnName("id");
-
-                b.Property<string>("Code")
-                    .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)")
-                    .HasColumnName("code");
-
-                b.Property<DateTimeOffset>("EndsAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("ends_at");
-
-                b.Property<Guid>("MerchantId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("merchant_id");
-
-                b.Property<long?>("MinimumSpend")
-                    .HasColumnType("bigint")
-                    .HasColumnName("minimum_spend");
-
-                b.Property<DateTimeOffset>("StartsAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("starts_at");
-
-                b.Property<int>("TotalUses")
-                    .HasColumnType("integer")
-                    .HasColumnName("total_uses");
-
-                b.Property<int>("UsesPerAccount")
-                    .HasColumnType("integer")
-                    .HasColumnName("uses_per_account");
-
-                b.Property<int>("Version")
-                    .IsConcurrencyToken()
-                    .HasColumnType("integer")
-                    .HasColumnName("version");
-
-                b.ComplexProperty(typeof(Dictionary<string, object>), "Discount", "MicroCommerce.Domain.Buying.Voucher.Discount#VoucherDiscount", b1 =>
-                    {
-                        b1.IsRequired();
-
-                        b1.Property<long?>("Amount")
-                            .HasColumnType("bigint")
-                            .HasColumnName("discount_amount");
-
-                        b1.Property<long?>("Limit")
-                            .HasColumnType("bigint")
-                            .HasColumnName("discount_limit");
-
-                        b1.Property<int?>("Percent")
-                            .HasColumnType("integer")
-                            .HasColumnName("discount_percent");
-                    });
-
-                b.HasKey("Id");
-
-                b.HasIndex("MerchantId", "Code")
-                    .IsUnique()
-                    .HasDatabaseName("ix_vouchers_merchant_id_code");
-
-                b.ToTable("vouchers", "buying");
             });
 
         modelBuilder.Entity("MicroCommerce.Domain.Buying.Cart", b =>
@@ -255,10 +184,6 @@ partial class BuyingDbContextModelSnapshot : ModelSnapshot
                             .HasColumnType("uuid")
                             .HasColumnName("merchant_id");
 
-                        b1.Property<long?>("Discount")
-                            .HasColumnType("bigint")
-                            .HasColumnName("discount");
-
                         b1.Property<long>("ShippingFee")
                             .HasColumnType("bigint")
                             .HasColumnName("shipping_fee");
@@ -273,26 +198,9 @@ partial class BuyingDbContextModelSnapshot : ModelSnapshot
                             .HasColumnType("bigint")
                             .HasColumnName("subtotal");
 
-                        b1.Property<string>("VoucherCode")
-                            .HasMaxLength(20)
-                            .HasColumnType("character varying(20)")
-                            .HasColumnName("voucher_code");
-
-                        b1.Property<Guid?>("VoucherId")
-                            .HasColumnType("uuid")
-                            .HasColumnName("voucher_id");
-
                         b1.HasKey("checkout_id", "MerchantId");
 
-                        b1.HasIndex("VoucherId")
-                            .HasDatabaseName("ix_checkout_merchants_voucher_id");
-
                         b1.ToTable("checkout_merchants", "buying");
-
-                        b1.HasOne("MicroCommerce.Domain.Buying.Voucher", null)
-                            .WithMany()
-                            .HasForeignKey("VoucherId")
-                            .OnDelete(DeleteBehavior.Restrict);
 
                         b1.WithOwner()
                             .HasForeignKey("checkout_id");
