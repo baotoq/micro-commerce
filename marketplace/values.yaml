@@ -14,6 +14,7 @@ secrets:
     dev_buyer_password: ""
     dev_operator_password: ""
     dev_merchant_password: ""
+    notifications_client_secret: ""
   storage:
     AZURITE_ACCOUNTS: ""
     storage_account_key: ""
