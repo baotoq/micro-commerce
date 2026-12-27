@@ -23,6 +23,7 @@ internal sealed class CheckoutConfiguration : IEntityTypeConfiguration<Checkout>
         builder.Property(c => c.PlacedAt).HasColumnName("placed_at");
         builder.Property(c => c.ExpiresAt).HasColumnName("expires_at");
         builder.Property(c => c.ItemsTotal).HasColumnName("items_total");
+        builder.Property(c => c.DiscountTotal).HasColumnName("discount_total");
         builder.Property(c => c.ShippingTotal).HasColumnName("shipping_total");
         builder.Property(c => c.Total).HasColumnName("total");
         builder.Ignore(c => c.DomainEvents);
@@ -47,6 +48,11 @@ internal sealed class CheckoutConfiguration : IEntityTypeConfiguration<Checkout>
             merchant.Property(m => m.ShopName).HasColumnName("shop_name").HasMaxLength(50);
             merchant.Property(m => m.Subtotal).HasColumnName("subtotal");
             merchant.Property(m => m.ShippingFee).HasColumnName("shipping_fee");
+            merchant.Property(m => m.Discount).HasColumnName("discount");
+            merchant.Property(m => m.VoucherId).HasColumnName("voucher_id");
+            merchant.Property(m => m.VoucherCode).HasColumnName("voucher_code").HasMaxLength(VoucherCode.MaxLength);
+            merchant.HasOne<Voucher>().WithMany().HasForeignKey(m => m.VoucherId).OnDelete(DeleteBehavior.Restrict);
+            merchant.HasIndex(m => m.VoucherId).HasDatabaseName("ix_checkout_merchants_voucher_id");
         });
 
         builder.Navigation(c => c.Lines).HasField("_lines").UsePropertyAccessMode(PropertyAccessMode.Field);

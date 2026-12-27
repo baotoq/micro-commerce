@@ -4,7 +4,7 @@ import { useAuth } from 'react-oidc-context'
 import { MemoryRouter } from 'react-router'
 import { App } from '../App'
 import { AppRoutes } from '../router'
-import type { Cart, CartLine, Checkout } from './types'
+import type { Cart, CartLine, Checkout, CheckoutPreview } from './types'
 import { renderWithQueries } from '../test/render'
 
 vi.mock('react-oidc-context', () => ({ useAuth: vi.fn() }))
@@ -113,7 +113,7 @@ describe('buying pages', () => {
     const checkout: Checkout = {
       id: 'c1', status: 'AwaitingPayment', placedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
       deliveryAddress: { recipientName: 'Bea', phone: '0901234567', street: '12 Lê Lợi', ward: 'Bến Thành', province: 'Hà Nội' },
-      itemsTotal: 240_000, shippingTotal: 30_000, total: 270_000, merchants: [],
+      itemsTotal: 240_000, discountTotal: 0, shippingTotal: 30_000, total: 270_000, merchants: [],
     }
     const calls = serve({
       ...me,
@@ -130,7 +130,7 @@ describe('buying pages', () => {
 
     expect(await screen.findByText('Awaiting Payment')).toBeTruthy()
     expect(screen.getByText(/expires in 1[45]:/)).toBeTruthy()
-    expect(calls.find((c) => c.key.startsWith('POST'))?.body).toEqual({ deliveryAddress: checkout.deliveryAddress, expectedTotal: 270_000 })
+    expect(calls.find((c) => c.key.startsWith('POST'))?.body).toEqual({ deliveryAddress: checkout.deliveryAddress, expectedTotal: 270_000, vouchers: [] })
   })
 
   it('keeps the typed Delivery Address while the Buyer looks at the Cart, until the Checkout is placed', async () => {
@@ -200,6 +200,84 @@ describe('buying pages', () => {
     const settled = reads()
     await act(() => vi.advanceTimersByTimeAsync(10_000))
     expect(reads()).toBe(settled)
+  })
+
+  describe('Vouchers', () => {
+    const preview = (code: string, result: Partial<CheckoutPreview['vouchers'][number]>): CheckoutPreview => {
+      const discount = result.discount ?? 0
+      return {
+        itemsTotal: 240_000, discountTotal: discount, shippingTotal: 30_000, total: 270_000 - discount,
+        vouchers: [{ merchantId: 's1', code, discount, reason: null, minimumSpend: null, ...result }],
+      }
+    }
+    const typeCode = async (code: string) => {
+      const field = await screen.findByLabelText('Voucher code for Sunny Mugs')
+      fireEvent.change(field, { target: { value: code } })
+      fireEvent.keyDown(field, { key: 'Enter' })
+    }
+
+    it('applies a code, shows the discount and places for the total after it', async () => {
+      const calls = serve({
+        ...me,
+        'GET /api/cart': () => ({ body: cart }),
+        'POST /api/checkouts/preview': () => ({ body: preview('TET2027', { discount: 24_000 }) }),
+        'POST /api/checkouts': () => ({ status: 409, body: { type: 'checkout-open', title: 'Open.' } }),
+      })
+      open('/checkout')
+
+      await typeCode(' tet2027 ')
+
+      expect(await screen.findByRole('button', { name: 'Remove Voucher TET2027' })).toBeTruthy()
+      expect(await screen.findByText('246,000')).toBeTruthy()
+      expect(screen.getAllByText('−24,000')).toHaveLength(2)
+      fireEvent.submit(screen.getByRole('button', { name: 'Place Checkout' }).closest('form')!)
+      await screen.findByText(/Open\./)
+      expect(calls.find((c) => c.key === 'POST /api/checkouts')?.body).toMatchObject({
+        expectedTotal: 246_000, vouchers: [{ merchantId: 's1', code: 'TET2027' }],
+      })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Voucher TET2027' }))
+      expect(await screen.findByText('270,000')).toBeTruthy()
+      expect(screen.getByLabelText('Voucher code for Sunny Mugs')).toBeTruthy()
+    })
+
+    it('says why a code is refused, and keeps the total', async () => {
+      serve({
+        ...me,
+        'GET /api/cart': () => ({ body: cart }),
+        'POST /api/checkouts/preview': () => ({ body: preview('BIGSPEND', { reason: 'BelowMinimum', minimumSpend: 500_000 }) }),
+      })
+      open('/checkout')
+
+      await typeCode('BIGSPEND')
+
+      expect(await screen.findByText('Spend at least 500,000 at this Shop to use it.')).toBeTruthy()
+      expect(screen.getByText('270,000')).toBeTruthy()
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Place Checkout' }).disabled).toBe(false)
+    })
+
+    it('holds the Checkout back when an applied Voucher ran out in the meantime', async () => {
+      let usedUp = false
+      serve({
+        ...me,
+        'GET /api/cart': () => ({ body: cart }),
+        'POST /api/checkouts/preview': () => ({ body: usedUp ? preview('LAST', { reason: 'UsedUp' }) : preview('LAST', { discount: 24_000 }) }),
+        'POST /api/checkouts': () => {
+          usedUp = true
+          return { status: 409, body: { type: 'vouchers-not-usable', title: "A Voucher can't be used." } }
+        },
+      })
+      open('/checkout')
+      await typeCode('LAST')
+      await screen.findByText('246,000')
+
+      fireEvent.submit(screen.getByRole('button', { name: 'Place Checkout' }).closest('form')!)
+
+      expect(await screen.findByText('This Voucher is used up.')).toBeTruthy()
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Place Checkout' }).disabled).toBe(true)
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Voucher LAST' }))
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Place Checkout' }).disabled).toBe(false)
+    })
   })
 
   it('refreshes the total when it changed while checking out', async () => {

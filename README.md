@@ -77,6 +77,9 @@ A Merchant schedules a Flash Sale under **Merchant Centre › Flash Sales**. It 
 clock, and Product pages that are already open show the price, the countdown and what is left without a
 reload.
 
+A Merchant creates Vouchers under **Merchant Centre › Vouchers** and hands out their codes. A Buyer types one
+at Checkout, at most one per Shop.
+
 ## Run on Kubernetes
 
 The same AppHost deploys to a local [kind](https://kind.sigs.k8s.io/) cluster, where the API scales from
@@ -110,7 +113,7 @@ src/
 ├── MicroCommerce.ApiService/
 │   ├── Features/                    # vertical slices: endpoints, validators, workflows, handlers
 │   │   ├── Accounts/                # Merchants (own DbContext, schema accounts)
-│   │   ├── Buying/                  # Carts, Checkouts and the payment window (own DbContext, schema buying)
+│   │   ├── Buying/                  # Carts, Checkouts, Vouchers and the payment window (own DbContext, schema buying)
 │   │   ├── Catalog/                 # Categories, Products, images, Marketplace, Reservations, Flash Sales (own DbContext, schema catalog)
 │   │   └── Traffic/                 # Product views, searches, Traffic Overview (own DbContext, schema traffic)
 │   └── Infrastructure/              # Data (EF Core), Messaging (Dapr), Mapping (Mapperly), OpenApi

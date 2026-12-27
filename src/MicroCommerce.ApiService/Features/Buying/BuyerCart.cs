@@ -54,7 +54,13 @@ public sealed record CartLineResponse(
 public sealed record CartResponse(IReadOnlyList<CartLineResponse> Lines, long ItemsTotal, long ShippingTotal, long Total);
 
 /// <summary>A Cart as shown, and the offers it was read from.</summary>
-public sealed record CartView(CartResponse Response, IReadOnlyDictionary<VariantId, VariantOffer> Offers);
+public sealed record CartView(CartResponse Response, IReadOnlyDictionary<VariantId, VariantOffer> Offers)
+{
+    /// <summary>What the lines that can be bought add up to, by Merchant.</summary>
+    public IReadOnlyDictionary<MerchantId, long> Subtotals => Response.Lines.Where(l => l.Reason is null)
+        .GroupBy(l => Offers[VariantId.From(l.VariantId)].MerchantId)
+        .ToDictionary(g => g.Key, g => g.Sum(l => l.LineTotal!.Value));
+}
 
 /// <summary>Loads, saves and shows a Cart. Prices and Availability are always read live from Catalog.</summary>
 public sealed class BuyerCart(BuyingDbContext db, ICatalogLookup catalog, IMerchantDirectory merchants, IOptions<BuyingOptions> options)

@@ -153,11 +153,17 @@ function QuantityInput({ name, line, disabled, onChange }: { name: string; line:
   )
 }
 
-export function Totals({ items, shipping, total }: { items: number; shipping: number; total: number }) {
+export function Totals({ items, discount = 0, shipping, total }: { items: number; discount?: number; shipping: number; total: number }) {
   return (
     <dl className="grid grid-cols-[1fr_auto] gap-y-2 text-sm tabular-nums [&_dd]:text-right [&_dt]:text-muted-foreground">
       <dt>Items</dt>
       <dd>{formatPrice(items)}</dd>
+      {discount > 0 && (
+        <>
+          <dt>Vouchers</dt>
+          <dd className="text-sale">−{formatPrice(discount)}</dd>
+        </>
+      )}
       <dt>Shipping Fee</dt>
       <dd>{formatPrice(shipping)}</dd>
       <dt className="border-t pt-3 text-base font-medium text-foreground!">Total</dt>

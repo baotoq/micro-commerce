@@ -8,7 +8,7 @@ public sealed record OrderLineResponse(
     Guid VariantId, Guid ProductId, string ProductName, IReadOnlyList<string> OptionValues, long UnitPrice, int Quantity);
 
 public sealed record CheckoutMerchantResponse(
-    Guid MerchantId, string ShopName, long Subtotal, long ShippingFee, IReadOnlyList<OrderLineResponse> Lines);
+    Guid MerchantId, string ShopName, long Subtotal, string? VoucherCode, long Discount, long ShippingFee, IReadOnlyList<OrderLineResponse> Lines);
 
 public sealed record CheckoutResponse(
     Guid Id,
@@ -17,6 +17,7 @@ public sealed record CheckoutResponse(
     DateTimeOffset ExpiresAt,
     DeliveryAddressDto DeliveryAddress,
     long ItemsTotal,
+    long DiscountTotal,
     long ShippingTotal,
     long Total,
     IReadOnlyList<CheckoutMerchantResponse> Merchants)
@@ -29,12 +30,15 @@ public sealed record CheckoutResponse(
         new DeliveryAddressDto(
             c.DeliveryAddress.RecipientName, c.DeliveryAddress.Phone, c.DeliveryAddress.Street, c.DeliveryAddress.Ward, c.DeliveryAddress.Province),
         c.ItemsTotal.Value,
+        c.DiscountTotal?.Value ?? 0,
         c.ShippingTotal.Value,
         c.Total.Value,
         c.Merchants.Select(m => new CheckoutMerchantResponse(
             m.MerchantId.Value,
             m.ShopName,
             m.Subtotal.Value,
+            m.VoucherCode?.Value,
+            m.Discount?.Value ?? 0,
             m.ShippingFee.Value,
             c.Lines.Where(l => l.MerchantId == m.MerchantId)
                 .Select(l => new OrderLineResponse(l.VariantId.Value, l.ProductId.Value, l.ProductName, l.OptionValues, l.UnitPrice.Value, l.Quantity))

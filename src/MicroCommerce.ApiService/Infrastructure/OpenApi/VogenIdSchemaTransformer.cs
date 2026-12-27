@@ -1,3 +1,4 @@
+using MicroCommerce.Domain.Buying;
 using MicroCommerce.Domain.Catalog;
 using MicroCommerce.Domain.Diagnostics;
 using MicroCommerce.Domain.SharedKernel;
@@ -25,6 +26,7 @@ public sealed class VogenIdSchemaTransformer : IOpenApiSchemaTransformer
         typeof(VariantId),
         typeof(ProductImageId),
         typeof(FlashSaleId),
+        typeof(VoucherId),
         typeof(ProductViewId),
         typeof(ProductSearchId),
     };

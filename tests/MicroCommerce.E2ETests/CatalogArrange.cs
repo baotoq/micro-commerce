@@ -87,6 +87,18 @@ public static class CatalogArrange
         return product with { Version = updated.Version };
     }
 
+    /// <summary>A Voucher that takes off an amount and runs for an hour.</summary>
+    public static Task CreateVoucherAsync(
+        this MarketplaceFixture fixture, string token, string code, long discountAmount, int totalUses, CancellationToken ct) =>
+        SendAsync(fixture, HttpMethod.Post, "/api/merchant/vouchers", token, new
+        {
+            code,
+            discountAmount,
+            startsAt = DateTimeOffset.UtcNow.AddMinutes(-1),
+            endsAt = DateTimeOffset.UtcNow.AddHours(1),
+            totalUses,
+        }, HttpStatusCode.Created, ct);
+
     /// <summary>A Platform Operator removes the Product from the Marketplace.</summary>
     public static Task RemoveAsync(this MarketplaceFixture fixture, string operatorToken, CreatedProduct product, CancellationToken ct) =>
         SendAsync(fixture, HttpMethod.Post, $"/api/ops/products/{product.Id}/remove", operatorToken, null, HttpStatusCode.OK, ct);

@@ -74,6 +74,10 @@ _Avoid_: Available stock, inventory
 A lower price for some of one Merchant's Variants, for a set time and number of units. While it runs and has units left, it is the Variant's price; otherwise the normal price applies. Units count as sold from placement and come back when the Checkout expires. The Merchant bears the cost.
 _Avoid_: Deal, promotion, campaign
 
+**Voucher**:
+A Merchant's code that takes an amount or a percentage off the Order lines a Checkout buys from that Merchant, never off the Shipping Fee. A Checkout takes at most one per Merchant. A use counts from placement and comes back when the Checkout expires. It applies after a Flash Sale, and the Merchant bears the cost.
+_Avoid_: Coupon, promo code, discount code
+
 **Category**:
 A node in the Marketplace-wide category tree maintained by Platform Operators. Every Product sits in exactly one leaf Category.
 _Avoid_: Tag, collection, department

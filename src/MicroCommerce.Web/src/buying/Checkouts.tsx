@@ -128,14 +128,21 @@ export function CheckoutPage() {
               </CardHeader>
               <CardContent className="flex flex-col gap-3">
                 <LineSummary lines={m.lines.map((line) => ({ ...line, total: line.unitPrice * line.quantity }))} />
-                <p className="border-t pt-3 text-muted-foreground">Shipping Fee: {formatPrice(m.shippingFee)}</p>
+                <div className="flex flex-col gap-1 border-t pt-3 text-muted-foreground">
+                  {m.voucherCode && (
+                    <p>
+                      Voucher {m.voucherCode}: <span className="text-sale tabular-nums">−{formatPrice(m.discount)}</span>
+                    </p>
+                  )}
+                  <p>Shipping Fee: {formatPrice(m.shippingFee)}</p>
+                </div>
               </CardContent>
             </Card>
           ))}
         </div>
         <Card>
           <CardContent className="flex flex-col gap-6">
-            <Totals items={checkout.itemsTotal} shipping={checkout.shippingTotal} total={checkout.total} />
+            <Totals items={checkout.itemsTotal} discount={checkout.discountTotal} shipping={checkout.shippingTotal} total={checkout.total} />
             <div>
               <h3 className="mb-1 font-medium">Delivery Address</h3>
               <address className="text-muted-foreground not-italic">
