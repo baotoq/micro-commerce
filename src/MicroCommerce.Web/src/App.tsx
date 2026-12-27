@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from 'react-oidc-context'
 import { Link } from 'react-router'
+import { CartCountProvider, useCartCount } from './buying/cartCount'
 import { AppRoutes } from './router'
 import { SessionProvider, useSession } from './session'
 
@@ -25,6 +26,7 @@ function useApiStatus(): ApiStatus {
 function Account() {
   const auth = useAuth()
   const { me, meError } = useSession()
+  const { count } = useCartCount()
   // Read on load, before the sign-in callback clears the query string. Keycloak adds it when an action it was
   // asked for (kc_action below) ends: "success", "cancelled" or "error".
   const [passkeyAdded] = useState(() => new URLSearchParams(window.location.search).get('kc_action_status') === 'success')
@@ -58,6 +60,7 @@ function Account() {
           </dl>
           <p>Platform Operator: {me.isPlatformOperator ? 'yes' : 'no'}</p>
           <nav>
+            <Link to="/cart">Cart{count !== null && ` (${count})`}</Link> · <Link to="/checkouts">Checkouts</Link> ·{' '}
             {me.merchant ? <Link to="/merchant">Merchant Centre</Link> : <Link to="/open-shop">Open your Shop</Link>}
             {me.isPlatformOperator && (
               <>
@@ -83,16 +86,18 @@ export function App() {
 
   return (
     <SessionProvider>
-      <header>
-        <h1>
-          <Link to="/">MicroCommerce</Link>
-        </h1>
-        <p>API: {apiStatus}</p>
-        <Account />
-      </header>
-      <main>
-        <AppRoutes />
-      </main>
+      <CartCountProvider>
+        <header>
+          <h1>
+            <Link to="/">MicroCommerce</Link>
+          </h1>
+          <p>API: {apiStatus}</p>
+          <Account />
+        </header>
+        <main>
+          <AppRoutes />
+        </main>
+      </CartCountProvider>
     </SessionProvider>
   )
 }

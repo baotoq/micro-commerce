@@ -33,6 +33,6 @@ public sealed class GetMerchantProductEndpoint(MerchantCatalog catalog) : Endpoi
             return;
         }
 
-        await Send.OkAsync(MerchantProductResponse.From(product), ct);
+        await Send.OkAsync(await catalog.ToResponseAsync(product, ct), ct);
     }
 }

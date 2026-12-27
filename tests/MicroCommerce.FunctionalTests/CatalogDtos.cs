@@ -5,7 +5,7 @@ namespace MicroCommerce.FunctionalTests;
 
 public sealed record OptionDto(string Name, List<string> Values);
 
-public sealed record VariantDto(Guid Id, List<string> OptionValues, long Price, int Stock, int WeightGrams);
+public sealed record VariantDto(Guid Id, List<string> OptionValues, long Price, int Stock, int Reserved, int WeightGrams);
 
 public sealed record ImageDto(Guid Id, int Position, string Url);
 

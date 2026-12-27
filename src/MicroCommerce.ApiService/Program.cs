@@ -4,6 +4,9 @@ using FastEndpoints;
 using FastEndpoints.OpenApi;
 using MicroCommerce.ApiService.Features.Accounts;
 using MicroCommerce.ApiService.Features.Accounts.Data;
+using MicroCommerce.ApiService.Features.Buying;
+using MicroCommerce.ApiService.Features.Buying.Data;
+using MicroCommerce.ApiService.Features.Catalog;
 using MicroCommerce.ApiService.Features.Catalog.Data;
 using MicroCommerce.ApiService.Features.Diagnostics;
 using MicroCommerce.ApiService.Infrastructure;
@@ -26,6 +29,8 @@ builder.AddNpgsqlDbContext<AccountsDbContext>("micro-commerce-db",
     configureDbContextOptions: o => o.UseNpgsql(AccountsDbContext.ConfigureNpgsql));
 builder.AddNpgsqlDbContext<CatalogDbContext>("micro-commerce-db",
     configureDbContextOptions: o => o.UseNpgsql(CatalogDbContext.ConfigureNpgsql));
+builder.AddNpgsqlDbContext<BuyingDbContext>("micro-commerce-db",
+    configureDbContextOptions: o => o.UseNpgsql(BuyingDbContext.ConfigureNpgsql));
 
 // Product images in Azure Blob Storage, Azurite locally (constitution 1.1.0, research R7).
 builder.AddAzureBlobServiceClient("blobs");
@@ -71,6 +76,14 @@ builder.Services.AddScoped<ICurrentMerchant>(sp => sp.GetRequiredService<Current
 builder.Services.AddScoped<MicroCommerce.ApiService.Features.Catalog.MerchantProducts.MerchantCatalog>();
 builder.Services.AddScoped<MicroCommerce.ApiService.Features.Catalog.Marketplace.IProductSearch, MicroCommerce.ApiService.Features.Catalog.Marketplace.PostgresProductSearch>();
 
+// What Catalog publishes to other areas (008 plan R1), and the Buying area.
+builder.Services.AddScoped<ICatalogLookup, CatalogLookup>();
+builder.Services.AddScoped<IStockReservations, StockReservations>();
+builder.Services.AddScoped<BuyerCart>();
+builder.Services.AddOptions<BuyingOptions>().BindConfiguration(BuyingOptions.Section)
+    .Validate(o => o.IsValid, "Buying: PaymentWindow and ShippingFee must be above 0, and ReservationGrace 0 or more.")
+    .ValidateOnStart();
+
 // Messaging through the Dapr sidecar (research R6).
 builder.Services.AddDaprClient();
 builder.Services.AddSingleton<IIntegrationEventPublisher, DaprIntegrationEventPublisher>();
@@ -85,6 +98,9 @@ builder.Services.AddTemporalClient(options =>
 builder.Services.AddHostedTemporalWorker(SampleProcessWorkflow.TaskQueue)
     .AddScopedActivities<SampleProcessActivities>()
     .AddWorkflow<SampleProcessWorkflow>();
+builder.Services.AddHostedTemporalWorker(CheckoutWorkflow.TaskQueue)
+    .AddScopedActivities<CheckoutActivities>()
+    .AddWorkflow<CheckoutWorkflow>();
 
 builder.Services
     .AddFastEndpoints()

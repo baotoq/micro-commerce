@@ -1,6 +1,6 @@
 export type OptionDto = { name: string; values: string[] }
 
-export type VariantDto = { id: string; optionValues: string[]; price: number; stock: number; weightGrams: number }
+export type VariantDto = { id: string; optionValues: string[]; price: number; stock: number; reserved: number; weightGrams: number }
 
 export type ImageRef = { id: string; position: number; url: string }
 

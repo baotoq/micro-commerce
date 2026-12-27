@@ -58,6 +58,6 @@ public sealed class UpdateProductEndpoint(MerchantCatalog catalog) : Endpoint<Up
             return;
         }
 
-        await Send.OkAsync(MerchantProductResponse.From(product), ct);
+        await Send.OkAsync(await catalog.ToResponseAsync(product, ct), ct);
     }
 }

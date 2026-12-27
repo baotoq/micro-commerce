@@ -4,7 +4,8 @@ namespace MicroCommerce.ApiService.Features.Catalog.MerchantProducts;
 
 public sealed record OptionResponse(string Name, IReadOnlyList<string> Values);
 
-public sealed record VariantResponse(Guid Id, IReadOnlyList<string> OptionValues, long Price, int Stock, int WeightGrams);
+/// <param name="Reserved">How much of the stock active Reservations hold (007 FR-013).</param>
+public sealed record VariantResponse(Guid Id, IReadOnlyList<string> OptionValues, long Price, int Stock, int Reserved, int WeightGrams);
 
 public sealed record ImageRef(Guid Id, int Position, string Url);
 
@@ -21,15 +22,17 @@ public sealed record MerchantProductResponse(
     DateTimeOffset CreatedAt,
     int Version)
 {
+    /// <param name="reserved">Units held by active Reservations, by Variant.</param>
     /// <param name="imageBase">Where this caller fetches images: /api/merchant or /api/ops.</param>
-    public static MerchantProductResponse From(Product p, string imageBase = "/api/merchant") => new(
+    public static MerchantProductResponse From(Product p, IReadOnlyDictionary<VariantId, int> reserved, string imageBase = "/api/merchant") => new(
         p.Id.Value,
         p.Name,
         p.Description,
         p.CategoryId.Value,
         p.Status.ToString(),
         p.Options.Select(o => new OptionResponse(o.Name, o.Values)).ToList(),
-        p.Variants.Select(v => new VariantResponse(v.Id.Value, v.OptionValues, v.Price.Value, v.Stock, v.WeightGrams)).ToList(),
+        p.Variants.Select(v => new VariantResponse(
+            v.Id.Value, v.OptionValues, v.Price.Value, v.Stock, reserved.GetValueOrDefault(v.Id), v.WeightGrams)).ToList(),
         p.Images.Select(i => new ImageRef(i.Id.Value, i.Position, ImageUrl(imageBase, p.Id, i.Id))).ToList(),
         p.CreatedAt,
         p.Version);

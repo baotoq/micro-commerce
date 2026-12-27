@@ -13,6 +13,8 @@ public class AppHostFixture : IAsyncLifetime
 {
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromMinutes(5);
 
+    public static readonly TimeSpan PaymentWindow = TimeSpan.FromSeconds(5);
+
     private string _originalWorkingDirectory = null!;
 
     public DistributedApplication App { get; private set; } = null!;
@@ -23,7 +25,8 @@ public class AppHostFixture : IAsyncLifetime
 
     public string MerchantPassword { get; } = NewSecret();
 
-    public HttpClient ApiClient { get; private set; } = null!;
+    /// <summary>A client for where the API listens now: a restart moves it to another port.</summary>
+    public HttpClient ApiClient => App.CreateHttpClient("apiservice", "http");
 
     public HttpClient KeycloakClient { get; private set; } = null!;
 
@@ -43,6 +46,10 @@ public class AppHostFixture : IAsyncLifetime
             ],
             cts.Token);
 
+        // Short enough to watch a Checkout expire on its own timer (CheckoutExpiryTests).
+        builder.CreateResourceBuilder((IResourceWithEnvironment)builder.Resources.Single(r => r.Name == "apiservice"))
+            .WithEnvironment("Buying__PaymentWindow", PaymentWindow.ToString("c"));
+
         builder.Services.AddLogging(logging =>
         {
             logging.SetMinimumLevel(LogLevel.Information);
@@ -57,13 +64,11 @@ public class AppHostFixture : IAsyncLifetime
             App.ResourceNotifications.WaitForResourceHealthyAsync("keycloak", cts.Token),
             App.ResourceNotifications.WaitForResourceHealthyAsync("temporal", cts.Token));
 
-        ApiClient = App.CreateHttpClient("apiservice", "http");
         KeycloakClient = App.CreateHttpClient("keycloak", "http");
     }
 
     public async ValueTask DisposeAsync()
     {
-        ApiClient?.Dispose();
         KeycloakClient?.Dispose();
         try
         {

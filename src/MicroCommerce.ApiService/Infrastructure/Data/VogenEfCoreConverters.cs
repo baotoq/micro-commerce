@@ -11,6 +11,7 @@ namespace MicroCommerce.ApiService.Infrastructure.Data;
 [EfCoreConverter<Domain.SharedKernel.AccountId>]
 [EfCoreConverter<Domain.Diagnostics.SampleProcessId>]
 [EfCoreConverter<Domain.SharedKernel.MerchantId>]
+[EfCoreConverter<Domain.SharedKernel.CheckoutId>]
 [EfCoreConverter<Domain.Accounts.ShopName>]
 [EfCoreConverter<Domain.Catalog.CategoryId>]
 [EfCoreConverter<Domain.Catalog.ProductId>]
