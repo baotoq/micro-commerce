@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using ClickHouse.Driver;
 using FastEndpoints;
 using FastEndpoints.OpenApi;
 using MicroCommerce.ApiService.Features.Accounts;
@@ -9,6 +10,8 @@ using MicroCommerce.ApiService.Features.Buying.Data;
 using MicroCommerce.ApiService.Features.Catalog;
 using MicroCommerce.ApiService.Features.Catalog.Data;
 using MicroCommerce.ApiService.Features.Diagnostics;
+using MicroCommerce.ApiService.Features.Traffic;
+using MicroCommerce.ApiService.Features.Traffic.Data;
 using MicroCommerce.ApiService.Infrastructure;
 using MicroCommerce.ApiService.Infrastructure.Data;
 using MicroCommerce.ApiService.Infrastructure.Messaging;
@@ -31,6 +34,14 @@ builder.AddNpgsqlDbContext<CatalogDbContext>("micro-commerce-db",
     configureDbContextOptions: o => o.UseNpgsql(CatalogDbContext.ConfigureNpgsql));
 builder.AddNpgsqlDbContext<BuyingDbContext>("micro-commerce-db",
     configureDbContextOptions: o => o.UseNpgsql(BuyingDbContext.ConfigureNpgsql));
+builder.AddNpgsqlDbContext<TrafficDbContext>("micro-commerce-db",
+    configureDbContextOptions: o => o.UseNpgsql(TrafficDbContext.ConfigureNpgsql));
+
+// ClickHouse's copy of the Traffic tables (constitution 1.6.0). Optional and not a health check: without it,
+// only the Traffic Overview is unavailable (030 research R5). The local cluster (031) has none.
+var clickHouse = builder.Configuration.GetConnectionString("clickhouse");
+if (clickHouse is not null) builder.Services.AddSingleton<IClickHouseClient>(_ => new ClickHouseClient(clickHouse));
+builder.Services.AddSingleton<TrafficReport>();
 
 // Product images in Azure Blob Storage, Azurite locally (constitution 1.1.0, research R7).
 builder.AddAzureBlobServiceClient("blobs");
@@ -43,6 +54,7 @@ if (builder.Configuration.GetValue("Database:MigrateOnStartup", builder.Environm
 {
     builder.Services.AddSingleton<DatabaseMigrationStatus>();
     builder.Services.AddHostedService<DatabaseMigrator>();
+    if (clickHouse is not null) builder.Services.AddHostedService<TrafficReplication>();
     builder.Services.AddHealthChecks().AddCheck<DatabaseMigrationHealthCheck>("database-migrations");
 }
 
@@ -71,6 +83,7 @@ builder.Services.AddAuthorizationBuilder()
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentAccount, HttpCurrentAccount>();
 builder.Services.AddScoped<IMerchantDirectory, EfMerchantDirectory>();
+builder.Services.AddScoped<IProductDirectory, EfProductDirectory>();
 builder.Services.AddScoped<CurrentMerchant>();
 builder.Services.AddScoped<ICurrentMerchant>(sp => sp.GetRequiredService<CurrentMerchant>());
 builder.Services.AddScoped<MicroCommerce.ApiService.Features.Catalog.MerchantProducts.MerchantCatalog>();

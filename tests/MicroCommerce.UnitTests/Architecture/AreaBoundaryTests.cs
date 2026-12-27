@@ -2,6 +2,7 @@ using System.Reflection;
 using MicroCommerce.ApiService.Features.Accounts.Data;
 using MicroCommerce.ApiService.Features.Buying.Data;
 using MicroCommerce.ApiService.Features.Catalog.Data;
+using MicroCommerce.ApiService.Features.Traffic.Data;
 
 namespace MicroCommerce.UnitTests.Architecture;
 
@@ -21,6 +22,22 @@ public class AreaBoundaryTests
     [Fact]
     public void Accounts_never_uses_the_catalog_context() =>
         Offenders("MicroCommerce.ApiService.Features.Accounts", typeof(CatalogDbContext)).ShouldBeEmpty();
+
+    [Fact]
+    public void Traffic_never_uses_another_areas_context()
+    {
+        Offenders("MicroCommerce.ApiService.Features.Traffic", typeof(AccountsDbContext)).ShouldBeEmpty();
+        Offenders("MicroCommerce.ApiService.Features.Traffic", typeof(CatalogDbContext)).ShouldBeEmpty();
+        Offenders("MicroCommerce.ApiService.Features.Traffic", typeof(BuyingDbContext)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void No_other_area_uses_the_traffic_context()
+    {
+        Offenders("MicroCommerce.ApiService.Features.Accounts", typeof(TrafficDbContext)).ShouldBeEmpty();
+        Offenders("MicroCommerce.ApiService.Features.Catalog", typeof(TrafficDbContext)).ShouldBeEmpty();
+        Offenders("MicroCommerce.ApiService.Features.Buying", typeof(TrafficDbContext)).ShouldBeEmpty();
+    }
 
     [Theory]
     [InlineData("Catalog", typeof(BuyingDbContext))]

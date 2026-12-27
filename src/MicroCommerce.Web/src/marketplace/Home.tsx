@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { recordSearch } from '../lib/traffic'
 import { flatten, useCategoryTree } from './categories'
 import { ProductGrid } from './ProductGrid'
 
@@ -12,7 +13,9 @@ export function Home() {
 
   const search = (e: FormEvent) => {
     e.preventDefault()
-    setQuery(draft.trim())
+    const text = draft.trim()
+    setQuery(text)
+    if (text) recordSearch(text)
   }
 
   return (

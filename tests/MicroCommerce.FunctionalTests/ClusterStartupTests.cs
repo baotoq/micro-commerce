@@ -57,6 +57,7 @@ public class ClusterStartupTests : IAsyncLifetime
         await _temporal.DisposeAsync();
     }
 
+    // No ClickHouse, as in the cluster: the copies must become healthy without it (030 FR-009).
     private WebApplicationFactory<Program> Copy(bool clusterSettings) => new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
     {
         b.UseEnvironment("Production");
