@@ -49,12 +49,13 @@ Then:
 - **Dev sign-in**: the seeded Accounts are `buyer`, `merchant` (no Merchant yet: open one with
   **Open your Shop**) and `operator` (a Platform Operator). Their passwords are generated on the
   first run and kept in user secrets. Find them in the dashboard under **Parameters**:
-  `dev-buyer-password`, `dev-merchant-password` and `dev-operator-password`.
+  `dev-buyer-password`, `dev-merchant-password` and `dev-operator-password`. Once signed in, choose
+  **Add a passkey** to sign in with a fingerprint, face or PIN the next time.
 
 Dev runs keep their containers and data volumes between runs. Keycloak imports the realm only when
 it doesn't have it yet, so after editing `src/MicroCommerce.AppHost/Realms/micro-commerce-realm.json`,
-delete the Keycloak volume. **Coming from the 001 skeleton?** The realm gained the `merchant` user, so
-delete the Keycloak volume once.
+delete the Keycloak container and its volume. **Coming from before 029?** The realm now has passkeys turned
+on (and, since 002, the `merchant` user), so delete them once.
 
 The Catalog (open a Merchant, list Products, browse, Categories, moderation) is walked through in
 [specs/002-product-catalog/quickstart.md](specs/002-product-catalog/quickstart.md).

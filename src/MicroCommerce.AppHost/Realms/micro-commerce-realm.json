@@ -5,6 +5,8 @@
   "sslRequired": "none",
   "registrationAllowed": false,
   "loginWithEmailAllowed": true,
+  "webAuthnPolicyPasswordlessRpEntityName": "MicroCommerce",
+  "webAuthnPolicyPasswordlessPasskeysEnabled": true,
   "roles": {
     "realm": [
       {
