@@ -16,10 +16,23 @@ and only exists as generated output, so it can't be read or changed in the repos
 **Consequence**: The AppHost and `deploy/k8s` can drift apart. `KubernetesChartTests` publishes the chart and fails when a
 setting, image or secret of it is missing in `deploy/k8s`. Values aren't compared, because addresses differ.
 
-## R1a. Where the deployed version lives
+## R1a. Who records the deployed version
 
-**Decision**: A `gitops` branch that only the Deliver workflow writes to. Manifests and the image that needs them arrive in
-one commit, and no bot pushes to `master`.
+**Decision**: Argo CD Image Updater commits the tags to `deploy/k8s/marketplace/overlays/dev` on `master`, where the
+manifests are. The build then needs no write access to the repository, and Git holds one complete description. The commits
+don't start the Deliver workflow, because it ignores `deploy/k8s`.
+
+**Signed commits**: A ruleset on `master` requires signatures. Terraform generates a key that can only sign, and its
+public half is added to the GitHub account once.
+
+**Rejected**:
+
+- The Deliver workflow writing to a `gitops` branch, used at first: the build could then change what is deployed.
+- Image Updater writing to a branch of its own: the manifests there would fall behind `master`.
+- An exception for a bot in the ruleset: weaker than signing.
+
+**Later**: A GitHub App instead of the token and the key. GitHub signs its commits, and they show the bot instead of a
+person's account. It takes more to set up, and fits a shared cluster.
 
 ## R2. Secrets
 
@@ -29,12 +42,14 @@ Redis password is in both.
 
 **Rejected for now**: Encrypted secrets in Git, which need a key to manage. They fit a cluster that several people share.
 
-**Known limit**: The passwords are readable in `terraform.tfstate`. It stays on the developer's machine.
+**Known limit**: The passwords, the GitHub token and the signing key are readable in `terraform.tfstate`. It stays on the developer's machine.
 
 ## R3. Image versions
 
-Each image is tagged with the full commit. A moving tag such as `latest` would let the cluster change without Git
-changing. The workflow checks that the images can be pulled without signing in before it touches the `gitops` branch.
+Each image is tagged `1.0.<run number>` of the Deliver workflow, because Image Updater picks the highest version; a
+commit has no order. The commit is in the image's `org.opencontainers.image.revision` label. A moving tag such as
+`latest` would let the cluster change without Git changing. The workflow fails when an image can't be pulled without
+signing in.
 
 ## R4. x64 and Arm
 
@@ -63,10 +78,15 @@ workflow's own steps had filled.
 | New cluster | Both applications healthy within a minute; sign-in as `buyer` works |
 | Browser telemetry, web app in `dev` to dashboard in `infra` | `POST /otlp/v1/traces` answers 200 |
 | Redis scaled to 0 by hand | Back within 6 s |
+| New images `1.0.10` in the registry, commits in Git still at `1.0.1` or at a full commit as the tag | Image Updater commits both tags at its next look; Argo CD deploys the commit 2.5 minutes later without a refresh |
+| A Git server that, like the ruleset, refuses unsigned commits | Accepts the signed commit. After a refused push, Image Updater tries again 2 minutes later |
+| `terraform apply` without a token | Image Updater is removed, the Marketplace keeps running |
 | Cluster from the first version of 036, `terraform apply` again | Moves to the two namespaces in about 1.5 minutes. **The data of the old namespace is deleted** |
 
 With the first version of 036, before the namespaces: a second `terraform plan` had no changes, a new image tag rolled out
 and its commit reverted brought the previous version back, and `-var gitops=false` removed Argo CD and the Marketplace.
+
+For Image Updater, the images came from the cluster's own registry instead of GHCR.
 
 Without a refresh, Argo CD looks at Git every 2 to 3 minutes.
 

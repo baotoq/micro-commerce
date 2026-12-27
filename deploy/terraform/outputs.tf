@@ -16,3 +16,8 @@ output "account_passwords" {
   value       = var.gitops ? { for name in ["buyer", "merchant", "operator"] : name => local.password[name] } : null
   sensitive   = true
 }
+
+output "image_updater_signing_key" {
+  description = "Add this to the GitHub account as a key of type Signing Key. Without it, master refuses the commits with new image tags."
+  value       = local.update_images ? trimspace(tls_private_key.image_updater[0].public_key_openssh) : null
+}

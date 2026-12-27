@@ -6,14 +6,14 @@ namespace: dev
 resources:
   - ../../base
 
-# The Deliver workflow sets the tags on the gitops branch. Here they only name the images.
+# Argo CD Image Updater commits the tags (../../../argocd/image-updater.yaml).
 images:
   - name: api
     newName: ghcr.io/baotoq/micro-commerce/apiservice
-    newTag: set-by-deliver
+    newTag: 2f0ad30b786363fd06fac33665fe4ab47ea9aa55
   - name: web
     newName: ghcr.io/baotoq/micro-commerce/web
-    newTag: set-by-deliver
+    newTag: 2f0ad30b786363fd06fac33665fe4ab47ea9aa55
 
 configMapGenerator:
   - name: api-config

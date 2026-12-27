@@ -27,10 +27,74 @@ resource "helm_release" "argocd" {
 locals {
   in_cluster = "https://kubernetes.default.svc"
 
-  # Name of the application => the folder in Git that it deploys, and the namespace it deploys to.
-  applications = {
-    infra           = { path = "infra", namespace = "infra" }
-    marketplace-dev = { path = "marketplace/overlays/dev", namespace = "dev" }
+  update_images = var.gitops && nonsensitive(var.github_token != null)
+
+  # Name of the application => the folder in Git that it deploys, the namespace it deploys to, and its project.
+  applications = merge(
+    {
+      infra           = { path = "deploy/k8s/infra", namespace = "infra", project = "marketplace" }
+      marketplace-dev = { path = "deploy/k8s/marketplace/overlays/dev", namespace = "dev", project = "marketplace" }
+    },
+    local.update_images ? {
+      image-updates = { path = "deploy/k8s/argocd", namespace = "argocd", project = "image-updates" }
+    } : {},
+  )
+}
+
+# Commits the tags of new images to Git (deploy/k8s/argocd says which images).
+resource "helm_release" "image_updater" {
+  count = local.update_images ? 1 : 0
+
+  name       = "argocd-image-updater"
+  namespace  = "argocd"
+  repository = "https://argoproj.github.io/argo-helm"
+  chart      = "argocd-image-updater"
+  version    = "1.5.4"
+
+  values = [yamlencode({
+    config = {
+      "git.user" = "argocd-image-updater"
+      # GitHub only accepts a signature when the address belongs to the account that has the key.
+      "git.email"                 = var.git_email
+      "git.commit-signing-method" = "ssh"
+      "git.commit-signing-key"    = "/app/ssh-keys/id_rsa" # where the chart mounts the Secret ssh-git-creds
+    }
+  })]
+
+  # The key is mounted when the pod starts.
+  depends_on = [helm_release.argocd, kubernetes_secret_v1.image_updater_signing]
+}
+
+resource "kubernetes_secret_v1" "image_updater_git" {
+  count = local.update_images ? 1 : 0
+
+  metadata {
+    name      = "image-updater-git"
+    namespace = helm_release.argocd[0].namespace
+  }
+  data = {
+    username = "x-access-token" # GitHub only looks at the token.
+    password = var.github_token
+    insecure = "false" # The updater skips the TLS check by default.
+  }
+}
+
+# master only accepts signed commits.
+resource "tls_private_key" "image_updater" {
+  count = local.update_images ? 1 : 0
+
+  algorithm = "ED25519"
+}
+
+resource "kubernetes_secret_v1" "image_updater_signing" {
+  count = local.update_images ? 1 : 0
+
+  metadata {
+    name      = "ssh-git-creds"
+    namespace = helm_release.argocd[0].namespace
+  }
+  data = {
+    sshPrivateKey = tls_private_key.image_updater[0].private_key_openssh
   }
 }
 
@@ -51,11 +115,19 @@ resource "helm_release" "applications" {
         sourceRepos  = [var.repo_url]
         destinations = [for name in local.namespaces : { server = local.in_cluster, namespace = name }]
       }
+      # Argo CD's own namespace, so only the one type it needs there.
+      image-updates = {
+        namespace                  = "argocd"
+        description                = "May tell Argo CD Image Updater which images to follow, and nothing else."
+        sourceRepos                = [var.repo_url]
+        destinations               = [{ server = local.in_cluster, namespace = "argocd" }]
+        namespaceResourceWhitelist = [{ group = "argocd-image-updater.argoproj.io", kind = "ImageUpdater" }]
+      }
     }
     applications = {
       for name, app in local.applications : name => {
         namespace = "argocd"
-        project   = "marketplace"
+        project   = app.project
         source = {
           repoURL        = var.repo_url
           targetRevision = var.revision
@@ -72,6 +144,6 @@ resource "helm_release" "applications" {
     }
   })]
 
-  # Argo CD brings the Application type, and the pods need their Secrets.
-  depends_on = [helm_release.argocd, kubernetes_secret_v1.generated]
+  # Argo CD brings the Application type, Image Updater its own, and the pods need their Secrets.
+  depends_on = [helm_release.argocd, helm_release.image_updater, kubernetes_secret_v1.generated]
 }

@@ -98,8 +98,9 @@ The Marketplace also runs on a local [kind](https://kind.sigs.k8s.io/) cluster, 
 with load. Its own services are in the namespace `dev`, and what they need, such as PostgreSQL and Keycloak, in `infra`.
 
 Git decides what runs there. [deploy/k8s](deploy/k8s) describes it with [Kustomize](https://kustomize.io/). After a merge
-to `master`, the Deliver workflow pushes the images to GHCR and that folder, with the new image tags, to the `gitops`
-branch. [Argo CD](https://argo-cd.readthedocs.io/) in the cluster deploys it.
+to `master`, the Deliver workflow pushes the images to GHCR.
+[Argo CD Image Updater](https://argocd-image-updater.readthedocs.io/) in the cluster commits their tags to that folder, and
+[Argo CD](https://argo-cd.readthedocs.io/) deploys it.
 
 It needs Docker, Terraform 1.11 or later and `kubectl`, and the ports `aspire run` uses (5173 and 8080), so stop
 that first.
@@ -109,6 +110,10 @@ terraform -chdir=deploy/terraform init
 terraform -chdir=deploy/terraform apply                      # the cluster, Argo CD and the Marketplace
 terraform -chdir=deploy/terraform output account_passwords   # to sign in
 ```
+
+Image Updater needs a GitHub token and a signing key:
+[set them up once](specs/036-gitops/quickstart.md#scenario-2-let-new-versions-deploy-themselves-us1). Without a token the
+cluster stays on the image tags that are in Git.
 
 Then open <http://localhost:5173>, or Argo CD at <http://localhost:8081>. [The quickstart](specs/036-gitops/quickstart.md)
 shows how to roll back and how to try work that isn't merged with `aspire deploy`. To put load on it, kill copies and see
