@@ -1,6 +1,6 @@
 <!--
 Sync Impact Report
-- Version: 1.3.0 → 1.4.0 (MINOR: Technology Constraints adds ClickHouse for analytics)
+- Version: 1.4.0 → 1.5.0 (MINOR: Technology Constraints adds ClickHouse for analytics)
 - Why: the Traffic Overview (030) reads its figures from a ClickHouse copy of PostgreSQL tables.
 - Templates: none affected.
 -->
@@ -126,7 +126,7 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Analytics**: ClickHouse, as a read-only copy that it replicates from PostgreSQL. PostgreSQL stays the
   source of truth, and only reporting may depend on ClickHouse. Used only where a spec justifies it.
 - **Typed identifiers**: Vogen.
-- **Mapping**: Mapster.
+- **Mapping**: Mapperly (`Riok.Mapperly`), a source generator.
 - **Durable workflows**: Temporal.
 - **Asynchronous messaging**: Dapr (pub/sub).
 - **Caching**: Redis, only where a spec justifies it.
@@ -162,4 +162,4 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Compliance**: `/speckit-plan` runs the Constitution Check gate. `/speckit-analyze` flags
   violations in spec, plan and tasks. Code review confirms them before merge.
 
-**Version**: 1.4.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-26
+**Version**: 1.5.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-27

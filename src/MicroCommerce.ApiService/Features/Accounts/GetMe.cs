@@ -1,5 +1,5 @@
 using FastEndpoints;
-using Mapster;
+using MicroCommerce.ApiService.Infrastructure.Mapping;
 
 namespace MicroCommerce.ApiService.Features.Accounts;
 
@@ -10,7 +10,7 @@ public sealed record MerchantSummary(Guid MerchantId, string ShopName);
 public sealed record MeResponse(Guid AccountId, string DisplayName, string? Email, bool IsPlatformOperator, MerchantSummary? Merchant = null);
 
 /// <summary>Returns the signed-in Account, read from the token (FR-008), and the Merchant it owns.</summary>
-public sealed class GetMeEndpoint(ICurrentAccount currentAccount, IMerchantDirectory merchants, TypeAdapterConfig mapping)
+public sealed class GetMeEndpoint(ICurrentAccount currentAccount, IMerchantDirectory merchants)
     : EndpointWithoutRequest<MeResponse>
 {
     public override void Configure()
@@ -34,10 +34,7 @@ public sealed class GetMeEndpoint(ICurrentAccount currentAccount, IMerchantDirec
 
         var merchant = await merchants.FindByAccountAsync(account.Id, ct);
         await Send.OkAsync(
-            account.Adapt<MeResponse>(mapping) with
-            {
-                Merchant = merchant is null ? null : new MerchantSummary(merchant.Id.Value, merchant.ShopName),
-            },
+            account.ToResponse(merchant is null ? null : new MerchantSummary(merchant.Id.Value, merchant.ShopName)),
             ct);
     }
 }

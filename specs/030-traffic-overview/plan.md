@@ -37,7 +37,7 @@ test, and Vitest
 | V. Durable and Idempotent | Replication resumes from its slot, and `ReplacingMergeTree` absorbs rows delivered twice. | ✅ |
 | VI. Observable | Search text and credentials are not logged. ClickHouse appears in the Aspire dashboard with a health check. | ✅ |
 | VII. Simplicity and Dependencies | One new package. No chart library, no message broker, no PeerDB stack. | ✅ |
-| Technology Constraints | ClickHouse is new, so the constitution is amended to **1.4.0** in this pull request. | ⚠️ amendment |
+| Technology Constraints | ClickHouse is new, so the constitution is amended to **1.5.0** in this pull request. | ⚠️ amendment |
 
 ## Project Structure
 

@@ -7,7 +7,7 @@ public class DomainDependencyTests
 {
     private static readonly string[] Forbidden =
     [
-        "Microsoft.EntityFrameworkCore", "Microsoft.AspNetCore", "FastEndpoints", "Temporalio", "Dapr", "Mapster", "Npgsql",
+        "Microsoft.EntityFrameworkCore", "Microsoft.AspNetCore", "FastEndpoints", "Temporalio", "Dapr", "Riok.Mapperly", "Npgsql",
     ];
 
     [Fact]

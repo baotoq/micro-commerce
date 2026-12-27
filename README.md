@@ -81,7 +81,7 @@ src/
 │   │   ├── Accounts/                # Merchants (own DbContext, schema accounts)
 │   │   ├── Catalog/                 # Categories, Products, images, Marketplace (own DbContext, schema catalog)
 │   │   └── Traffic/                 # Product views, searches, Traffic Overview (own DbContext, schema traffic)
-│   └── Infrastructure/              # Data (EF Core), Messaging (Dapr), Mapping (Mapster), OpenApi
+│   └── Infrastructure/              # Data (EF Core), Messaging (Dapr), Mapping (Mapperly), OpenApi
 └── MicroCommerce.Web/               # React + Vite + TypeScript (pnpm)
 
 tests/
@@ -107,7 +107,7 @@ dotnet ef migrations add <Name> --context TrafficDbContext  -o Features/Traffic/
 
 | Suite | Covers | Needs |
 |-------|--------|-------|
-| `tests/MicroCommerce.UnitTests` | Domain rules, validators, the Mapster configuration (`Compile()`), request context, exception handling, activities with NSubstitute doubles, and the workflow on Temporal's time-skipping test server | No database, container or running service. The Temporal test server binary is downloaded on first use and cached. |
+| `tests/MicroCommerce.UnitTests` | Domain rules, validators, the Mapperly response mappings, request context, exception handling, activities with NSubstitute doubles, and the workflow on Temporal's time-skipping test server | No database, container or running service. The Temporal test server binary is downloaded on first use and cached. |
 | `tests/MicroCommerce.FunctionalTests` | Every endpoint in process (FastEndpoints.Testing) with signed test tokens: success, validation, 401 and 403. Also the inbox de-duplication, and the workflow against a real Temporal server | A container runtime (Testcontainers: PostgreSQL, ClickHouse, Temporal and Azurite) |
 | `tests/MicroCommerce.IntegrationTests` | The whole AppHost (Aspire.Hosting.Testing): every resource healthy, real Keycloak tokens against `/api/me`, the sample process end to end through the real Dapr sidecar, and an API restart while a process waits | A container runtime and the Dapr CLI (`dapr init --slim`) |
 | `src/MicroCommerce.Web` (Vitest) | The home page signed out, signed in, and with the API unreachable; the Variant grid, price, image order and authenticated image helpers | Nothing |

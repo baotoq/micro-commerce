@@ -58,7 +58,7 @@ if (!ephemeral)
 
 var db = postgres.AddDatabase("micro-commerce-db");
 
-// The Traffic Overview's figures (constitution 1.4.0). ClickHouse subscribes to PostgreSQL itself, with the
+// The Traffic Overview's figures (constitution 1.5.0). ClickHouse subscribes to PostgreSQL itself, with the
 // address and credentials below; the API tells it which tables (TrafficReplication).
 var postgresEndpoint = postgres.GetEndpoint("tcp");
 var clickhouse = builder.AddContainer("clickhouse", "clickhouse/clickhouse-server", "26.12.8.12")

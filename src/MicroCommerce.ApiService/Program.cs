@@ -3,7 +3,6 @@ using System.Text.Json;
 using ClickHouse.Driver;
 using FastEndpoints;
 using FastEndpoints.OpenApi;
-using Mapster;
 using MicroCommerce.ApiService.Features.Accounts;
 using MicroCommerce.ApiService.Features.Accounts.Data;
 using MicroCommerce.ApiService.Features.Catalog;
@@ -13,7 +12,6 @@ using MicroCommerce.ApiService.Features.Traffic;
 using MicroCommerce.ApiService.Features.Traffic.Data;
 using MicroCommerce.ApiService.Infrastructure;
 using MicroCommerce.ApiService.Infrastructure.Data;
-using MicroCommerce.ApiService.Infrastructure.Mapping;
 using MicroCommerce.ApiService.Infrastructure.Messaging;
 using MicroCommerce.ApiService.Infrastructure.OpenApi;
 using Microsoft.AspNetCore.Authentication;
@@ -35,7 +33,7 @@ builder.AddNpgsqlDbContext<CatalogDbContext>("micro-commerce-db",
 builder.AddNpgsqlDbContext<TrafficDbContext>("micro-commerce-db",
     configureDbContextOptions: o => o.UseNpgsql(TrafficDbContext.ConfigureNpgsql));
 
-// ClickHouse's copy of the Traffic tables (constitution 1.4.0). Not a health check: without it, only the
+// ClickHouse's copy of the Traffic tables (constitution 1.5.0). Not a health check: without it, only the
 // Traffic Overview is unavailable (030 research R5).
 builder.Services.AddSingleton<IClickHouseClient>(sp => new ClickHouseClient(
     sp.GetRequiredService<IConfiguration>().GetConnectionString("clickhouse")
@@ -58,7 +56,6 @@ if (builder.Environment.IsDevelopment())
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<DomainRuleViolationHandler>();
-builder.Services.AddSingleton<TypeAdapterConfig>(MappingConfig.Create());
 builder.Services.AddSingleton(TimeProvider.System);
 
 // Keycloak access tokens. Authority, audience and RequireHttpsMetadata are bound from
