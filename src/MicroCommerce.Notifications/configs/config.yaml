@@ -1,0 +1,23 @@
+# ${NAME} comes from the environment, which Aspire fills in. No secrets here.
+server:
+  http:
+    addr: ":${PORT}"
+    timeout: 10s
+  auth:
+    authority: ${OIDC_AUTHORITY}
+    audience: ${OIDC_AUDIENCE}
+  dapr_api_token: ${APP_API_TOKEN}
+data:
+  database_url: ${DATABASE_URL}
+  temporal:
+    address: ${TEMPORAL_ADDRESS}
+    namespace: ${TEMPORAL_NAMESPACE}
+  keycloak:
+    authority: ${OIDC_AUTHORITY}
+    client_id: ${KEYCLOAK_CLIENT_ID}
+    client_secret: ${KEYCLOAK_CLIENT_SECRET}
+  smtp:
+    host: ${SMTP_HOST}
+    port: ${SMTP_PORT}
+    from: ${MAIL_FROM}
+  web_url: ${WEB_URL}

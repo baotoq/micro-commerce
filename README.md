@@ -1,7 +1,7 @@
 # MicroCommerce
 
 A Marketplace built on .NET 11, Aspire, FastEndpoints, EF Core with PostgreSQL, ClickHouse, Temporal,
-Dapr, Keycloak and a React + Vite web app. The domain vocabulary is in [CONTEXT.md](CONTEXT.md) and the
+Dapr, Keycloak and a React + Vite web app, with a notification service in Go on Kratos. The domain vocabulary is in [CONTEXT.md](CONTEXT.md) and the
 engineering rules are in [the constitution](.specify/memory/constitution.md).
 
 ## Prerequisites
@@ -11,6 +11,7 @@ engineering rules are in [the constitution](.specify/memory/constitution.md).
 | .NET SDK | 11.0.101 (pinned in `global.json`) | `dotnet --version` |
 | Aspire CLI | 17.0 | `aspire --version` |
 | Node.js and pnpm | Node 24 or later, pnpm | `node -v && pnpm -v` |
+| Go | 1.27.5 or later (`brew install go`) | `go version` |
 | Container runtime | Docker or Podman | `docker info` or `podman info` |
 | Dapr CLI and runtime | 1.19 or later | `dapr --version` |
 
@@ -38,7 +39,7 @@ aspire run
 
 This starts PostgreSQL, ClickHouse, Redis, Temporal, Keycloak (with the `micro-commerce` realm imported), Azure
 Blob Storage as the Azurite emulator (`storage` and `blobs`, for Product images), the ApiService
-with its Dapr sidecar, and the web app. In Development the API also seeds a starter Category tree.
+with its Dapr sidecar, the notification service with its own, Mailpit, and the web app. In Development the API also seeds a starter Category tree.
 Then:
 
 - **Dashboard**: the URL that `aspire run` prints. Every resource should become Running or Healthy.
@@ -48,6 +49,7 @@ Then:
 - **Web app**: <http://localhost:5173>.
 - **API reference (Scalar)**: `<apiservice-url>/scalar/v1`, in Development only. The OpenAPI
   document is at `<apiservice-url>/openapi/v1.json`.
+- **Emails**: the `mailpit` resource shows every email the Marketplace sends. None leaves your machine.
 - **Temporal UI**: the `ui` endpoint of the `temporal` resource.
 - **Dev sign-in**: the seeded Accounts are `buyer`, `merchant` (no Merchant yet: open one with
   **Open your Shop**) and `operator` (a Platform Operator). Their passwords are generated on the
@@ -58,7 +60,8 @@ Then:
 Dev runs keep their containers and data volumes between runs. Keycloak imports the realm only when
 it doesn't have it yet, so after editing `deploy/k8s/infra/keycloak/realms/micro-commerce-realm.json`,
 delete the Keycloak container and its volume. **Coming from before 029?** The realm now has passkeys turned
-on (and, since 002, the `merchant` user), so delete them once.
+on (and, since 002, the `merchant` user), so delete them once. **Coming from before 019?** The same goes: without the
+notification service's client, no email is sent.
 
 The Traffic Overview (Product views and Search keywords, replicated from PostgreSQL to ClickHouse) is walked
 through in [specs/030-traffic-overview/quickstart.md](specs/030-traffic-overview/quickstart.md).
@@ -92,6 +95,9 @@ reload.
 A Merchant creates Vouchers under **Merchant Centre › Vouchers** and hands out their codes. A Buyer types one
 at Checkout, at most one per Shop.
 
+The bell tells an Account what happened to its Checkouts and Products, at once and without a reload. Under **See all and choose
+your emails** it turns off the emails that aren't about money ([019](specs/019-notifications/plan.md)).
+
 ## Run on Kubernetes
 
 The Marketplace also runs on a local [kind](https://kind.sigs.k8s.io/) cluster, where the API scales from 2 to 6 copies
@@ -123,7 +129,8 @@ what survives, follow [031's quickstart](specs/031-kubernetes-deployment/quickst
 A setting, image or Secret added to the AppHost also goes in `deploy/k8s` or `deploy/terraform/secrets.tf`; a test fails
 until it does.
 
-The cluster has no ClickHouse, so the Traffic Overview reports itself as unavailable there.
+The cluster has no ClickHouse, so the Traffic Overview reports itself as unavailable there. The notification service isn't
+there yet either, so the bell stays hidden and nothing is emailed.
 
 ## Layout
 
@@ -134,7 +141,7 @@ Directory.Build.props                # nullable, warnings as errors
 Directory.Packages.props             # every package version, pinned centrally
 
 src/
-├── MicroCommerce.AppHost/           # Aspire: postgres, clickhouse, redis, temporal, keycloak, azurite, dapr pubsub, apiservice + sidecar, web
+├── MicroCommerce.AppHost/           # Aspire: postgres, clickhouse, redis, temporal, keycloak, azurite, dapr pubsub, apiservice and notifications + sidecars, mailpit, web
 │   └── ClickHouse/                  # where ClickHouse finds PostgreSQL; values come from ${ENV}
 ├── MicroCommerce.ServiceDefaults/   # OpenTelemetry, health checks, service discovery, resilience
 ├── MicroCommerce.Domain/            # aggregates, value objects and typed IDs; references only Vogen
@@ -146,6 +153,10 @@ src/
 │   │   ├── SimulatedProvider/       # stands in for a payment provider; development only
 │   │   └── Traffic/                 # Product views, searches, Traffic Overview (own DbContext, schema traffic)
 │   └── Infrastructure/              # Data (EF Core), Messaging (Dapr), Mapping (Mapperly), OpenApi
+├── MicroCommerce.Notifications/     # Go and Kratos v3: Notifications and emails (own schema notifications)
+│   ├── api/                         # its API in protobuf, and the code generated from it
+│   ├── cmd/server/                  # starts it
+│   └── internal/                    # biz (rules), data (PostgreSQL, Keycloak, SMTP), jobs (Temporal), service, server, conf
 └── MicroCommerce.Web/               # React + Vite + TypeScript (pnpm), Tailwind CSS
     └── src/components/              # shared components; ui/ holds shadcn/ui's
 
@@ -179,6 +190,17 @@ dotnet ef migrations add <Name> --context CatalogDbContext  -o Features/Catalog/
 dotnet ef migrations add <Name> --context TrafficDbContext  -o Features/Traffic/Data/Migrations
 ```
 
+The notification service applies its own at startup, from `src/MicroCommerce.Notifications/internal/data/migrations`.
+
+## Notification service API
+
+It is defined in `api/notifications/v1/notifications.proto`, and its settings in `internal/conf/conf.proto`. After changing either,
+generate the code again and commit it:
+
+```bash
+cd src/MicroCommerce.Notifications && go generate ./...
+```
+
 ## Web app components
 
 The web app uses [shadcn/ui](https://ui.shadcn.com/docs/components) on Base UI. Add a component from
@@ -206,8 +228,9 @@ background read can't change the version below the edits. Tests render with `ren
 |-------|--------|-------|
 | `tests/MicroCommerce.UnitTests` | Domain rules, validators, the Mapperly response mappings, request context, exception handling, activities with NSubstitute doubles, and the workflow on Temporal's time-skipping test server | No database, container or running service. The Temporal test server binary is downloaded on first use and cached. |
 | `tests/MicroCommerce.FunctionalTests` | Every endpoint in process (FastEndpoints.Testing) with signed test tokens: success, validation, 401 and 403. Also the inbox de-duplication, and the workflow against a real Temporal server. Also the Helm chart that `aspire deploy` installs | A container runtime (Testcontainers: PostgreSQL, ClickHouse, Temporal and Azurite) |
-| `tests/MicroCommerce.IntegrationTests` | The whole AppHost (Aspire.Hosting.Testing): every resource healthy, real Keycloak tokens against `/api/me`, the sample process end to end through the real Dapr sidecar, and an API restart while a process or a Checkout waits | A container runtime and the Dapr CLI (`dapr init --slim`) |
+| `tests/MicroCommerce.IntegrationTests` | The whole AppHost (Aspire.Hosting.Testing): every resource healthy, real Keycloak tokens against `/api/me`, the sample process end to end through the real Dapr sidecar, an API restart while a process or a Checkout waits, and the Notifications and email that follow | A container runtime, Go and the Dapr CLI (`dapr init --slim`) |
 | `tests/MicroCommerce.E2ETests` | What a person does in Chromium against the whole AppHost: sign-in and passkeys, a Buyer's browsing, Cart and Checkout, a Merchant's Shop, Products, Flash Sales, Vouchers and Traffic Overview, and the Platform Operator area | What the integration tests need, and port 5174 free. Chromium downloads itself on the first run |
+| `src/MicroCommerce.Notifications` (Go) | The notification service: which event says what, its store, its API and live stream, who may call it, and retried emails | A container runtime (Testcontainers: PostgreSQL). Temporal is simulated |
 | `src/MicroCommerce.Web` (Vitest) | The home page signed out, signed in, and with the API unreachable; the theme and the Category dialogs; the Variant grid, price, image order and authenticated image helpers | Nothing |
 
 ```bash
@@ -215,6 +238,7 @@ dotnet test --solution MicroCommerce.slnx             # every .NET suite
 dotnet test --project tests/MicroCommerce.UnitTests   # unit tests only
 dotnet test --project tests/MicroCommerce.E2ETests    # browser tests only
 pnpm --dir src/MicroCommerce.Web test                 # web app unit tests
+go -C src/MicroCommerce.Notifications test -race ./... # notification service
 ```
 
 Integration tests start the AppHost with `--EphemeralResources=true`: they use throwaway containers

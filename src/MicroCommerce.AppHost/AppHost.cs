@@ -26,6 +26,9 @@ var operatorPassword = AddSecret("dev-operator-password");
 var merchantPassword = AddSecret("dev-merchant-password");
 var daprAppApiToken = AddSecret("dapr-app-api-token");
 var paymentConfirmationKey = AddSecret("payment-confirmation-key");
+// Lets the notification service (019) look up an Account's verified email address in Keycloak. The cluster needs it
+// too, although the service doesn't run there yet: without a value the realm's client would get a secret anyone can read.
+var notificationsClientSecret = AddSecret("notifications-client-secret");
 
 var postgres = builder.AddPostgres("postgres");
 // Plain TCP: the Dapr pub/sub component below doesn't enable TLS, and Redis is only reached locally.
@@ -44,7 +47,8 @@ var temporal = builder.AddContainer("temporal", "temporalio/temporal", "1.11.0")
 var keycloak = builder.AddKeycloak("keycloak", port: fixedPorts ? 8080 : null)
     .WithEnvironment("MC_BUYER_PASSWORD", buyerPassword)
     .WithEnvironment("MC_OPERATOR_PASSWORD", operatorPassword)
-    .WithEnvironment("MC_MERCHANT_PASSWORD", merchantPassword);
+    .WithEnvironment("MC_MERCHANT_PASSWORD", merchantPassword)
+    .WithEnvironment("MC_NOTIFICATIONS_CLIENT_SECRET", notificationsClientSecret);
 if (!publishing) keycloak.WithRealmImport("../../deploy/k8s/infra/keycloak/realms"); // A bind mount; the cluster gets a ConfigMap.
 var keycloakIssuer = ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}/realms/micro-commerce");
 
@@ -189,14 +193,51 @@ else
         .WithMetadata("redisHost", ReferenceExpression.Create($"{redisEndpoint.Property(EndpointProperty.Host)}:{redisEndpoint.Property(EndpointProperty.Port)}"))
         .WithMetadata("redisPassword", redis.Resource.PasswordParameter!);
 
-    api.WithDaprSidecar(sidecar => sidecar
+    api.WithDaprSidecar(sidecar => AddPubSub(sidecar, "apiservice"));
+
+    // The notification service (019), written in Go with Kratos. The API doesn't know it: it listens to the API's events and
+    // keeps its Notifications in a schema of its own. Local runs only until the cluster has an image of it.
+    // Mailpit catches its emails and shows them on its own page, so none reaches a real mailbox.
+    var mailpit = builder.AddContainer("mailpit", "axllent/mailpit", "v1.35.1")
+        .WithHttpEndpoint(targetPort: 8025, name: "http")
+        .WithEndpoint(targetPort: 1025, name: "smtp")
+        .WithHttpHealthCheck("/readyz");
+    if (!ephemeral) mailpit.WithLifetime(ContainerLifetime.Persistent);
+    var smtp = mailpit.GetEndpoint("smtp");
+
+    var notifications = builder.AddGoApp("notifications", "../MicroCommerce.Notifications", packagePath: "./cmd/server")
+        .WithHttpEndpoint(env: "PORT")
+        .WithOtlpExporterIfEndpointAvailable(OtlpProtocol.Grpc)
+        .WithHttpHealthCheck("/health")
+        .WithEnvironment("APP_API_TOKEN", daprAppApiToken)
+        .WithEnvironment("DATABASE_URL", db.Resource.UriExpression)
+        .WithEnvironment("TEMPORAL_ADDRESS", temporal.GetEndpoint("grpc").Property(EndpointProperty.HostAndPort))
+        .WithEnvironment("TEMPORAL_NAMESPACE", "default")
+        .WithEnvironment("OIDC_AUTHORITY", keycloakIssuer)
+        .WithEnvironment("OIDC_AUDIENCE", "micro-commerce-api")
+        .WithEnvironment("KEYCLOAK_CLIENT_ID", "micro-commerce-notifications")
+        .WithEnvironment("KEYCLOAK_CLIENT_SECRET", notificationsClientSecret)
+        .WithEnvironment("SMTP_HOST", smtp.Property(EndpointProperty.Host))
+        .WithEnvironment("SMTP_PORT", smtp.Property(EndpointProperty.Port))
+        .WithEnvironment("MAIL_FROM", "no-reply@micro-commerce.test")
+        .WithEnvironment("WEB_URL", web.GetEndpoint("http"))
+        .WaitFor(db)
+        .WaitFor(redis)
+        .WaitFor(temporal)
+        .WaitFor(keycloak)
+        .WithDaprSidecar(sidecar => AddPubSub(sidecar, "notifications"));
+
+    // No WaitFor: without the service, only the bell and the emails are missing.
+    web.WithReference(notifications.GetEndpoint("http"));
+
+    void AddPubSub(IResourceBuilder<IDaprSidecarResource> sidecar, string appId) => sidecar
         // Only pub/sub is used. With the addresses left at their defaults, daprd waits for a placement and a
         // scheduler service that `dapr init --slim` doesn't start, and never reports healthy.
-        .WithOptions(new DaprSidecarOptions { AppId = "apiservice", PlacementHostAddress = "", SchedulerHostAddress = "" })
+        .WithOptions(new DaprSidecarOptions { AppId = appId, PlacementHostAddress = "", SchedulerHostAddress = "" })
         // The sidecar resource has no WithEnvironment; the toolkit copies environment callbacks
         // from it onto the daprd process. daprd then sends the token as the dapr-api-token header.
         .WithAnnotation(new EnvironmentCallbackAnnotation(c => c.EnvironmentVariables["APP_API_TOKEN"] = daprAppApiToken.Resource))
-        .WithReference(pubsub));
+        .WithReference(pubsub);
 }
 
 builder.Build().Run();

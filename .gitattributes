@@ -7,6 +7,7 @@
 *.sh text eol=lf
 *.mod text eol=lf
 *.sum text eol=lf
+*.pb.go linguist-generated=true
 *.pfx binary
 
 .github/workflows/*.lock.yml linguist-generated=true

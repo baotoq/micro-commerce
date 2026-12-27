@@ -1,0 +1,55 @@
+syntax = "proto3";
+
+package notifications.conf;
+
+import "google/protobuf/duration.proto";
+
+option go_package = "github.com/baotoq/micro-commerce/notifications/internal/conf;conf";
+
+// Bootstrap is configs/config.yaml. Every field is required.
+message Bootstrap {
+  Server server = 1;
+  Data data = 2;
+}
+
+message Server {
+  message HTTP {
+    string addr = 1;
+    // Of a request. Streams last longer.
+    google.protobuf.Duration timeout = 2;
+  }
+  // Auth says whose access tokens are accepted.
+  message Auth {
+    // The realm's address, https://host/realms/name.
+    string authority = 1;
+    string audience = 2;
+  }
+  HTTP http = 1;
+  Auth auth = 2;
+  // What the Dapr sidecar proves itself with.
+  string dapr_api_token = 3;
+}
+
+message Data {
+  message Temporal {
+    string address = 1;
+    string namespace = 2;
+  }
+  // Keycloak is the service's own account there, which looks up email addresses.
+  message Keycloak {
+    string authority = 1;
+    string client_id = 2;
+    string client_secret = 3;
+  }
+  message SMTP {
+    string host = 1;
+    int32 port = 2;
+    string from = 3;
+  }
+  string database_url = 1;
+  Temporal temporal = 2;
+  Keycloak keycloak = 3;
+  SMTP smtp = 4;
+  // The web app's address, for the links in emails.
+  string web_url = 5;
+}

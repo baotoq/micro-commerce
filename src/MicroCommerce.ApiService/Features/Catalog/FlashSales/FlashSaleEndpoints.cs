@@ -44,7 +44,8 @@ public sealed record FlashSaleResponse(
 
 /// <summary>A Merchant schedules a Flash Sale for Variants of its Published Products (022 FR-008, FR-009).</summary>
 public sealed class ScheduleFlashSaleEndpoint(
-    MerchantCatalog catalog, ICurrentMerchant currentMerchant, TimeProvider timeProvider, ILogger<ScheduleFlashSaleEndpoint> logger)
+    MerchantCatalog catalog, ICurrentMerchant currentMerchant, CatalogWorkflows workflows, TimeProvider timeProvider,
+    ILogger<ScheduleFlashSaleEndpoint> logger)
     : Endpoint<ScheduleFlashSaleRequest, FlashSaleResponse>
 {
     public override void Configure()
@@ -111,6 +112,7 @@ public sealed class ScheduleFlashSaleEndpoint(
         }
 
         logger.LogInformation("Flash Sale {FlashSaleId} scheduled by Merchant {MerchantId}", sale.Id, currentMerchant.Id);
+        await workflows.TryStartAsync((FlashSaleWorkflow wf) => wf.RunAsync(sale.Id.Value, sale.StartsAt), FlashSaleWorkflow.WorkflowId(sale.Id));
         await Send.ResponseAsync((await catalog.ToResponsesAsync([sale], timeProvider.GetUtcNow(), ct)).Single(), StatusCodes.Status201Created, ct);
     }
 }

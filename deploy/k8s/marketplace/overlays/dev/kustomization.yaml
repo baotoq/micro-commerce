@@ -10,10 +10,10 @@ resources:
 images:
   - name: api
     newName: ghcr.io/baotoq/micro-commerce/apiservice
-    newTag: 2f0ad30b786363fd06fac33665fe4ab47ea9aa55
+    newTag: f3478f76cabd98ae504694cb8d63c9e3d8cf2cbd
   - name: web
     newName: ghcr.io/baotoq/micro-commerce/web
-    newTag: 2f0ad30b786363fd06fac33665fe4ab47ea9aa55
+    newTag: f3478f76cabd98ae504694cb8d63c9e3d8cf2cbd
 
 configMapGenerator:
   - name: api-config

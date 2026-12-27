@@ -105,9 +105,38 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "micro-commerce-notifications",
+      "name": "MicroCommerce notification service",
+      "description": "Looks up the verified email address of an Account. No person signs in with it.",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${MC_NOTIFICATIONS_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": ["basic", "roles", "kc-admin-api"]
     }
   ],
+  "clientScopeMappings": {
+    "realm-management": [
+      {
+        "client": "micro-commerce-notifications",
+        "roles": ["view-users"]
+      }
+    ]
+  },
   "users": [
+    {
+      "username": "service-account-micro-commerce-notifications",
+      "enabled": true,
+      "serviceAccountClientId": "micro-commerce-notifications",
+      "clientRoles": {
+        "realm-management": ["view-users"]
+      }
+    },
     {
       "username": "buyer",
       "email": "buyer@micro-commerce.test",

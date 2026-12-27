@@ -12,6 +12,8 @@ using MicroCommerce.ApiService.Features.Buying.Payments;
 using MicroCommerce.ApiService.Features.Buying.Vouchers;
 using MicroCommerce.ApiService.Features.Catalog;
 using MicroCommerce.ApiService.Features.Catalog.Data;
+using MicroCommerce.ApiService.Features.Catalog.FlashSales;
+using MicroCommerce.ApiService.Features.Catalog.Moderation;
 using MicroCommerce.ApiService.Features.Diagnostics;
 using MicroCommerce.ApiService.Features.SimulatedProvider;
 using MicroCommerce.ApiService.Features.Traffic;
@@ -105,7 +107,7 @@ builder.Services.AddScoped<MicroCommerce.ApiService.Features.Catalog.Marketplace
 // What Catalog publishes to other areas (008 plan R1), and the Buying area.
 builder.Services.AddScoped<ICatalogLookup, CatalogLookup>();
 builder.Services.AddScoped<IStockReservations, StockReservations>();
-builder.Services.AddSingleton<MicroCommerce.ApiService.Features.Catalog.FlashSales.LiveOffers>();
+builder.Services.AddSingleton<LiveOffers>();
 builder.Services.AddScoped<BuyerCart>();
 builder.Services.AddSingleton<BuyingMetrics>();
 builder.Services.AddScoped<VoucherDesk>();
@@ -140,6 +142,12 @@ builder.Services.AddHostedTemporalWorker(CheckoutWorkflow.TaskQueue)
     .AddScopedActivities<RefundActivities>()
     .AddWorkflow<CheckoutWorkflow>()
     .AddWorkflow<RefundWorkflow>();
+builder.Services.AddSingleton<CatalogWorkflows>();
+builder.Services.AddHostedTemporalWorker(CatalogWorkflows.TaskQueue)
+    .AddScopedActivities<FlashSaleActivities>()
+    .AddScopedActivities<ProductRemovedActivities>()
+    .AddWorkflow<FlashSaleWorkflow>()
+    .AddWorkflow<ProductRemovedWorkflow>();
 
 // Development, tests and the local cluster (031) pay with a simulated provider. Everywhere else its routes and
 // its worker don't exist, and nothing can be paid until a real one is chosen (009 FR-013).
