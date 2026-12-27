@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+spec:
+  serviceName: redis
+  replicas: 1
+  template:
+    spec:
+      securityContext:
+        fsGroup: 2000
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: redis
+          image: docker.io/library/redis:8.10
+          command: [/bin/sh, -c, "exec redis-server --requirepass $REDIS_PASSWORD --save 60 1"]
+          envFrom:
+            - secretRef: { name: redis-secrets }
+          ports:
+            - { name: tcp, containerPort: 6379 }
+          readinessProbe:
+            tcpSocket: { port: tcp }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          volumeMounts:
+            - { name: data, mountPath: /data }
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: redis-data
