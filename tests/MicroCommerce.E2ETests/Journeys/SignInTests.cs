@@ -29,4 +29,20 @@ public class SignInTests(MarketplaceFixture fixture) : BrowserTest(fixture)
         await Page.GetByRole(AriaRole.Button, new() { Name = "Olive Operator" }).ClickAsync();
         await Expect(Page.GetByText("Platform Operator", new() { Exact = true })).ToBeVisibleAsync();
     }
+
+    [Fact]
+    public async Task An_account_signs_out_and_its_pages_are_closed_to_the_next_person()
+    {
+        await SignInAsync(Accounts.Buyer);
+
+        await ChooseFromAccountMenuAsync(Accounts.Buyer, "Sign out");
+
+        await Expect(Page.GetByRole(AriaRole.Button, new() { Name = "Sign in" })).ToBeVisibleAsync();
+        await Page.GotoAsync("/checkouts");
+        await Expect(Page.GetByText("Sign in to see your Checkouts.")).ToBeVisibleAsync();
+        await Page.GotoAsync("/merchant");
+        await Expect(Page.GetByText("Sign in to use the Merchant Centre.")).ToBeVisibleAsync();
+        await Page.GotoAsync("/ops");
+        await Expect(Page.GetByText("Sign in as a Platform Operator.")).ToBeVisibleAsync();
+    }
 }

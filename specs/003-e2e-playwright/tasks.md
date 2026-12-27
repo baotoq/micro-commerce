@@ -333,16 +333,16 @@ text is changed.
 
 **Independent Test**: `-- --filter-trait "Journey=Merchant"` passes.
 
-- [ ] T025 [US3] Create `tests/MicroCommerce.E2ETests/Journeys/MerchantSellingTests.cs`,
+- [X] T025 [US3] Create `tests/MicroCommerce.E2ETests/Journeys/MerchantSellingTests.cs`,
   `[Trait("Journey", "Merchant")]`. Add a private helper, `OpenShopInBrowserAsync()`:
   - Create a fresh Account with `TestAccounts.CreateAsync("merchant")` and sign in.
   - Click `Open your Shop`, fill `Shop name` = `TestRun.Unique("Sunny Mugs")`, `Street`, `District`,
     `Province`, then click `Open your Shop`.
   - Expect the heading `Merchant Centre: {shopName}`.
   Each test calls the helper itself (FR-014).
-- [ ] T026 [US3] Add `An_account_opens_a_shop_and_reaches_the_merchant_centre` (US3 #1): call the
+- [X] T026 [US3] Add `An_account_opens_a_shop_and_reaches_the_merchant_centre` (US3 #1): call the
   helper, click `View Shop page`, then expect the Shop page heading to be the Shop name.
-- [ ] T027 [US3] Add `A_merchant_creates_a_draft_product_with_two_options_and_its_variants` (US3 #2):
+- [X] T027 [US3] Add `A_merchant_creates_a_draft_product_with_two_options_and_its_variants` (US3 #2):
   - In the Merchant Centre, click `New Product`. Fill `Name` and choose `Kitchen` in the Category select.
     Check the field labels in `src/MicroCommerce.Web/src/merchant/ProductForm.tsx`.
   - Add two Options: `Option 1 name` = `Colour` with values `Red`, `Blue` (entered through
@@ -351,20 +351,22 @@ text is changed.
     click `Create Product`.
   - Back in `Products`, expect the row with the Product name to show `Draft`. Opening the Product shows
     four Variant rows with the entered prices.
-- [ ] T028 [US3] Add `A_merchant_uploads_two_images_and_makes_the_second_the_cover` (US3 #3):
+  - **Deviation**: the Product goes in `Fashion › Men › Shirts`, and the labels are now `Red / S price` and
+    `Red / S weightGrams`.
+- [X] T028 [US3] Add `A_merchant_uploads_two_images_and_makes_the_second_the_cover` (US3 #3):
   - Create a Draft Product in the browser, with no Options and the default Variant.
   - In its image manager, call `SetInputFilesAsync` on `Add an image` twice (`Png`, then `PngAlt`), and
     wait for two images.
   - Click `Move left` on the second image.
   - Expect the first image in the list to be the one uploaded second. Compare `src` or alt text; check
     what `ImageManager.tsx` renders.
-- [ ] T029 [US3] Add `A_merchant_publishes_a_product_and_a_visitor_sees_it` (US3 #4):
+- [X] T029 [US3] Add `A_merchant_publishes_a_product_and_a_visitor_sees_it` (US3 #4):
   - Create a complete Draft Product in the browser, with one image, then click `Publish` in its
     `Products` row and expect `Published`.
   - Then, in a visitor context (`NewVisitorContextAsync()`, T012), search for the Product name and
     expect it on the Marketplace and on the Shop page. The base class disposes it and saves its evidence
     on failure.
-- [ ] T030 [US3] Add `A_merchant_sees_which_field_is_missing_and_nothing_is_saved` (US3 #5):
+- [X] T030 [US3] Add `A_merchant_sees_which_field_is_missing_and_nothing_is_saved` (US3 #5):
   - Open `New Product`, leave `Name` empty and submit with `Create Product`.
   - `Name` has the `required` attribute, so the browser blocks the submit and shows its own message on
     that field. That message is how "an error naming that field" (US3 #5) is checked. Assert both:
@@ -389,7 +391,7 @@ text is changed.
 
 **Independent Test**: `-- --filter-trait "Journey=PlatformOperator"` passes.
 
-- [ ] T031 [US4] Create `tests/MicroCommerce.E2ETests/Journeys/PlatformOperatorTests.cs`,
+- [X] T031 [US4] Create `tests/MicroCommerce.E2ETests/Journeys/PlatformOperatorTests.cs`,
   `[Trait("Journey", "PlatformOperator")]`. Add `A_platform_operator_adds_a_child_category` (US4 #1):
   - Sign in as `TestAccounts.Operator`, click `Platform operations` and open the Category tree. Check
     the route in `src/MicroCommerce.Web/src/ops/OpsArea.tsx`.
@@ -400,7 +402,9 @@ text is changed.
   - Then, in `NewSignedInContextAsync(fresh Merchant Account)` (T012), open `New Product`, and expect the new
     Category among the Category select's options. The fresh Account opens its Merchant through
     `CatalogArrange.OpenMerchantAsync` first.
-- [ ] T032 [US4] Add `A_platform_operator_removes_a_product_and_visitors_no_longer_see_it` (US4 #2):
+  - **Deviation**: the tree now asks for the name in a dialog, and each button names its Category. The test
+    makes its own top-level Category, because `Kitchen` holds other tests' Products and so can't gain children.
+- [X] T032 [US4] Add `A_platform_operator_removes_a_product_and_visitors_no_longer_see_it` (US4 #2):
   - Arrange a Published Product through the API.
   - Sign in as Operator and open Product moderation. Fill `Product ID` with the ID, click `Look up`,
     then `Remove from the Marketplace`. Accept a confirm dialog if `ProductModeration.tsx` shows one, or
@@ -408,18 +412,19 @@ text is changed.
   - Expect the status `Removed`.
   - In `NewVisitorContextAsync()` (T012), expect the Product name absent from search and from the Shop
     page, and its direct address to show the not-found state.
-- [ ] T033 [US4] Add `An_account_without_the_platform_operator_role_is_refused_the_platform_operator_area` (US4 #3, FR-011):
+- [X] T033 [US4] Add `An_account_without_the_platform_operator_role_is_refused_the_platform_operator_area` (US4 #3, FR-011):
   - Sign in as `TestAccounts.Buyer`.
   - Expect no `Platform operations` link.
   - Go directly to `/ops`, then expect the refusal text that `OpsArea.tsx` renders for non-operators.
     Read the file for the exact text, and add one if it is missing (see T034).
   - Expect `Add top-level Category` and `Remove from the Marketplace` to have count 0.
-- [ ] T034 [US4] **Only if** T031–T033 find a control without an accessible name, or no refusal text
+- [X] T034 [US4] **Only if** T031–T033 find a control without an accessible name, or no refusal text
   for non-operators, make the minimal fix in `src/MicroCommerce.Web/src/ops/*.tsx`: a `<label>`,
   `aria-label` or a visible refusal message such as "Only Platform Operators can use this area." Never
   a `data-testid`. Add or extend a Vitest test next to the component for the new text, and run
   `pnpm --dir src/MicroCommerce.Web test`. If nothing is needed, mark this task done with "no change
   needed".
+  - **Outcome**: no change needed.
 
 **Checkpoint**: All four journeys are covered, including one browser-level authorisation refusal.
 
@@ -432,7 +437,7 @@ text is changed.
 
 **Independent Test**: Quickstart Scenarios 3 and 4.
 
-- [ ] T035 [US5] Extend `DisposeAsync` in `tests/MicroCommerce.E2ETests/BrowserTest.cs` (research R7).
+- [X] T035 [US5] Extend `DisposeAsync` in `tests/MicroCommerce.E2ETests/BrowserTest.cs` (research R7).
   Apply the steps below to the main context and to every extra context from T012. Extra contexts get
   the file-name suffix `.visitor-<n>` or `.signed-in-<n>`.
   - Work out `failed = TestContext.Current.TestState?.Result == TestResult.Failed`, and
@@ -450,7 +455,9 @@ text is changed.
   - **Otherwise**: `StopAsync()` with no path, so nothing is kept.
   - Wrap evidence capture in try/catch, so a closed page never hides the original failure.
   - Confirm `TestResults/` is git-ignored. It already is, by `.gitignore` line 34.
-- [ ] T036 [US5] Create `tests/MicroCommerce.E2ETests/TraceRedactor.cs` (research R6, constitution IV).
+  - **Deviation**: evidence goes to `TestResults/e2e/` in the repository root, next to the reports. Each run
+    deletes the previous run's evidence first.
+- [X] T036 [US5] Create `tests/MicroCommerce.E2ETests/TraceRedactor.cs` (research R6, constitution IV).
   - Add `public static void Redact(string zipPath)`. Open the zip in update mode, and for each entry
     read its bytes.
   - If the bytes decode as strict UTF-8 (`new UTF8Encoding(false, true)`), replace every match of
@@ -463,11 +470,13 @@ text is changed.
     - This unit test must not use `MarketplaceFixture`. Check whether xUnit v3 starts an assembly
       fixture only for tests that request it. If it starts the fixture for every test, move the test to
       `tests/MicroCommerce.UnitTests`, referencing `TraceRedactor.cs` as a linked file.
-- [ ] T037 [US5] Verify that `TestState` is populated by the time `IAsyncLifetime.DisposeAsync` runs for
+  - **Outcome**: the test is in `tests/MicroCommerce.UnitTests`, with `TraceRedactor.cs` as a linked file.
+- [X] T037 [US5] Verify that `TestState` is populated by the time `IAsyncLifetime.DisposeAsync` runs for
   the test class instance in xUnit v3 4.0.1. If it isn't, move evidence capture to a
   `BeforeAfterTestAttribute` applied to `BrowserTest`, using xUnit v3's
   `After(MethodInfo, IXunitTest)` signature, and record which approach was used on this task's line.
-- [ ] T038 [US5] Run quickstart Scenario 4:
+  - **Outcome (2026-12-27)**: `TestState` is set by then, so the evidence is kept in `DisposeAsync`.
+- [X] T038 [US5] Run quickstart Scenario 4:
   - Break one expected text in `BuyerBrowsingTests` and run `-- --filter-trait "Journey=Buyer"`.
   - Confirm the `.png` and `.zip` exist for that test only, and that `npx playwright show-trace <zip>`
     replays it.
@@ -476,8 +485,13 @@ text is changed.
   - `grep -rc "eyJ"` over the unzipped trace must also be 0 for every file (no bearer tokens,
     constitution IV).
   - Revert the change, and record the result on this task's line.
+  - **Outcome (2026-12-27)**: two failing tests left a screenshot and a trace per browser context, and passed
+    tests left nothing. The traces held no JWT. Passwords were not searched for: tracing starts only after
+    they are typed.
 - [ ] T039 [US5] Run quickstart Scenario 3: `--filter-trait "Journey=Merchant"` runs only the Merchant
   tests, `--filter-method` runs one test, and `HEADED=1` shows the browser. Record the result.
+  - **Outcome (2026-12-27)**: `--filter-trait "Journey=Merchant"` ran 20 tests and `--filter-method` ran 1.
+    `HEADED=1` was not checked: the run had no display.
 
 **Checkpoint**: Failures can be diagnosed from one run.
 
@@ -485,7 +499,7 @@ text is changed.
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T040 [P] Update `README.md`.
+- [X] T040 [P] Update `README.md`.
   - **Tests table**: add a row. `tests/MicroCommerce.E2ETests` covers the browser journeys (sign-in,
     Buyer browsing, Merchant selling, Platform Operator) against the whole AppHost in Chromium. It needs
     what the integration tests need, plus a free port 5174. Chromium downloads itself on first run.
@@ -494,17 +508,18 @@ text is changed.
   - **Debugging**: one paragraph on `HEADED=1`, the HTML report location, `TestResults/e2e/` evidence
     and `npx playwright show-trace`.
   - **Report flags**: add them if T007 found they are not on by default.
-- [ ] T041 [P] Update `specs/001-project-skeleton/quickstart.md` Scenario 2: keep the manual steps,
+- [X] T041 [P] Update `specs/001-project-skeleton/quickstart.md` Scenario 2: keep the manual steps,
   and add one line saying they are automated by `tests/MicroCommerce.E2ETests/Journeys/SignInTests.cs`
   (SC-007).
-- [ ] T042 Coverage check (SC-003): confirm that every row of the mapping table in
+- [X] T042 Coverage check (SC-003): confirm that every row of the mapping table in
   `specs/003-e2e-playwright/data-model.md` has a test with a matching `// US<n> #<k>` comment. Expected
   counts: SignIn ≥ 1, Buyer ≥ 5, Merchant ≥ 5, PlatformOperator ≥ 3. Fix any gap.
-- [ ] T043 Glossary check (FR-013, constitution I): grep the new project for `User`, `Seller`, `SKU`,
+- [X] T043 Glossary check (FR-013, constitution I): grep the new project for `User`, `Seller`, `SKU`,
   `Admin`, `Customer` and `Store`. Exceptions are the Playwright and Keycloak API names, such as
   `admin-cli`, the `/admin/` REST path and Keycloak's own login-page labels. Rename any other hits.
-- [ ] T044 Run the full suite and record its duration on this task's line (SC-002: under 10 minutes):
+- [X] T044 Run the full suite and record its duration on this task's line (SC-002: under 10 minutes):
   `dotnet test --project tests/MicroCommerce.E2ETests`.
+  **Outcome (2026-12-27)**: 60 tests (3 of them from 009) pass in 2 min 12 s, on 4 cores.
 - [ ] T045 Run `dotnet test --solution MicroCommerce.slnx` and `pnpm --dir src/MicroCommerce.Web test`.
   Everything must pass, because `master` must stay green.
   - The solution run starts the integration-test and e2e AppHosts at the same time. Run it 3 times and
@@ -513,10 +528,12 @@ text is changed.
     `dotnet test --solution MicroCommerce.slnx --max-parallel-test-modules 1`. Check the option name
     with `dotnet test --help`. Use it in the README's solution command (T040) and record the choice
     here. Never retry.
-- [ ] T046 Run the 10-run reliability check (SC-004, quickstart Scenario 7):
+  - **Open**: the e2e suite and the web unit tests pass on their own. The whole solution at once was not run.
+- [X] T046 Run the 10-run reliability check (SC-004, quickstart Scenario 7):
   `for i in $(seq 10); do dotnet test --project tests/MicroCommerce.E2ETests || break; done`.
   A failing run is a defect to fix (FR-017), never a retry. Record the result.
-- [ ] T047 Re-check the plan's Constitution Check table against the finished code:
+  **Outcome (2026-12-27)**: 10 of 10 runs passed, 60 tests each, 2 min 10 s to 2 min 17 s a run.
+- [X] T047 Re-check the plan's Constitution Check table against the finished code:
   - No secrets in code.
   - Tracing starts only after sign-in.
   - The only new dependency is `Microsoft.Playwright`.

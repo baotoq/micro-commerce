@@ -32,10 +32,10 @@ public abstract class BrowserTest(MarketplaceFixture fixture) : IAsyncLifetime
 
     public virtual async ValueTask DisposeAsync()
     {
+        var failed = TestContext.Current.TestState?.Result == TestResult.Failed;
         foreach (var page in _pages)
         {
-            // Evidence on failure is added by T035; until then traces are discarded.
-            if (page.Tracing) await page.Context.Tracing.StopAsync();
+            if (failed) await KeepEvidenceAsync(page);
             await page.Context.DisposeAsync();
         }
     }
@@ -97,6 +97,70 @@ public abstract class BrowserTest(MarketplaceFixture fixture) : IAsyncLifetime
     {
         await Page.GetByRole(AriaRole.Button, new() { Name = account.DisplayName, Exact = true }).ClickAsync();
         await Page.GetByRole(AriaRole.Menuitem, new() { Name = item }).ClickAsync();
+    }
+
+    /// <summary>
+    /// Repeats <paramref name="refresh"/> until <paramref name="assertion"/> holds, for a page that only shows a
+    /// change when it is read again. Give the assertion a short timeout: that is the pause between two reads.
+    /// </summary>
+    protected static async Task EventuallyAsync(Func<Task> refresh, Func<Task> assertion, TimeSpan? within = null)
+    {
+        var deadline = DateTimeOffset.UtcNow + (within ?? TimeSpan.FromSeconds(30));
+        while (true)
+        {
+            await refresh();
+            try
+            {
+                await assertion();
+                return;
+            }
+            catch (PlaywrightException) when (DateTimeOffset.UtcNow < deadline)
+            {
+                // Not there yet: read it again.
+            }
+        }
+    }
+
+    /// <summary>
+    /// Saves what the browser showed and a replayable trace, for a failed test only (FR-019). It never throws,
+    /// so a page that is already closed can't hide the real failure.
+    /// </summary>
+    private async Task KeepEvidenceAsync(TracedPage page)
+    {
+        var test = TestContext.Current;
+        var name = $"{test.TestClass!.TestClassSimpleName}.{test.TestMethod!.MethodName}{(page == Main ? "" : $".{page.Label}")}";
+        try
+        {
+            Directory.CreateDirectory(MarketplaceFixture.EvidenceDirectory);
+            var screenshot = Path.Combine(MarketplaceFixture.EvidenceDirectory, $"{name}.png");
+            await page.Page.ScreenshotAsync(new() { Path = screenshot, FullPage = true });
+            test.TestOutputHelper?.WriteLine($"Screenshot: {screenshot}");
+        }
+        catch (Exception e)
+        {
+            test.TestOutputHelper?.WriteLine($"No screenshot of {page.Label}: {e.GetType().Name}");
+        }
+
+        if (!page.Tracing) return;
+
+        // Redacted before it reaches its final place, so a trace with tokens is never left behind (research R6).
+        var unredacted = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.zip");
+        try
+        {
+            await page.Context.Tracing.StopAsync(new() { Path = unredacted });
+            TraceRedactor.Redact(unredacted);
+            var trace = Path.Combine(MarketplaceFixture.EvidenceDirectory, $"{name}.zip");
+            File.Move(unredacted, trace, overwrite: true);
+            test.TestOutputHelper?.WriteLine($"Trace: npx playwright show-trace {trace}");
+        }
+        catch (Exception e)
+        {
+            test.TestOutputHelper?.WriteLine($"No trace of {page.Label}: {e.GetType().Name}");
+        }
+        finally
+        {
+            File.Delete(unredacted);
+        }
     }
 
     private async Task<TracedPage> NewPageAsync(string label)

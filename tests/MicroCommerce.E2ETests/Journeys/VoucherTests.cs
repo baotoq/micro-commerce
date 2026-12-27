@@ -76,14 +76,14 @@ public class VoucherTests(MarketplaceFixture fixture) : BrowserTest(fixture)
         }
 
         await PlaceAsync(Page);
-        await FillAddressAsync(other);
-        await other.GetByRole(AriaRole.Button, new() { Name = "Place Checkout" }).ClickAsync();
+        await other.FillDeliveryAddressAsync();
+        await other.PlaceCheckoutAsync();
 
         await Expect(other.GetByText("This Voucher is used up.")).ToBeVisibleAsync();
         await Expect(other.GetByRole(AriaRole.Button, new() { Name = "Place Checkout" })).ToBeDisabledAsync();
         await other.GetByRole(AriaRole.Button, new() { Name = "Remove Voucher LASTONE" }).ClickAsync();
         await Expect(other.GetByText("180,000")).ToBeVisibleAsync();
-        await other.GetByRole(AriaRole.Button, new() { Name = "Place Checkout" }).ClickAsync();
+        await other.PlaceCheckoutAsync();
         await Expect(other.GetByText("Awaiting Payment")).ToBeVisibleAsync();
         await Expect(other.GetByText("Voucher LASTONE")).ToHaveCountAsync(0);
 
@@ -140,8 +140,8 @@ public class VoucherTests(MarketplaceFixture fixture) : BrowserTest(fixture)
 
     private static async Task PlaceAsync(IPage page)
     {
-        await FillAddressAsync(page);
-        await page.GetByRole(AriaRole.Button, new() { Name = "Place Checkout" }).ClickAsync();
+        await page.FillDeliveryAddressAsync();
+        await page.PlaceCheckoutAsync();
         await Expect(page.GetByText("Awaiting Payment")).ToBeVisibleAsync();
     }
 
@@ -152,14 +152,5 @@ public class VoucherTests(MarketplaceFixture fixture) : BrowserTest(fixture)
         await Expect(page.GetByText(total)).ToBeVisibleAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Approve" }).ClickAsync();
         await Expect(page.GetByText("Your payment arrived on")).ToBeVisibleAsync();
-    }
-
-    private static async Task FillAddressAsync(IPage page)
-    {
-        await page.GetByLabel("Recipient name").FillAsync("Bea Buyer");
-        await page.GetByLabel("Phone").FillAsync("0901234567");
-        await page.GetByLabel("Street").FillAsync("12 Lê Lợi");
-        await page.GetByLabel("Ward").FillAsync("Bến Thành");
-        await page.GetByLabel("Province").SelectOptionAsync("Hồ Chí Minh");
     }
 }

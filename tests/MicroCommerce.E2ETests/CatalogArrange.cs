@@ -25,6 +25,46 @@ public static class CatalogArrange
 
     private sealed record Merchant(Guid MerchantId);
 
+    private sealed record StoredVariant(Guid Id, string[] OptionValues);
+
+    private sealed record StoredProduct(Guid Id, List<StoredVariant> Variants);
+
+    /// <summary>A fresh Account that owns a newly opened Merchant, and that Account's token.</summary>
+    public sealed record SellingAccount(TestAccount Account, string Token, Guid MerchantId, string ShopName);
+
+    public static async Task<SellingAccount> NewMerchantAsync(this MarketplaceFixture fixture, CancellationToken ct)
+    {
+        var account = await fixture.Accounts.CreateAsync("merchant", ct);
+        var token = await fixture.Accounts.TokenAsync(account, ct);
+        var merchant = await fixture.OpenMerchantAsync(token, ct);
+        return new SellingAccount(account, token, merchant.MerchantId, merchant.ShopName);
+    }
+
+    /// <summary>A Published Product with one default Variant, unless Options and Variants are given.</summary>
+    public static async Task<CreatedProduct> PublishedProductAsync(
+        this MarketplaceFixture fixture,
+        string token,
+        string name,
+        CancellationToken ct,
+        VariantInput[]? variants = null,
+        OptionInput[]? options = null,
+        Guid? categoryId = null) =>
+        await fixture.PublishAsync(token, await fixture.CreateProductAsync(token, name, options, variants, ct, categoryId), ct);
+
+    /// <summary>
+    /// A new top-level Category. A test that lists Products uses its own, so what other tests publish at the
+    /// same time can't push them off the first page.
+    /// </summary>
+    public static async Task<NewCategory> CreateCategoryAsync(this MarketplaceFixture fixture, string prefix, CancellationToken ct)
+    {
+        var name = TestRun.Unique(prefix);
+        var token = await fixture.Accounts.TokenAsync(fixture.Accounts.Operator, ct);
+        var response = await fixture.SendAsync(HttpMethod.Post, "/api/ops/categories", token, new { name, parentId = (Guid?)null }, HttpStatusCode.Created, ct);
+        return new NewCategory((await response.Content.ReadFromJsonAsync<Node>(JsonSerializerOptions.Web, ct))!.Id, name);
+    }
+
+    public sealed record NewCategory(Guid Id, string Name);
+
     public static async Task<OpenedMerchant> OpenMerchantAsync(this MarketplaceFixture fixture, string token, CancellationToken ct)
     {
         var shopName = TestRun.Unique("E2E Shop");
@@ -51,13 +91,14 @@ public static class CatalogArrange
         string name,
         OptionInput[]? options,
         VariantInput[]? variants,
-        CancellationToken ct)
+        CancellationToken ct,
+        Guid? categoryId = null)
     {
         var response = await SendAsync(fixture, HttpMethod.Post, "/api/merchant/products", token, new
         {
             name,
             description = "Created by the e2e suite",
-            categoryId = await fixture.KitchenCategoryIdAsync(ct),
+            categoryId = categoryId ?? await fixture.KitchenCategoryIdAsync(ct),
             options = options ?? [],
             variants = variants ?? [new VariantInput([], 120_000, 5)],
         }, HttpStatusCode.Created, ct);
@@ -87,6 +128,50 @@ public static class CatalogArrange
         return product with { Version = updated.Version };
     }
 
+    public static async Task<CreatedProduct> UnpublishAsync(this MarketplaceFixture fixture, string token, CreatedProduct product, CancellationToken ct)
+    {
+        var response = await SendAsync(fixture, HttpMethod.Post, $"/api/merchant/products/{product.Id}/unpublish", token,
+            new { version = product.Version }, HttpStatusCode.OK, ct);
+        return product with { Version = (await response.Content.ReadFromJsonAsync<Versioned>(JsonSerializerOptions.Web, ct))!.Version };
+    }
+
+    /// <summary>The Merchant edits a Product without Options: its name and its default Variant.</summary>
+    public static async Task<CreatedProduct> EditAsync(
+        this MarketplaceFixture fixture, string token, CreatedProduct product, string name, VariantInput variant, CancellationToken ct)
+    {
+        var response = await SendAsync(fixture, HttpMethod.Put, $"/api/merchant/products/{product.Id}", token, new
+        {
+            name,
+            description = "Created by the e2e suite",
+            categoryId = await fixture.KitchenCategoryIdAsync(ct),
+            options = Array.Empty<OptionInput>(),
+            variants = new[] { variant },
+            version = product.Version,
+        }, HttpStatusCode.OK, ct);
+        return new CreatedProduct(product.Id, (await response.Content.ReadFromJsonAsync<Versioned>(JsonSerializerOptions.Web, ct))!.Version, name);
+    }
+
+    /// <summary>A Flash Sale of a Product's default Variant that starts now.</summary>
+    public static async Task ScheduleFlashSaleAsync(
+        this MarketplaceFixture fixture, string token, CreatedProduct product, long price, int units, TimeSpan duration, CancellationToken ct, int? limitPerAccount = null)
+    {
+        var now = DateTimeOffset.UtcNow;
+        await SendAsync(fixture, HttpMethod.Post, "/api/merchant/flash-sales", token, new
+        {
+            startsAt = now,
+            endsAt = now + duration,
+            limitPerAccount,
+            offers = new[] { new { variantId = await fixture.VariantIdAsync(product, ct), price, units } },
+        }, HttpStatusCode.Created, ct);
+    }
+
+    /// <summary>The Variant with exactly these Option values; the default one when there are none.</summary>
+    public static async Task<Guid> VariantIdAsync(this MarketplaceFixture fixture, CreatedProduct product, CancellationToken ct, params string[] optionValues)
+    {
+        var stored = (await fixture.ApiClient.GetFromJsonAsync<StoredProduct>($"/api/marketplace/products/{product.Id}", ct))!;
+        return stored.Variants.Single(v => v.OptionValues.SequenceEqual(optionValues)).Id;
+    }
+
     /// <summary>A Voucher that takes off an amount and runs for an hour.</summary>
     public static Task CreateVoucherAsync(
         this MarketplaceFixture fixture, string token, string code, long discountAmount, int totalUses, CancellationToken ct) =>
@@ -103,8 +188,8 @@ public static class CatalogArrange
     public static Task RemoveAsync(this MarketplaceFixture fixture, string operatorToken, CreatedProduct product, CancellationToken ct) =>
         SendAsync(fixture, HttpMethod.Post, $"/api/ops/products/{product.Id}/remove", operatorToken, null, HttpStatusCode.OK, ct);
 
-    private static async Task<HttpResponseMessage> SendAsync(
-        MarketplaceFixture fixture,
+    internal static async Task<HttpResponseMessage> SendAsync(
+        this MarketplaceFixture fixture,
         HttpMethod method,
         string url,
         string token,
