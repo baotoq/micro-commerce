@@ -2,7 +2,7 @@ namespace MicroCommerce.Domain.Catalog;
 
 /// <summary>
 /// A Variant's part in a Flash Sale that is running now. <paramref name="SoldToAccount"/> is what the
-/// Account asking already holds at this price; 0 for a visitor.
+/// Account asking already bought at this price; 0 for a visitor.
 /// </summary>
 public sealed record RunningOffer(
     FlashSaleId FlashSaleId, Money Price, int Units, int Sold, DateTimeOffset EndsAt, int? LimitPerAccount, int SoldToAccount);

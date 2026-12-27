@@ -71,7 +71,7 @@ How many units of a Variant a Buyer can buy right now: its stock less what activ
 _Avoid_: Available stock, inventory
 
 **Flash Sale**:
-A lower price for some of one Merchant's Variants, for a set time and number of units. While it runs and has units left, it is the Variant's price; otherwise the normal price applies. Units count as sold from placement and come back when the Checkout expires. The Merchant bears the cost.
+A lower price for some of one Merchant's Variants, for a set time and number of units. While it runs and has units left, it is the Variant's price; otherwise the normal price applies. Units count as sold from placement, stay sold once Paid, and come back when the Checkout expires. The Merchant bears the cost.
 _Avoid_: Deal, promotion, campaign
 
 **Voucher**:
@@ -127,7 +127,7 @@ One try at collecting a Checkout's Payment. A Buyer may retry after a failed att
 _Avoid_: Retry, transaction
 
 **Reservation**:
-Stock of a Variant held for a placed Checkout. It outlives payment: it is consumed when the Order containing it ships, and released if the Checkout expires or that Order is cancelled before shipping. A Cart never holds stock.
+Stock of a Variant held for a placed Checkout. It is consumed when the Checkout is Paid, which is when the units leave stock, and released if the Checkout expires. An Order cancelled before shipping puts its units back into stock. A Cart never holds stock.
 _Avoid_: Hold, lock, allocation
 
 **Return Request**:

@@ -29,7 +29,7 @@ internal static class CurrentPrices
     public static async Task<IReadOnlyDictionary<VariantId, RunningOffer>> RunningOffersAsync(
         this CatalogDbContext db, IReadOnlyCollection<VariantId> variantIds, AccountId? accountId, DateTimeOffset now, CancellationToken ct)
     {
-        var active = db.Reservations.Where(Reservation.ActiveAt(now));
+        var sold = db.Reservations.Where(Reservation.SoldAt(now));
         var offers = await db.FlashSales.AsNoTracking()
             .Where(FlashSale.RunningAt(now))
             .SelectMany(s => s.Offers, (s, o) => new { s.Id, s.EndsAt, s.LimitPerAccount, o.VariantId, o.Price, o.Units })
@@ -37,8 +37,8 @@ internal static class CurrentPrices
             .Select(o => new
             {
                 Offer = o,
-                Sold = active.Where(r => r.VariantId == o.VariantId && r.FlashSaleId == o.Id).Sum(r => r.Quantity),
-                SoldToAccount = active.Where(r => r.VariantId == o.VariantId && r.FlashSaleId == o.Id && r.AccountId == accountId).Sum(r => r.Quantity),
+                Sold = sold.Where(r => r.VariantId == o.VariantId && r.FlashSaleId == o.Id).Sum(r => r.Quantity),
+                SoldToAccount = sold.Where(r => r.VariantId == o.VariantId && r.FlashSaleId == o.Id && r.AccountId == accountId).Sum(r => r.Quantity),
             })
             .ToListAsync(ct);
         return offers.ToDictionary(x => x.Offer.VariantId, x => new RunningOffer(

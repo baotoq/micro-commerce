@@ -21,6 +21,35 @@ public class ReservationTests
     }
 
     [Fact]
+    public void Is_consumed_once_even_past_its_deadline_and_then_counts_as_sold_instead_of_held()
+    {
+        var reservation = Hold(3);
+        var late = Now.AddMinutes(20);
+        IsSold(reservation, Now).ShouldBeTrue();
+        IsSold(reservation, late).ShouldBeFalse();
+
+        reservation.Consume().ShouldBeTrue();
+        reservation.Consume().ShouldBeFalse();
+        reservation.Release();
+
+        reservation.State.ShouldBe(ReservationState.Consumed);
+        IsActive(reservation, Now).ShouldBeFalse();
+        IsSold(reservation, late).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void A_released_one_cannot_be_consumed()
+    {
+        var reservation = Hold(3);
+        reservation.Release();
+
+        reservation.Consume().ShouldBeFalse();
+
+        reservation.State.ShouldBe(ReservationState.Released);
+        IsSold(reservation, Now).ShouldBeFalse();
+    }
+
+    [Fact]
     public void Needs_a_quantity() => Should.Throw<DomainRuleViolation>(() => Hold(0));
 
     [Theory]
@@ -33,4 +62,6 @@ public class ReservationTests
     private static Reservation Hold(int quantity) => Reservation.Hold(CheckoutId.New(), AccountId.From(Guid.NewGuid()), VariantId.New(), quantity, null, Now.AddMinutes(20));
 
     private static bool IsActive(Reservation reservation, DateTimeOffset at) => Reservation.ActiveAt(at).Compile()(reservation);
+
+    private static bool IsSold(Reservation reservation, DateTimeOffset at) => Reservation.SoldAt(at).Compile()(reservation);
 }

@@ -12,8 +12,8 @@ Cancelled (FR-007), and Refunds, Commission and the books after the discount (SC
 ## Decisions
 
 - **R1. Units sold are Reservations.** A Reservation notes the Flash Sale it was priced by, and the units
-  sold are the active Reservations that name it. An expired Checkout gives its units back with no second
-  counter that could drift. When 010 adds consumed Reservations, those must count as sold too.
+  sold are the active and the consumed (Paid) Reservations that name it. An expired Checkout gives its units
+  back with no second counter that could drift.
 - **R2. The clock starts and ends it.** Nothing runs at the start or the end. Every read asks which Flash
   Sales run now, so a price can't change late (SC-003).
 - **R3. One place for the price.** `CurrentPrice` in the domain decides, and `CurrentPricesAsync` feeds it.

@@ -18,7 +18,7 @@ public sealed record ReservationShortfall(VariantId VariantId, int? Availability
 public readonly record struct ReservationLine(int Quantity, FlashSaleId? FlashSaleId = null);
 
 /// <summary>
-/// The contract Catalog publishes for holding stock (Principle II, 008 plan R1). Both operations
+/// The contract Catalog publishes for holding stock (Principle II, 008 plan R1). All operations
 /// are idempotent.
 /// </summary>
 public interface IStockReservations
@@ -32,6 +32,12 @@ public interface IStockReservations
 
     /// <summary>Frees whatever the Checkout still holds.</summary>
     Task ReleaseAsync(CheckoutId checkoutId, CancellationToken ct);
+
+    /// <summary>
+    /// The Checkout was Paid: lowers stock by what it holds and ends its Reservations. Released ones stay
+    /// released, so a Checkout must be settled as either Paid or Expired before this or a release is called.
+    /// </summary>
+    Task ConsumeAsync(CheckoutId checkoutId, CancellationToken ct);
 }
 
 public sealed class StockReservations(CatalogDbContext db, TimeProvider timeProvider) : IStockReservations
@@ -111,5 +117,51 @@ public sealed class StockReservations(CatalogDbContext db, TimeProvider timeProv
             .ToListAsync(ct);
         foreach (var reservation in held) reservation.Release();
         await db.SaveChangesAsync(ct);
+    }
+
+    public async Task ConsumeAsync(CheckoutId checkoutId, CancellationToken ct)
+    {
+        var variantIds = await db.Reservations.AsNoTracking()
+            .Where(r => r.CheckoutId == checkoutId && r.State == ReservationState.Reserved)
+            .Select(r => r.VariantId)
+            .ToListAsync(ct);
+        if (variantIds.Count == 0) return;
+
+        var products = await db.Products.AsNoTracking()
+            .Where(p => p.Variants.Any(v => variantIds.Contains(v.Id)))
+            .Select(p => new { p.Id, VariantIds = p.Variants.Where(v => variantIds.Contains(v.Id)).Select(v => v.Id).ToList() })
+            .ToListAsync(ct);
+
+        // One Product per transaction (Principle II). A repeat after a crash in between finds only what is left.
+        var strategy = db.Database.CreateExecutionStrategy();
+        foreach (var product in products)
+            await strategy.ExecuteAsync(() => ConsumeLockedAsync(checkoutId, product.Id, product.VariantIds, ct));
+
+        // Variants that their Merchant edited away: there is no stock to lower.
+        var gone = variantIds.Except(products.SelectMany(p => p.VariantIds)).ToList();
+        if (gone.Count > 0) await strategy.ExecuteAsync(() => ConsumeLockedAsync(checkoutId, null, gone, ct));
+    }
+
+    private async Task ConsumeLockedAsync(CheckoutId checkoutId, ProductId? productId, IReadOnlyCollection<VariantId> variantIds, CancellationToken ct)
+    {
+        db.ChangeTracker.Clear();
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+        // The Product first, as a Merchant's edit does: the two then wait for each other, and neither is lost.
+        // The Variants next, so that whoever is reserving them sees either all of this or nothing.
+        if (productId is { } id) await db.Database.ExecuteSqlAsync($"SELECT 1 FROM catalog.products WHERE id = {id.Value} FOR UPDATE", ct);
+        await db.LockVariantsAsync(variantIds, ct);
+
+        var product = productId is null ? null : await db.Products.SingleOrDefaultAsync(p => p.Id == productId, ct);
+        var held = await db.Reservations
+            .Where(r => r.CheckoutId == checkoutId && variantIds.Contains(r.VariantId))
+            .ToListAsync(ct);
+        foreach (var reservation in held)
+        {
+            if (reservation.Consume()) product?.DeductStock(reservation.VariantId, reservation.Quantity);
+        }
+
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
     }
 }

@@ -44,4 +44,7 @@ public sealed class Variant
         Stock = spec.Stock;
         WeightGrams = spec.WeightGrams;
     }
+
+    /// <summary>Never below 0: the Merchant may have lowered stock below what was reserved.</summary>
+    internal void Deduct(int quantity) => Stock = Math.Max(0, Stock - quantity);
 }
