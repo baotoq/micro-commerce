@@ -2,7 +2,6 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using FastEndpoints;
 using FastEndpoints.OpenApi;
-using Mapster;
 using MicroCommerce.ApiService.Features.Accounts;
 using MicroCommerce.ApiService.Features.Accounts.Data;
 using MicroCommerce.ApiService.Features.Buying;
@@ -12,7 +11,6 @@ using MicroCommerce.ApiService.Features.Catalog.Data;
 using MicroCommerce.ApiService.Features.Diagnostics;
 using MicroCommerce.ApiService.Infrastructure;
 using MicroCommerce.ApiService.Infrastructure.Data;
-using MicroCommerce.ApiService.Infrastructure.Mapping;
 using MicroCommerce.ApiService.Infrastructure.Messaging;
 using MicroCommerce.ApiService.Infrastructure.OpenApi;
 using Microsoft.AspNetCore.Authentication;
@@ -49,7 +47,6 @@ if (builder.Environment.IsDevelopment())
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<DomainRuleViolationHandler>();
-builder.Services.AddSingleton<TypeAdapterConfig>(MappingConfig.Create());
 builder.Services.AddSingleton(TimeProvider.System);
 
 // Keycloak access tokens. Authority, audience and RequireHttpsMetadata are bound from
