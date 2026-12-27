@@ -4,7 +4,7 @@
 # The files are the same for every platform, so they are built on the builder's own.
 FROM --platform=$BUILDPLATFORM node:22-slim AS build
 WORKDIR /app
-RUN npm install --global pnpm@10.30.1
+RUN npm install --global --ignore-scripts pnpm@10.30.1
 COPY package.json pnpm-lock.yaml ./
 RUN --mount=type=cache,target=/pnpm/store pnpm install --frozen-lockfile --ignore-scripts
 COPY . .
