@@ -109,12 +109,15 @@ install_python() {
 }
 
 install_rust() {
+  local rust
+  rust=$(pinned 'channel = "([0-9.]+)"' src/media/rust-toolchain.toml)
   if ! command -v rustup >/dev/null; then
     download "https://static.rust-lang.org/rustup/dist/$(uname -m)-unknown-linux-gnu/rustup-init" >"$logs/rustup-init"
     chmod +x "$logs/rustup-init"
-    "$logs/rustup-init" -y --no-modify-path --profile minimal --default-toolchain none
+    # The default counts outside src/media, where the Git hook and the browser tests call Rust.
+    "$logs/rustup-init" -y --no-modify-path --profile minimal --default-toolchain "$rust"
   fi
-  # Run in the folder, so that rustup installs the version that rust-toolchain.toml names.
+  # Run in the folder, so that rustup adds what else rust-toolchain.toml names.
   cd src/media && cargo fetch --locked
 }
 
