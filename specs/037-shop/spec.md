@@ -60,6 +60,8 @@ Checkout runs it as a saga on Temporal. Each step can be repeated without harm.
 
 - **SR-011**: Signing in leads back to the page that it started from, such as an Order that an email links to. When Keycloak
   has ended the session meanwhile, the page says so and asks to sign in again.
+- **SR-012**: The home page's address holds the search, the Category and the page. Back returns to the same Products, and a link
+  shows them to others.
 
 ## Order of work
 
