@@ -1,0 +1,52 @@
+# The API gateway: the one address that browsers call, which passes each request on to the service that answers it.
+# Read it from top to bottom, as a request travels: listener -> filters -> route -> cluster.
+#
+# Envoy doesn't read environment variables: start.sh fills in each ${...} with what the AppHost says (Gateway.cs).
+static_resources:
+  # Where Envoy listens.
+  listeners:
+    - name: http
+      address:
+        socket_address: { address: 0.0.0.0, port_value: 8080 } # inside the container; the AppHost opens it to this machine only
+      filter_chains:
+        - filters:
+            # Makes HTTP requests out of the bytes that arrive.
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: gateway
+                # One line per request in the gateway's log. NQ: without the query, which holds what people search for.
+                access_log:
+                  - name: envoy.access_loggers.stdout
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.access_loggers.stream.v3.StdoutAccessLog
+                      log_format:
+                        text_format_source:
+                          inline_string: "%REQ(:METHOD)% %PATH(NQ)% -> %UPSTREAM_CLUSTER% %RESPONSE_CODE% in %DURATION% ms\n"
+                # Who gets which request. The first route that matches wins.
+                route_config:
+                  virtual_hosts:
+                    - name: shop
+                      domains: ["*"]
+                      routes:
+                        # Envoy answers this one itself, so it tells how the gateway is, not the services.
+                        - match: { path: /health }
+                          direct_response: { status: 200 }
+                        - match: { path_separated_prefix: /api/shop }
+                          route: { cluster: catalog }
+                # What each request passes through. The router comes last: it sends the request to the cluster.
+                http_filters:
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+
+  # Where the services are.
+  clusters:
+    - name: catalog
+      type: STRICT_DNS
+      connect_timeout: 2s
+      load_assignment:
+        cluster_name: catalog
+        endpoints:
+          - lb_endpoints:
+              - endpoint: { address: { socket_address: { address: "${CATALOG_HOST}", port_value: ${CATALOG_PORT} } } }

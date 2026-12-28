@@ -298,6 +298,11 @@ else
     Calls("PAYMENT", payment.GetEndpoint("grpc"), paymentToken);
     web.WithReference(checkout.GetEndpoint("http"));
 
+    // The API gateway: one address in front of the services. So far it only knows Catalog, and the web app doesn't use it yet.
+    // No WaitFor: it answers 504 while a service is away, and passes requests on again once it is back.
+    builder.AddGateway(port: fixedPorts ? 8000 : null)
+        .KnowsWhere("CATALOG", catalog.GetEndpoint("http"));
+
     // Without TLS a port can't tell HTTP/1.1 from HTTP/2, which gRPC needs. So gRPC has a port of its own.
     static void TakesCalls(IResourceBuilder<DotnetProjectResource> service, IResourceBuilder<ParameterResource> token) => service
         .WithHttpEndpoint(name: "grpc")
