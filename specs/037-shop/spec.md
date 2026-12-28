@@ -56,6 +56,11 @@ Checkout runs it as a saga on Temporal. Each step can be repeated without harm.
 - **SR-009**: If Catalog or Cart is down, no new Order can be placed, but placed Orders can still be paid.
 - **SR-010**: If Notifications is down, buying still works and the emails arrive later.
 
+## The web app
+
+- **SR-011**: Signing in leads back to the page that it started from, such as an Order that an email links to. When Keycloak
+  has ended the session meanwhile, the page says so and asks to sign in again.
+
 ## Order of work
 
 After each step a Buyer can still buy. A new service is written from scratch, and the code it replaces is then deleted.

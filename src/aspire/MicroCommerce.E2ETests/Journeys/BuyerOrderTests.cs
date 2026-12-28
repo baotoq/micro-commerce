@@ -52,4 +52,17 @@ public class BuyerOrderTests(ShopFixture fixture) : BrowserTest(fixture)
         await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = mug.Name })).ToBeVisibleAsync();
         await Expect(Page.GetByRole(AriaRole.Button, new() { Name = "Add to Cart" })).ToBeEnabledAsync();
     }
+
+    [Fact]
+    public async Task A_buyer_who_signs_in_from_a_link_to_an_order_comes_back_to_that_order()
+    {
+        var mug = await Fixture.PublishedProductAsync(TestRun.Unique("Linked mug"), Ct, 120_000, stock: 1);
+        var buyer = await Accounts.CreateAsync("buyer", Ct);
+        var order = await Fixture.PlaceOrderAsync(await Accounts.TokenAsync(buyer, Ct), mug, 1, Ct);
+
+        await SignInFromAsync($"/orders/{order.Id}", "Sign in", buyer);
+
+        await Expect(Page).ToHaveURLAsync($"/orders/{order.Id}");
+        await Expect(Page.GetByText(mug.Name)).ToBeVisibleAsync();
+    }
 }
