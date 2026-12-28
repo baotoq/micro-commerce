@@ -4,7 +4,7 @@ A simple online shop of seven small services in five languages, each with its ow
 
 | Service | Does | Written in |
 |---------|------|------------|
-| Catalog | Products, Categories, search, recommendations | Python, FastAPI |
+| Catalog | Products, Categories, search by word and by meaning, recommendations | Python, FastAPI |
 | Cart | What a Buyer wants to buy | C#, FastEndpoints |
 | Inventory | Stock, and the units held for Orders | C#, FastEndpoints |
 | Checkout | Orders, and the saga that sees each through | Go, Kratos |
@@ -86,6 +86,11 @@ Then:
   appears once the workflow has ended. **Metrics** has the shop's own figures under `checkout` › `MicroCommerce.Checkout`,
   such as Orders by status, and under `payment` › `MicroCommerce.Payment`, such as failed Payment Attempts.
 - **Web app**: <http://localhost:5173>.
+- **Search by meaning**: type "đồ mặc mùa đông" and find a coat. The resource `embeddings` runs the model on your machine. The first
+  start downloads its image and the model (278 MB); its log says when it is ready. It takes about 400 MB of memory while someone
+  searches and gives it back after five minutes. To do without: `aspire run -- --SearchByMeaning=false`, and remove the
+  container `embeddings-…` if there already is one.
+  [How it works](specs/038-catalog/spec.md#how-search-by-meaning-works).
 - **API reference (Scalar)**: `/scalar/v1` on Cart's and Inventory's addresses, in Development only. The OpenAPI
   document is at `/openapi/v1.json`. Catalog's own is at `<catalog-url>/openapi.json`.
 - **Emails**: the `mailpit` resource shows every email the shop sends. None leaves your machine.
@@ -125,6 +130,7 @@ These settings change it. The AppHost sets those without a default:
 | Checkout | `PAYMENT_WINDOW` | `900s` | How long an Order can await payment |
 | Checkout | `SHIPPING_FEE` | `30000` | The flat Shipping Fee per Order |
 | Checkout | `CART_`, `CATALOG_`, `INVENTORY_` and `PAYMENT_`, each with `ADDRESS` and `TOKEN` | | Where the service's gRPC is, and what proves that Checkout calls |
+| Catalog | `EMBEDDINGS_URL`, `EMBEDDINGS_MODEL` | | Where the model for search by meaning answers, and its name. Without them, search only looks at words |
 | Cart | `Cart:ShippingFee` | `30000` | The Shipping Fee that the Cart shows: the same as Checkout's |
 | Cart | `Catalog:` and `Inventory:`, each with `Address` and `Token` | | Where the service's gRPC is, and what proves that Cart calls |
 | Cart, Inventory | `Grpc:Port`, `Grpc:Token` | | Where other services call it, and what a caller proves itself with |
@@ -177,7 +183,7 @@ Directory.Packages.props             # every package version, pinned centrally
 
 src/
 ├── aspire/                              # starts everything locally; belongs to no service
-│   ├── MicroCommerce.AppHost/           # postgres, redis, temporal, keycloak, azurite, dapr pubsub, checkout, notifications and payment + sidecars, cart, inventory, catalog, media, mailpit, web
+│   ├── MicroCommerce.AppHost/           # postgres, redis, temporal, keycloak, azurite, embeddings, dapr pubsub, checkout, notifications and payment + sidecars, cart, inventory, catalog, media, mailpit, web
 │   ├── MicroCommerce.ServiceDefaults/   # what every C# service needs: sign-in, HTTP, gRPC between services, telemetry, health, migrations
 │   ├── MicroCommerce.IntegrationTests/  # whole AppHost, Aspire.Hosting.Testing
 │   ├── MicroCommerce.E2ETests/          # whole AppHost in a real browser, Playwright
@@ -321,7 +327,7 @@ doesn't support 7 yet.
 | `src/notifications` (Go) | Unit tests: which event says what, the configuration, and faults that a real system can't be made to have. The rest run the whole service, or its store, on real systems: tokens and verified addresses from Keycloak with the dev realm, emails in Mailpit, retries, an outage and a restart, the live stream and the daily deletion | A container runtime (Testcontainers: PostgreSQL, Temporal, Keycloak and Mailpit). `-short` runs the unit tests only, without one |
 | `src/media` (Rust) | What becomes of a file: sizes, formats, turned photos, hidden data, files that are huge once unpacked. The whole service on real systems: who may upload and delete, what is refused and why, several uploads at once | A container runtime (Testcontainers: Azurite and Keycloak). `--test resize` runs without one |
 | `src/payment` (Vitest) | The rules: what counts, what is refunded and why. The whole service on a real PostgreSQL: gRPC and HTTP, forged and repeated confirmations, two payments at once, events that survive a broker or a process that is away | A container runtime (Testcontainers: PostgreSQL). `pnpm exec vitest run test/payment.test.ts` runs without one |
-| `src/catalog` (pytest) | The rules of a Product and a Category. The whole service on a real PostgreSQL: what visitors find and what only Admins may change, edits at the same time, and the gRPC contract | A container runtime (Testcontainers: PostgreSQL). `uv run pytest -m 'not integration and not performance'` runs without one |
+| `src/catalog` (pytest) | The rules of a Product and a Category. The whole service on a real PostgreSQL: what visitors find and what only Admins may change, edits at the same time, and the gRPC contract. Search by meaning with the real model, and without it | A container runtime (Testcontainers: PostgreSQL and Docker Model Runner, which downloads the model). `uv run pytest -m 'not integration and not performance'` runs without one |
 | `src/web` (Vitest) | The home page signed out and signed in; the theme and the Category dialogs; the admin area, price, image order and uploads | Nothing |
 
 ```bash

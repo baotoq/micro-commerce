@@ -17,6 +17,9 @@ class Config:
     oidc_audience: str
     seed_categories: bool = False
     """Whether an empty shop starts with a few Categories, for development."""
+    embeddings_url: str | None = None
+    """Where a model that makes embeddings answers as OpenAI's API does. Without it, search only looks at words."""
+    embeddings_model: str = ""
 
 
 def read_config(env: Mapping[str, str]) -> Config:
@@ -25,6 +28,7 @@ def read_config(env: Mapping[str, str]) -> Config:
             return value
         raise ValueError(f"{name} is not set")
 
+    embeddings_url = env.get("EMBEDDINGS_URL") or None
     return Config(
         # Only this machine, unless a container says that others may reach it.
         host=env.get("HOST", "127.0.0.1"),
@@ -35,4 +39,6 @@ def read_config(env: Mapping[str, str]) -> Config:
         oidc_authority=text("OIDC_AUTHORITY"),
         oidc_audience=text("OIDC_AUDIENCE"),
         seed_categories=env.get("SEED_CATEGORIES") == "true",
+        embeddings_url=embeddings_url,
+        embeddings_model=text("EMBEDDINGS_MODEL") if embeddings_url else "",
     )

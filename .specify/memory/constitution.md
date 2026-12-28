@@ -1,8 +1,7 @@
 <!--
 Sync Impact Report
-- Version: 1.20.0 → 1.21.0 (MINOR: a chassis for the C# services, and no Mapperly)
-- Why: The last of the .NET API became two services, Cart (specs/040-cart) and Inventory (specs/041-inventory). They need the same
-  sign-in, telemetry and start-up. Their answers are too small for a mapper.
+- Version: 1.21.0 → 1.22.0 (MINOR: embeddings for search by meaning)
+- Why: Catalog finds Products by what they mean (specs/038-catalog, FR-011 to FR-013), which needs a model and a place for its answers.
 - Templates: none affected.
 -->
 # MicroCommerce Constitution
@@ -146,6 +145,8 @@ The approved stack. Changing an item here is a constitution amendment.
   strict mode; what they find counts as an error.
 - **Email**: SMTP. Local runs send to Mailpit, which delivers nothing.
 - **Persistence**: EF Core on PostgreSQL. Schema changes go through migrations.
+- **Embeddings**: EmbeddingGemma, run locally by Docker Model Runner, and kept in PostgreSQL with pgvector. Only Catalog uses
+  them, for search by meaning. No paid AI API.
 - **Typed identifiers**: Vogen.
 - **Durable workflows**: Temporal.
 - **Asynchronous messaging**: Dapr (pub/sub).
@@ -187,4 +188,4 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Compliance**: `/speckit-plan` runs the Constitution Check gate. `/speckit-analyze` flags
   violations in spec, plan and tasks. Code review confirms them before merge.
 
-**Version**: 1.21.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-28
+**Version**: 1.22.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-28

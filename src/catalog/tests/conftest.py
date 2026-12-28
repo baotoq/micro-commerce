@@ -20,6 +20,8 @@ from catalog.config import Config
 from catalog.service import create_service
 
 AUDIENCE = "micro-commerce-api"
+DATABASE = "pgvector/pgvector:1.0.0-pg18"
+"""As in the AppHost."""
 
 
 class IdentityProvider:
@@ -97,7 +99,7 @@ class RunningService:
 
 @pytest.fixture(scope="session")
 def database_url() -> Iterator[str]:
-    with PostgresContainer("postgres:18-alpine", driver=None) as postgres:
+    with PostgresContainer(DATABASE, driver=None) as postgres:
         yield postgres.get_connection_url()
 
 
@@ -108,20 +110,23 @@ def identity() -> Iterator[IdentityProvider]:
     provider.stop()
 
 
+def new_config(identity: IdentityProvider, database_url: str, **changes: Any) -> Config:
+    settings: dict[str, Any] = {
+        "host": "127.0.0.1",
+        "port": free_port(),
+        "grpc_port": free_port(),
+        "database_url": database_url,
+        "grpc_token": uuid4().hex,
+        "oidc_authority": identity.address,
+        "oidc_audience": AUDIENCE,
+        "seed_categories": True,
+    }
+    return Config(**settings | changes)
+
+
 @pytest.fixture(scope="session")
 def service(database_url: str, identity: IdentityProvider) -> Iterator[RunningService]:
-    running = RunningService(
-        Config(
-            host="127.0.0.1",
-            port=free_port(),
-            grpc_port=free_port(),
-            database_url=database_url,
-            grpc_token=uuid4().hex,
-            oidc_authority=identity.address,
-            oidc_audience=AUDIENCE,
-            seed_categories=True,
-        )
-    )
+    running = RunningService(new_config(identity, database_url))
     yield running
     running.stop()
 

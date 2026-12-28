@@ -11,6 +11,7 @@ from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExp
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from opentelemetry.instrumentation.grpc import GrpcAioInstrumentorServer
+from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
 from opentelemetry.instrumentation.logging import LoggingInstrumentor
 from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
 from opentelemetry.sdk._logs import LoggerProvider
@@ -39,6 +40,7 @@ def start_telemetry(app: FastAPI) -> Callable[[], None]:
     FastAPIInstrumentor.instrument_app(app, excluded_urls="/health$", exclude_spans=["receive", "send"])
     SQLAlchemyInstrumentor().instrument()
     GrpcAioInstrumentorServer().instrument()  # type: ignore[no-untyped-call]
+    HTTPXClientInstrumentor().instrument()
     LoggingInstrumentor().instrument()
 
     def stop() -> None:
