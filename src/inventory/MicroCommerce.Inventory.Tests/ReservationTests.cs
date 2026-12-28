@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 using MicroCommerce.Contracts.Inventory.V1;
 
@@ -85,6 +86,29 @@ public class ReservationTests(InventoryFixture app) : TestBase<InventoryFixture>
         (await admin.AvailabilityAsync(product)).ShouldBe(1);
     }
 
+    // FR-005: the last unit of a Paid Order must not be sold again while Inventory or Checkout is away.
+    [Fact]
+    public async Task A_kept_reservation_goes_on_past_its_first_deadline_and_a_released_one_stays_released()
+    {
+        var admin = app.NewAdmin();
+        var (mug, bowl) = (await admin.CountedAsync(stock: 1), await admin.CountedAsync(stock: 1));
+        var (kept, released) = (Guid.NewGuid(), Guid.NewGuid());
+        (await app.ReserveAsync(kept, TimeSpan.FromSeconds(-1), (mug, 1))).ShouldBeEmpty();
+        await app.ReservedAsync(released, (bowl, 1));
+        await app.Inventory().ReleaseAsync(new ReleaseRequest { OrderId = released.ToString() }, cancellationToken: Ct);
+
+        await KeepAsync(kept, TimeSpan.FromHours(24));
+        await KeepAsync(kept, TimeSpan.FromSeconds(-1)); // Never shorter.
+        await KeepAsync(released, TimeSpan.FromHours(24));
+        await KeepAsync(Guid.NewGuid(), TimeSpan.FromHours(24));
+
+        (await app.ReserveAsync(Guid.NewGuid(), Hold, (mug, 1))).ShouldHaveSingleItem().Availability.ShouldBe(0);
+        (await admin.AvailabilityAsync(bowl)).ShouldBe(1);
+    }
+
+    private async Task KeepAsync(Guid id, TimeSpan holdFor) => await app.Inventory().KeepAsync(
+        new KeepRequest { OrderId = id.ToString(), HoldUntil = Timestamp.FromDateTimeOffset(DateTimeOffset.UtcNow + holdFor) }, cancellationToken: Ct);
+
     [Fact]
     public async Task Cart_reads_what_is_available_of_several_products_at_once()
     {
@@ -122,6 +146,7 @@ public class ReservationTests(InventoryFixture app) : TestBase<InventoryFixture>
         [
             () => app.Inventory().ReleaseAsync(new ReleaseRequest { OrderId = "nonsense" }, cancellationToken: Ct).ResponseAsync,
             () => app.Inventory().ReserveAsync(new ReserveRequest { OrderId = Guid.NewGuid().ToString() }, cancellationToken: Ct).ResponseAsync,
+            () => app.Inventory().KeepAsync(new KeepRequest { OrderId = Guid.NewGuid().ToString() }, cancellationToken: Ct).ResponseAsync,
             () => app.ReserveAsync(Guid.NewGuid(), Hold),
             () => app.ReserveAsync(Guid.NewGuid(), Hold, (mug, 0)),
             () => app.ReserveAsync(Guid.NewGuid(), Hold, (mug, 1), (mug, 1)),

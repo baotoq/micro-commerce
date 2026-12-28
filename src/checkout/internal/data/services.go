@@ -169,6 +169,13 @@ func (s Stock) Reserve(ctx context.Context, o biz.Order, until time.Time) ([]biz
 	return shortfalls, nil
 }
 
+func (s Stock) Keep(ctx context.Context, order uuid.UUID, until time.Time) error {
+	if _, err := s.client.Keep(ctx, &inventory.KeepRequest{OrderId: order.String(), HoldUntil: timestamppb.New(until)}); err != nil {
+		return fmt.Errorf("inventory: %w", err)
+	}
+	return nil
+}
+
 func (s Stock) Release(ctx context.Context, order uuid.UUID) error {
 	if _, err := s.client.Release(ctx, &inventory.ReleaseRequest{OrderId: order.String()}); err != nil {
 		return fmt.Errorf("inventory: %w", err)

@@ -37,6 +37,10 @@ func TestAPurchaseFromTheCartToTheDoor(t *testing.T) {
 		t.Errorf("it can be paid until %s", deadline)
 	}
 
+	testkit.Eventually(t, "its stock is kept for as long as an outage may last", func() bool {
+		return look(shop, func() bool { return shop.holds[o.ID].until.After(o.ExpiresAt.Add(time.Hour)) })
+	})
+
 	at := time.Now().UTC().Truncate(time.Millisecond)
 	if first, again := paid(t, news(o.ID, at)), paid(t, news(o.ID, at)); first != "SUCCESS" || again != "SUCCESS" {
 		t.Errorf("the sidecar was told %q and %q", first, again)

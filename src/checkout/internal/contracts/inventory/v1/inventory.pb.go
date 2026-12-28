@@ -233,6 +233,95 @@ func (x *Shortfall) GetAvailability() int32 {
 	return 0
 }
 
+type KeepRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	OrderId string                 `protobuf:"bytes,1,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
+	// When the stock is free again even if nobody releases it.
+	HoldUntil     *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=hold_until,json=holdUntil,proto3" json:"hold_until,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *KeepRequest) Reset() {
+	*x = KeepRequest{}
+	mi := &file_inventory_v1_inventory_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *KeepRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*KeepRequest) ProtoMessage() {}
+
+func (x *KeepRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_inventory_v1_inventory_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use KeepRequest.ProtoReflect.Descriptor instead.
+func (*KeepRequest) Descriptor() ([]byte, []int) {
+	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *KeepRequest) GetOrderId() string {
+	if x != nil {
+		return x.OrderId
+	}
+	return ""
+}
+
+func (x *KeepRequest) GetHoldUntil() *timestamppb.Timestamp {
+	if x != nil {
+		return x.HoldUntil
+	}
+	return nil
+}
+
+type KeepResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *KeepResponse) Reset() {
+	*x = KeepResponse{}
+	mi := &file_inventory_v1_inventory_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *KeepResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*KeepResponse) ProtoMessage() {}
+
+func (x *KeepResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_inventory_v1_inventory_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use KeepResponse.ProtoReflect.Descriptor instead.
+func (*KeepResponse) Descriptor() ([]byte, []int) {
+	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{5}
+}
+
 type ReleaseRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	OrderId       string                 `protobuf:"bytes,1,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
@@ -242,7 +331,7 @@ type ReleaseRequest struct {
 
 func (x *ReleaseRequest) Reset() {
 	*x = ReleaseRequest{}
-	mi := &file_inventory_v1_inventory_proto_msgTypes[4]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -254,7 +343,7 @@ func (x *ReleaseRequest) String() string {
 func (*ReleaseRequest) ProtoMessage() {}
 
 func (x *ReleaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inventory_v1_inventory_proto_msgTypes[4]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -267,7 +356,7 @@ func (x *ReleaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseRequest.ProtoReflect.Descriptor instead.
 func (*ReleaseRequest) Descriptor() ([]byte, []int) {
-	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{4}
+	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ReleaseRequest) GetOrderId() string {
@@ -285,7 +374,7 @@ type ReleaseResponse struct {
 
 func (x *ReleaseResponse) Reset() {
 	*x = ReleaseResponse{}
-	mi := &file_inventory_v1_inventory_proto_msgTypes[5]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -297,7 +386,7 @@ func (x *ReleaseResponse) String() string {
 func (*ReleaseResponse) ProtoMessage() {}
 
 func (x *ReleaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inventory_v1_inventory_proto_msgTypes[5]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -310,7 +399,7 @@ func (x *ReleaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseResponse.ProtoReflect.Descriptor instead.
 func (*ReleaseResponse) Descriptor() ([]byte, []int) {
-	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{5}
+	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{7}
 }
 
 type ConsumeRequest struct {
@@ -322,7 +411,7 @@ type ConsumeRequest struct {
 
 func (x *ConsumeRequest) Reset() {
 	*x = ConsumeRequest{}
-	mi := &file_inventory_v1_inventory_proto_msgTypes[6]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -334,7 +423,7 @@ func (x *ConsumeRequest) String() string {
 func (*ConsumeRequest) ProtoMessage() {}
 
 func (x *ConsumeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inventory_v1_inventory_proto_msgTypes[6]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -347,7 +436,7 @@ func (x *ConsumeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConsumeRequest.ProtoReflect.Descriptor instead.
 func (*ConsumeRequest) Descriptor() ([]byte, []int) {
-	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{6}
+	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ConsumeRequest) GetOrderId() string {
@@ -365,7 +454,7 @@ type ConsumeResponse struct {
 
 func (x *ConsumeResponse) Reset() {
 	*x = ConsumeResponse{}
-	mi := &file_inventory_v1_inventory_proto_msgTypes[7]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -377,7 +466,7 @@ func (x *ConsumeResponse) String() string {
 func (*ConsumeResponse) ProtoMessage() {}
 
 func (x *ConsumeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inventory_v1_inventory_proto_msgTypes[7]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -390,7 +479,7 @@ func (x *ConsumeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConsumeResponse.ProtoReflect.Descriptor instead.
 func (*ConsumeResponse) Descriptor() ([]byte, []int) {
-	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{7}
+	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{9}
 }
 
 type GetAvailabilityRequest struct {
@@ -403,7 +492,7 @@ type GetAvailabilityRequest struct {
 
 func (x *GetAvailabilityRequest) Reset() {
 	*x = GetAvailabilityRequest{}
-	mi := &file_inventory_v1_inventory_proto_msgTypes[8]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -415,7 +504,7 @@ func (x *GetAvailabilityRequest) String() string {
 func (*GetAvailabilityRequest) ProtoMessage() {}
 
 func (x *GetAvailabilityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inventory_v1_inventory_proto_msgTypes[8]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -428,7 +517,7 @@ func (x *GetAvailabilityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAvailabilityRequest.ProtoReflect.Descriptor instead.
 func (*GetAvailabilityRequest) Descriptor() ([]byte, []int) {
-	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{8}
+	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetAvailabilityRequest) GetProductIds() []string {
@@ -448,7 +537,7 @@ type GetAvailabilityResponse struct {
 
 func (x *GetAvailabilityResponse) Reset() {
 	*x = GetAvailabilityResponse{}
-	mi := &file_inventory_v1_inventory_proto_msgTypes[9]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -460,7 +549,7 @@ func (x *GetAvailabilityResponse) String() string {
 func (*GetAvailabilityResponse) ProtoMessage() {}
 
 func (x *GetAvailabilityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inventory_v1_inventory_proto_msgTypes[9]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -473,7 +562,7 @@ func (x *GetAvailabilityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAvailabilityResponse.ProtoReflect.Descriptor instead.
 func (*GetAvailabilityResponse) Descriptor() ([]byte, []int) {
-	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{9}
+	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GetAvailabilityResponse) GetProducts() []*ProductAvailability {
@@ -493,7 +582,7 @@ type ProductAvailability struct {
 
 func (x *ProductAvailability) Reset() {
 	*x = ProductAvailability{}
-	mi := &file_inventory_v1_inventory_proto_msgTypes[10]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -505,7 +594,7 @@ func (x *ProductAvailability) String() string {
 func (*ProductAvailability) ProtoMessage() {}
 
 func (x *ProductAvailability) ProtoReflect() protoreflect.Message {
-	mi := &file_inventory_v1_inventory_proto_msgTypes[10]
+	mi := &file_inventory_v1_inventory_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -518,7 +607,7 @@ func (x *ProductAvailability) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductAvailability.ProtoReflect.Descriptor instead.
 func (*ProductAvailability) Descriptor() ([]byte, []int) {
-	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{10}
+	return file_inventory_v1_inventory_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ProductAvailability) GetProductId() string {
@@ -556,7 +645,12 @@ const file_inventory_v1_inventory_proto_rawDesc = "" +
 	"\tShortfall\x12\x1d\n" +
 	"\n" +
 	"product_id\x18\x01 \x01(\tR\tproductId\x12\"\n" +
-	"\favailability\x18\x02 \x01(\x05R\favailability\"+\n" +
+	"\favailability\x18\x02 \x01(\x05R\favailability\"c\n" +
+	"\vKeepRequest\x12\x19\n" +
+	"\border_id\x18\x01 \x01(\tR\aorderId\x129\n" +
+	"\n" +
+	"hold_until\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tholdUntil\"\x0e\n" +
+	"\fKeepResponse\"+\n" +
 	"\x0eReleaseRequest\x12\x19\n" +
 	"\border_id\x18\x01 \x01(\tR\aorderId\"\x11\n" +
 	"\x0fReleaseResponse\"+\n" +
@@ -571,9 +665,10 @@ const file_inventory_v1_inventory_proto_rawDesc = "" +
 	"\x13ProductAvailability\x12\x1d\n" +
 	"\n" +
 	"product_id\x18\x01 \x01(\tR\tproductId\x12\"\n" +
-	"\favailability\x18\x02 \x01(\x05R\favailability2\xba\x03\n" +
+	"\favailability\x18\x02 \x01(\x05R\favailability2\x95\x04\n" +
 	"\x10InventoryService\x12b\n" +
-	"\aReserve\x12*.microcommerce.inventory.v1.ReserveRequest\x1a+.microcommerce.inventory.v1.ReserveResponse\x12b\n" +
+	"\aReserve\x12*.microcommerce.inventory.v1.ReserveRequest\x1a+.microcommerce.inventory.v1.ReserveResponse\x12Y\n" +
+	"\x04Keep\x12'.microcommerce.inventory.v1.KeepRequest\x1a(.microcommerce.inventory.v1.KeepResponse\x12b\n" +
 	"\aRelease\x12*.microcommerce.inventory.v1.ReleaseRequest\x1a+.microcommerce.inventory.v1.ReleaseResponse\x12b\n" +
 	"\aConsume\x12*.microcommerce.inventory.v1.ConsumeRequest\x1a+.microcommerce.inventory.v1.ConsumeResponse\x12z\n" +
 	"\x0fGetAvailability\x122.microcommerce.inventory.v1.GetAvailabilityRequest\x1a3.microcommerce.inventory.v1.GetAvailabilityResponseB\x91\x02\n" +
@@ -591,39 +686,44 @@ func file_inventory_v1_inventory_proto_rawDescGZIP() []byte {
 	return file_inventory_v1_inventory_proto_rawDescData
 }
 
-var file_inventory_v1_inventory_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_inventory_v1_inventory_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_inventory_v1_inventory_proto_goTypes = []any{
 	(*ReserveRequest)(nil),          // 0: microcommerce.inventory.v1.ReserveRequest
 	(*ReserveLine)(nil),             // 1: microcommerce.inventory.v1.ReserveLine
 	(*ReserveResponse)(nil),         // 2: microcommerce.inventory.v1.ReserveResponse
 	(*Shortfall)(nil),               // 3: microcommerce.inventory.v1.Shortfall
-	(*ReleaseRequest)(nil),          // 4: microcommerce.inventory.v1.ReleaseRequest
-	(*ReleaseResponse)(nil),         // 5: microcommerce.inventory.v1.ReleaseResponse
-	(*ConsumeRequest)(nil),          // 6: microcommerce.inventory.v1.ConsumeRequest
-	(*ConsumeResponse)(nil),         // 7: microcommerce.inventory.v1.ConsumeResponse
-	(*GetAvailabilityRequest)(nil),  // 8: microcommerce.inventory.v1.GetAvailabilityRequest
-	(*GetAvailabilityResponse)(nil), // 9: microcommerce.inventory.v1.GetAvailabilityResponse
-	(*ProductAvailability)(nil),     // 10: microcommerce.inventory.v1.ProductAvailability
-	(*timestamppb.Timestamp)(nil),   // 11: google.protobuf.Timestamp
+	(*KeepRequest)(nil),             // 4: microcommerce.inventory.v1.KeepRequest
+	(*KeepResponse)(nil),            // 5: microcommerce.inventory.v1.KeepResponse
+	(*ReleaseRequest)(nil),          // 6: microcommerce.inventory.v1.ReleaseRequest
+	(*ReleaseResponse)(nil),         // 7: microcommerce.inventory.v1.ReleaseResponse
+	(*ConsumeRequest)(nil),          // 8: microcommerce.inventory.v1.ConsumeRequest
+	(*ConsumeResponse)(nil),         // 9: microcommerce.inventory.v1.ConsumeResponse
+	(*GetAvailabilityRequest)(nil),  // 10: microcommerce.inventory.v1.GetAvailabilityRequest
+	(*GetAvailabilityResponse)(nil), // 11: microcommerce.inventory.v1.GetAvailabilityResponse
+	(*ProductAvailability)(nil),     // 12: microcommerce.inventory.v1.ProductAvailability
+	(*timestamppb.Timestamp)(nil),   // 13: google.protobuf.Timestamp
 }
 var file_inventory_v1_inventory_proto_depIdxs = []int32{
 	1,  // 0: microcommerce.inventory.v1.ReserveRequest.lines:type_name -> microcommerce.inventory.v1.ReserveLine
-	11, // 1: microcommerce.inventory.v1.ReserveRequest.hold_until:type_name -> google.protobuf.Timestamp
+	13, // 1: microcommerce.inventory.v1.ReserveRequest.hold_until:type_name -> google.protobuf.Timestamp
 	3,  // 2: microcommerce.inventory.v1.ReserveResponse.shortfalls:type_name -> microcommerce.inventory.v1.Shortfall
-	10, // 3: microcommerce.inventory.v1.GetAvailabilityResponse.products:type_name -> microcommerce.inventory.v1.ProductAvailability
-	0,  // 4: microcommerce.inventory.v1.InventoryService.Reserve:input_type -> microcommerce.inventory.v1.ReserveRequest
-	4,  // 5: microcommerce.inventory.v1.InventoryService.Release:input_type -> microcommerce.inventory.v1.ReleaseRequest
-	6,  // 6: microcommerce.inventory.v1.InventoryService.Consume:input_type -> microcommerce.inventory.v1.ConsumeRequest
-	8,  // 7: microcommerce.inventory.v1.InventoryService.GetAvailability:input_type -> microcommerce.inventory.v1.GetAvailabilityRequest
-	2,  // 8: microcommerce.inventory.v1.InventoryService.Reserve:output_type -> microcommerce.inventory.v1.ReserveResponse
-	5,  // 9: microcommerce.inventory.v1.InventoryService.Release:output_type -> microcommerce.inventory.v1.ReleaseResponse
-	7,  // 10: microcommerce.inventory.v1.InventoryService.Consume:output_type -> microcommerce.inventory.v1.ConsumeResponse
-	9,  // 11: microcommerce.inventory.v1.InventoryService.GetAvailability:output_type -> microcommerce.inventory.v1.GetAvailabilityResponse
-	8,  // [8:12] is the sub-list for method output_type
-	4,  // [4:8] is the sub-list for method input_type
-	4,  // [4:4] is the sub-list for extension type_name
-	4,  // [4:4] is the sub-list for extension extendee
-	0,  // [0:4] is the sub-list for field type_name
+	13, // 3: microcommerce.inventory.v1.KeepRequest.hold_until:type_name -> google.protobuf.Timestamp
+	12, // 4: microcommerce.inventory.v1.GetAvailabilityResponse.products:type_name -> microcommerce.inventory.v1.ProductAvailability
+	0,  // 5: microcommerce.inventory.v1.InventoryService.Reserve:input_type -> microcommerce.inventory.v1.ReserveRequest
+	4,  // 6: microcommerce.inventory.v1.InventoryService.Keep:input_type -> microcommerce.inventory.v1.KeepRequest
+	6,  // 7: microcommerce.inventory.v1.InventoryService.Release:input_type -> microcommerce.inventory.v1.ReleaseRequest
+	8,  // 8: microcommerce.inventory.v1.InventoryService.Consume:input_type -> microcommerce.inventory.v1.ConsumeRequest
+	10, // 9: microcommerce.inventory.v1.InventoryService.GetAvailability:input_type -> microcommerce.inventory.v1.GetAvailabilityRequest
+	2,  // 10: microcommerce.inventory.v1.InventoryService.Reserve:output_type -> microcommerce.inventory.v1.ReserveResponse
+	5,  // 11: microcommerce.inventory.v1.InventoryService.Keep:output_type -> microcommerce.inventory.v1.KeepResponse
+	7,  // 12: microcommerce.inventory.v1.InventoryService.Release:output_type -> microcommerce.inventory.v1.ReleaseResponse
+	9,  // 13: microcommerce.inventory.v1.InventoryService.Consume:output_type -> microcommerce.inventory.v1.ConsumeResponse
+	11, // 14: microcommerce.inventory.v1.InventoryService.GetAvailability:output_type -> microcommerce.inventory.v1.GetAvailabilityResponse
+	10, // [10:15] is the sub-list for method output_type
+	5,  // [5:10] is the sub-list for method input_type
+	5,  // [5:5] is the sub-list for extension type_name
+	5,  // [5:5] is the sub-list for extension extendee
+	0,  // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_inventory_v1_inventory_proto_init() }
@@ -637,7 +737,7 @@ func file_inventory_v1_inventory_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_inventory_v1_inventory_proto_rawDesc), len(file_inventory_v1_inventory_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

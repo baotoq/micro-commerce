@@ -20,6 +20,7 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	InventoryService_Reserve_FullMethodName         = "/microcommerce.inventory.v1.InventoryService/Reserve"
+	InventoryService_Keep_FullMethodName            = "/microcommerce.inventory.v1.InventoryService/Keep"
 	InventoryService_Release_FullMethodName         = "/microcommerce.inventory.v1.InventoryService/Release"
 	InventoryService_Consume_FullMethodName         = "/microcommerce.inventory.v1.InventoryService/Consume"
 	InventoryService_GetAvailability_FullMethodName = "/microcommerce.inventory.v1.InventoryService/GetAvailability"
@@ -34,6 +35,8 @@ const (
 type InventoryServiceClient interface {
 	// Holds the stock for every line of an Order, or for none.
 	Reserve(ctx context.Context, in *ReserveRequest, opts ...grpc.CallOption) (*ReserveResponse, error)
+	// Holds what the Order still holds for longer. It never shortens a hold, and brings back nothing that was released.
+	Keep(ctx context.Context, in *KeepRequest, opts ...grpc.CallOption) (*KeepResponse, error)
 	// Frees what the Order still holds. An Order that holds nothing is fine too.
 	Release(ctx context.Context, in *ReleaseRequest, opts ...grpc.CallOption) (*ReleaseResponse, error)
 	// The Order was paid: takes what it holds out of stock. What was released before stays released.
@@ -54,6 +57,16 @@ func (c *inventoryServiceClient) Reserve(ctx context.Context, in *ReserveRequest
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ReserveResponse)
 	err := c.cc.Invoke(ctx, InventoryService_Reserve_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *inventoryServiceClient) Keep(ctx context.Context, in *KeepRequest, opts ...grpc.CallOption) (*KeepResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(KeepResponse)
+	err := c.cc.Invoke(ctx, InventoryService_Keep_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -99,6 +112,8 @@ func (c *inventoryServiceClient) GetAvailability(ctx context.Context, in *GetAva
 type InventoryServiceServer interface {
 	// Holds the stock for every line of an Order, or for none.
 	Reserve(context.Context, *ReserveRequest) (*ReserveResponse, error)
+	// Holds what the Order still holds for longer. It never shortens a hold, and brings back nothing that was released.
+	Keep(context.Context, *KeepRequest) (*KeepResponse, error)
 	// Frees what the Order still holds. An Order that holds nothing is fine too.
 	Release(context.Context, *ReleaseRequest) (*ReleaseResponse, error)
 	// The Order was paid: takes what it holds out of stock. What was released before stays released.
@@ -117,6 +132,9 @@ type UnimplementedInventoryServiceServer struct{}
 
 func (UnimplementedInventoryServiceServer) Reserve(context.Context, *ReserveRequest) (*ReserveResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Reserve not implemented")
+}
+func (UnimplementedInventoryServiceServer) Keep(context.Context, *KeepRequest) (*KeepResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Keep not implemented")
 }
 func (UnimplementedInventoryServiceServer) Release(context.Context, *ReleaseRequest) (*ReleaseResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Release not implemented")
@@ -162,6 +180,24 @@ func _InventoryService_Reserve_Handler(srv interface{}, ctx context.Context, dec
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(InventoryServiceServer).Reserve(ctx, req.(*ReserveRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _InventoryService_Keep_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(KeepRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(InventoryServiceServer).Keep(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: InventoryService_Keep_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(InventoryServiceServer).Keep(ctx, req.(*KeepRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -230,6 +266,10 @@ var InventoryService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Reserve",
 			Handler:    _InventoryService_Reserve_Handler,
+		},
+		{
+			MethodName: "Keep",
+			Handler:    _InventoryService_Keep_Handler,
 		},
 		{
 			MethodName: "Release",

@@ -52,6 +52,7 @@ type fakeShop struct {
 type hold struct {
 	lines []*inventory.ReserveLine
 	state string
+	until time.Time
 }
 
 type money struct {
@@ -148,7 +149,7 @@ func (s *fakeShop) Reserve(_ context.Context, r *inventory.ReserveRequest) (*inv
 		}
 	}
 	if len(response.Shortfalls) == 0 {
-		s.holds[r.OrderId] = &hold{lines: r.Lines, state: "held"}
+		s.holds[r.OrderId] = &hold{lines: r.Lines, state: "held", until: r.HoldUntil.AsTime()}
 	}
 	return response, nil
 }
@@ -163,6 +164,13 @@ func (s *fakeShop) available(product string) int32 {
 		}
 	}
 	return left
+}
+
+func (s *fakeShop) Keep(_ context.Context, r *inventory.KeepRequest) (*inventory.KeepResponse, error) {
+	if h := s.holds[r.OrderId]; h != nil && h.state == "held" {
+		h.until = r.HoldUntil.AsTime()
+	}
+	return &inventory.KeepResponse{}, nil
 }
 
 func (s *fakeShop) Release(_ context.Context, r *inventory.ReleaseRequest) (*inventory.ReleaseResponse, error) {

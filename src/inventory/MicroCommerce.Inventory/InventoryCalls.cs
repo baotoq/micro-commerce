@@ -29,6 +29,13 @@ public sealed class InventoryCalls(StockReservations reservations, StockLevels l
         return response;
     }
 
+    public override async Task<KeepResponse> Keep(KeepRequest request, ServerCallContext context)
+    {
+        if (request.HoldUntil is null) throw GrpcRequests.Invalid("hold_until is required.");
+        await reservations.KeepAsync(OrderOf(request.OrderId), request.HoldUntil.ToDateTimeOffset(), context.CancellationToken);
+        return new KeepResponse();
+    }
+
     public override async Task<ReleaseResponse> Release(ReleaseRequest request, ServerCallContext context)
     {
         await reservations.ReleaseAsync(OrderOf(request.OrderId), context.CancellationToken);

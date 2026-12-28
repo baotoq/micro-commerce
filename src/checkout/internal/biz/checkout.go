@@ -46,6 +46,8 @@ type (
 	Stock interface {
 		// Reserve holds every line or none, and returns those that fell short.
 		Reserve(ctx context.Context, o Order, until time.Time) ([]Shortfall, error)
+		// Keep holds what was reserved for longer.
+		Keep(ctx context.Context, order uuid.UUID, until time.Time) error
 		Release(ctx context.Context, order uuid.UUID) error
 		Consume(ctx context.Context, order uuid.UUID) error
 	}

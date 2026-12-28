@@ -29,8 +29,10 @@ const (
 	reminderLead = 5 * time.Minute
 	// closeLimit is how long Payment may be away when the payment window closes. The stock is held for longer than that.
 	closeLimit = time.Minute
-	// longestPause is between two tries of a step, however long a service was away. Temporal's own grows to 100 seconds, and
-	// stock whose hold ran out meanwhile could be sold again in that time.
+	// keepFor is how long after the payment window the stock stays held if this workflow can't end that, because Checkout or
+	// Inventory is away. The hold that placing the Order takes is short, because then nothing else would end it.
+	keepFor = 24 * time.Hour
+	// longestPause is between two tries of a step, however long a service was away. Temporal's own grows to 100 seconds.
 	longestPause = 10 * time.Second
 	// saveLimit is by when the request that placed the Order has saved it and emptied the Cart, if all is well.
 	saveLimit = 15 * time.Second
@@ -72,6 +74,10 @@ func SeeThrough(ctx workflow.Context, order Placed) error {
 	workflow.Go(ctx, func(ctx workflow.Context) {
 		remind(ctx, order, func() bool { return paid || abandoned })
 	})
+	// Workflows that began before this step existed go on without it.
+	if workflow.GetVersion(ctx, "keep-stock", workflow.DefaultVersion, 1) == 1 {
+		workflow.ExecuteActivity(step, a.KeepStock, order.Order, order.ExpiresAt.Add(keepFor))
+	}
 	emptied := workflow.NewBufferedChannel(ctx, 1)
 	workflow.Go(ctx, func(ctx workflow.Context) {
 		emptyCart(ctx, order)
@@ -247,6 +253,11 @@ func (a *activities) ClosePayment(ctx context.Context, order uuid.UUID) error {
 
 func (a *activities) Cancel(ctx context.Context, order uuid.UUID) (bool, error) {
 	return a.checkout.Cancel(ctx, order)
+}
+
+// KeepStock can come after the stock was released or sold. Then it changes nothing.
+func (a *activities) KeepStock(ctx context.Context, order uuid.UUID, until time.Time) error {
+	return a.checkout.Stock.Keep(ctx, order, until)
 }
 
 func (a *activities) ReleaseStock(ctx context.Context, order uuid.UUID) error {

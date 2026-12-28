@@ -100,8 +100,10 @@ public class CrashTests(AppHostFixture fixture)
         await fixture.CrashAsync("checkout", Ct);
 
         await purchase.EventuallyAsync("Payment has the money", Soon, async () => (await purchase.PaymentAsync()).PaidAt is not null);
-        var left = purchase.Placed.ExpiresAt - DateTimeOffset.UtcNow;
-        if (left > TimeSpan.Zero) await Task.Delay(left, Ct);
+        var left = purchase.Placed.ExpiresAt + AppHostFixture.ReservationGrace - DateTimeOffset.UtcNow;
+        await Task.Delay(left + TimeSpan.FromSeconds(1), Ct);
+        // Nobody else can buy the paid unit, however long Checkout is away.
+        (await purchase.StockAsync()).ShouldBe(new(Stock: 3, Reserved: 1));
         await fixture.BringBackAsync("checkout", Ct);
 
         await purchase.BecomesAsync("Paid", Soon);
