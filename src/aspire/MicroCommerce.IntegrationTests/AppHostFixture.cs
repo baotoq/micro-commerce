@@ -18,6 +18,9 @@ public class AppHostFixture : IAsyncLifetime
     /// <summary>Long enough for a service to crash and come back within it, and short enough to wait for its end.</summary>
     public static readonly TimeSpan PaymentWindow = TimeSpan.FromSeconds(30);
 
+    /// <summary>How long after the payment window the stock stays held if Checkout's saga never took over.</summary>
+    public static readonly TimeSpan ReservationGrace = TimeSpan.FromSeconds(2);
+
     private string _originalWorkingDirectory = null!;
 
     public DistributedApplication App { get; private set; } = null!;
@@ -50,7 +53,8 @@ public class AppHostFixture : IAsyncLifetime
             cts.Token);
 
         builder.CreateResourceBuilder((IResourceWithEnvironment)builder.Resources.Single(r => r.Name == "checkout"))
-            .WithEnvironment("PAYMENT_WINDOW", PaymentWindow.TotalSeconds + "s");
+            .WithEnvironment("PAYMENT_WINDOW", PaymentWindow.TotalSeconds + "s")
+            .WithEnvironment("RESERVATION_GRACE", ReservationGrace.TotalSeconds + "s");
 
         builder.Services.AddLogging(logging =>
         {

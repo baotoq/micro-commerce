@@ -39,6 +39,8 @@ type shop struct {
 	// away is until when a call fails, from the start.
 	away   map[string]time.Duration
 	paidAt *time.Time
+	// keptUntil is how long the stock is held, from the start.
+	keptUntil time.Duration
 }
 
 func (s *shop) call(name string) error {
@@ -65,6 +67,17 @@ func (s *shop) RemovePurchase(context.Context, biz.Order) error { return s.call(
 
 func (s *shop) Reserve(context.Context, biz.Order, time.Time) ([]biz.Shortfall, error) {
 	return nil, nil
+}
+
+// Keep isn't among the calls, because it is made at the same time as others.
+func (s *shop) Keep(_ context.Context, _ uuid.UUID, until time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.now().Sub(s.start) < s.away["keep"] {
+		return errAway
+	}
+	s.keptUntil = until.Sub(s.start)
+	return nil
 }
 
 func (s *shop) Release(context.Context, uuid.UUID) error { return s.call("release") }
@@ -221,6 +234,15 @@ func TestAPaidOrderWaitsForInventoryTheBrokerAndCart(t *testing.T) {
 	})
 
 	want(t, s, "open payment", "consume", "order-paid", "empty cart")
+}
+
+// The last unit of a Paid Order must not be sold again while Inventory or Checkout is away.
+func TestTheStockIsKeptUntilTheOrderIsSettled(t *testing.T) {
+	s := seeThrough(t, func(s *shop, _ *testsuite.TestWorkflowEnvironment) { s.away["keep"] = 5 * time.Second })
+
+	if s.keptUntil != window+keepFor {
+		t.Errorf("it is kept for %s", s.keptUntil)
+	}
 }
 
 // Once Inventory is back, the units must leave stock before somebody else can buy them.

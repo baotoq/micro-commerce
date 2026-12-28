@@ -18,8 +18,8 @@ It is apart from Cart because the two share nothing: a Cart is a wish, and a Res
 - **FR-002**: Reserving MUST hold every line of an Order or none, and name each line that is short.
 - **FR-003**: No unit MUST ever be promised twice, whatever happens at the same moment.
 - **FR-004**: Reserving, releasing and consuming MUST be repeatable per Order without a further effect.
-- **FR-005**: A Reservation MUST end by itself 5 minutes after the payment window if nobody ends it. A payment made in time still
-  consumes it.
+- **FR-005**: A Reservation MUST end by itself if nobody ends it: 5 minutes after the payment window, or a day after it once
+  Checkout's saga has taken over. A payment made in time still consumes it.
 - **FR-006**: A released Reservation MUST NOT be consumed, and a consumed one MUST NOT be released.
 - **FR-007**: Only an Admin MAY change stock, and only against the version they read, so a sale in between isn't undone. Checkout reserves, releases and consumes with gRPC.
 - **FR-008**: 200 Buyers racing for 10 units MUST end with exactly 10 sold.

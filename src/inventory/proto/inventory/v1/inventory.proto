@@ -12,6 +12,9 @@ service InventoryService {
   // Holds the stock for every line of an Order, or for none.
   rpc Reserve(ReserveRequest) returns (ReserveResponse);
 
+  // Holds what the Order still holds for longer. It never shortens a hold, and brings back nothing that was released.
+  rpc Keep(KeepRequest) returns (KeepResponse);
+
   // Frees what the Order still holds. An Order that holds nothing is fine too.
   rpc Release(ReleaseRequest) returns (ReleaseResponse);
 
@@ -44,6 +47,14 @@ message Shortfall {
   // How many can still be bought.
   int32 availability = 2;
 }
+
+message KeepRequest {
+  string order_id = 1;
+  // When the stock is free again even if nobody releases it.
+  google.protobuf.Timestamp hold_until = 2;
+}
+
+message KeepResponse {}
 
 message ReleaseRequest {
   string order_id = 1;

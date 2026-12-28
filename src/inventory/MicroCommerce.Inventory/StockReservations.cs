@@ -66,6 +66,14 @@ public sealed class StockReservations(InventoryDbContext db, TimeProvider timePr
             .ToList();
     }
 
+    /// <summary>
+    /// Moves the deadline of whatever the Order still holds to <paramref name="holdUntil"/>, unless it is later already. One
+    /// statement, so that it can't undo a release or a sale at the same moment.
+    /// </summary>
+    public Task KeepAsync(OrderId orderId, DateTimeOffset holdUntil, CancellationToken ct) => db.Reservations
+        .Where(r => r.OrderId == orderId && r.State == ReservationState.Reserved && r.HoldUntil < holdUntil)
+        .ExecuteUpdateAsync(set => set.SetProperty(r => r.HoldUntil, holdUntil), ct);
+
     /// <summary>Frees whatever the Order still holds.</summary>
     public async Task ReleaseAsync(OrderId orderId, CancellationToken ct)
     {
