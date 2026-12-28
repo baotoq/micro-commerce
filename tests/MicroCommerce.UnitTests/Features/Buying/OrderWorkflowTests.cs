@@ -16,7 +16,7 @@ public class OrderWorkflowTests
     [Fact]
     public async Task Reminds_the_buyer_then_cancels_and_releases_when_the_payment_window_ends()
     {
-        var (calls, started) = await RunAsync(Window, _ => Task.CompletedTask);
+        var (calls, started) = await RunAsync(Window, (_, _) => Task.CompletedTask);
 
         calls.Select(c => c.Name).ShouldBe(["OpenPayment", "AnnouncePaymentDue", "ClosePayment", "CancelOrder", "ReleaseReservations", "AnnounceOrderCancelled"]);
         (calls[1].At - started).ShouldBeInRange(TimeSpan.FromMinutes(10) - TimeSpan.FromSeconds(5), TimeSpan.FromMinutes(11));
@@ -26,7 +26,7 @@ public class OrderWorkflowTests
     [Fact]
     public async Task A_payment_window_shorter_than_the_reminder_has_none()
     {
-        var (calls, _) = await RunAsync(OrderWorkflow.ReminderLead, _ => Task.CompletedTask);
+        var (calls, _) = await RunAsync(OrderWorkflow.ReminderLead, (_, _) => Task.CompletedTask);
 
         calls.Select(c => c.Name).ShouldBe(["OpenPayment", "ClosePayment", "CancelOrder", "ReleaseReservations", "AnnounceOrderCancelled"]);
     }
@@ -35,7 +35,7 @@ public class OrderWorkflowTests
     [Fact]
     public async Task A_reminder_that_fails_does_not_delay_the_cancellation()
     {
-        var (calls, started) = await RunAsync(Window, _ => Task.CompletedTask, reminderFails: true);
+        var (calls, started) = await RunAsync(Window, (_, _) => Task.CompletedTask, reminderFails: true);
 
         var cancellation = calls.Single(c => c.Name == "CancelOrder");
         (cancellation.At - started).ShouldBeInRange(Window - TimeSpan.FromSeconds(5), Window + TimeSpan.FromMinutes(1));
@@ -44,16 +44,33 @@ public class OrderWorkflowTests
     [Fact]
     public async Task The_signal_ends_the_wait_early()
     {
-        var (calls, started) = await RunAsync(Window, handle => handle.SignalAsync(wf => wf.PaymentWindowElapsedAsync()));
+        var (calls, started) = await RunAsync(Window, async (handle, opened) =>
+        {
+            await opened;
+            await handle.SignalAsync(wf => wf.PaymentWindowElapsedAsync());
+        });
 
         calls.Select(c => c.Name).ShouldBe(["OpenPayment", "ClosePayment", "CancelOrder", "ReleaseReservations", "AnnounceOrderCancelled"]);
         (calls[1].At - started).ShouldBeLessThan(TimeSpan.FromMinutes(5));
     }
 
+    // Opened after it was closed, a Cancelled Order could be paid.
+    [Fact]
+    public async Task An_opening_that_is_under_way_finishes_before_the_payment_closes()
+    {
+        var (calls, _) = await RunAsync(Window, async (handle, _) =>
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(200));
+            await handle.SignalAsync(wf => wf.PaymentWindowElapsedAsync());
+        }, openingTakes: TimeSpan.FromSeconds(1));
+
+        calls.Select(c => c.Name).ShouldBe(["OpenPayment", "ClosePayment", "CancelOrder", "ReleaseReservations", "AnnounceOrderCancelled"]);
+    }
+
     [Fact]
     public async Task A_deadline_already_past_cancels_at_once()
     {
-        var (calls, started) = await RunAsync(TimeSpan.FromMinutes(-1), _ => Task.CompletedTask);
+        var (calls, started) = await RunAsync(TimeSpan.FromMinutes(-1), (_, _) => Task.CompletedTask);
 
         calls.Select(c => c.Name).ShouldBe(["ClosePayment", "CancelOrder", "ReleaseReservations", "AnnounceOrderCancelled"]);
         (calls[0].At - started).ShouldBeLessThan(TimeSpan.FromMinutes(1));
@@ -62,7 +79,11 @@ public class OrderWorkflowTests
     [Fact]
     public async Task A_payment_ends_the_wait_and_consumes_the_stock()
     {
-        var (calls, started) = await RunAsync(Window, handle => handle.SignalAsync(wf => wf.PaidAsync()));
+        var (calls, started) = await RunAsync(Window, async (handle, opened) =>
+        {
+            await opened;
+            await handle.SignalAsync(wf => wf.PaidAsync());
+        });
 
         calls.Select(c => c.Name).ShouldBe(["OpenPayment", "ConsumeReservations", "AnnounceOrderPaid"]);
         (calls[1].At - started).ShouldBeLessThan(TimeSpan.FromMinutes(5));
@@ -71,7 +92,7 @@ public class OrderWorkflowTests
     [Fact]
     public async Task A_payment_whose_signal_was_lost_is_found_when_the_window_ends()
     {
-        var (calls, _) = await RunAsync(Window, _ => Task.CompletedTask, paid: true);
+        var (calls, _) = await RunAsync(Window, (_, _) => Task.CompletedTask, paid: true);
 
         calls.Select(c => c.Name).ShouldBe(["OpenPayment", "AnnouncePaymentDue", "ClosePayment", "CancelOrder", "ConsumeReservations", "AnnounceOrderPaid"]);
     }
@@ -80,7 +101,7 @@ public class OrderWorkflowTests
     [Fact]
     public async Task A_payment_service_that_is_away_does_not_keep_the_stock()
     {
-        var (calls, started) = await RunAsync(Window, _ => Task.CompletedTask, paymentAway: true);
+        var (calls, started) = await RunAsync(Window, (_, _) => Task.CompletedTask, paymentAway: true);
 
         calls.Count(c => c.Name == "OpenPayment").ShouldBeGreaterThan(10);
         calls.Count(c => c.Name == "ClosePayment").ShouldBeGreaterThan(1);
@@ -89,10 +110,11 @@ public class OrderWorkflowTests
     }
 
     private static async Task<(IReadOnlyList<(string Name, DateTime At)> Calls, DateTime Started)> RunAsync(
-        TimeSpan window, Func<WorkflowHandle<OrderWorkflow>, Task> act, bool paid = false, bool reminderFails = false, bool paymentAway = false)
+        TimeSpan window, Func<WorkflowHandle<OrderWorkflow>, Task, Task> act, bool paid = false, bool reminderFails = false, bool paymentAway = false,
+        TimeSpan openingTakes = default)
     {
         await using var env = await WorkflowEnvironment.StartTimeSkippingAsync();
-        var activities = new RecordingActivities(paid, reminderFails, paymentAway);
+        var activities = new RecordingActivities(paid, reminderFails, paymentAway, openingTakes);
         var id = OrderId.New();
         var started = await env.GetCurrentTimeAsync();
 
@@ -104,7 +126,7 @@ public class OrderWorkflowTests
             var handle = await env.Client.StartWorkflowAsync(
                 (OrderWorkflow wf) => wf.RunAsync(new PlacedOrder(id.Value, Guid.NewGuid(), 1_000, new DateTimeOffset(DateTime.SpecifyKind(started, DateTimeKind.Utc)) + window)),
                 new WorkflowOptions(OrderWorkflow.WorkflowId(id), worker.Options.TaskQueue!));
-            await act(handle);
+            await act(handle, activities.Opened);
             await handle.GetResultAsync();
         }, TestContext.Current.CancellationToken);
 
@@ -112,14 +134,23 @@ public class OrderWorkflowTests
         return (activities.Recorded().Select(c => (c.Name, c.At)).ToList(), started);
     }
 
-    private sealed class RecordingActivities(bool paid, bool reminderFails, bool paymentAway)
+    private sealed class RecordingActivities(bool paid, bool reminderFails, bool paymentAway, TimeSpan openingTakes)
     {
+        private readonly TaskCompletionSource _opened = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         private readonly ConcurrentQueue<(string Name, Guid Id, DateTime At)> _calls = new();
 
         public IReadOnlyList<(string Name, Guid Id, DateTime At)> Recorded() => [.. _calls];
 
+        public Task Opened => _opened.Task;
+
         [Activity("OpenPayment")]
-        public Task OpenAsync(PlacedOrder order) => ReachPayment("OpenPayment", order.OrderId);
+        public async Task OpenAsync(PlacedOrder order)
+        {
+            await Task.Delay(openingTakes);
+            await ReachPayment("OpenPayment", order.OrderId);
+            _opened.TrySetResult();
+        }
 
         [Activity("ClosePayment")]
         public Task CloseAsync(Guid id) => ReachPayment("ClosePayment", id);
