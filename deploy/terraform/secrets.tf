@@ -26,7 +26,6 @@ locals {
     dev = {
       api-secrets = {
         ConnectionStrings__micro_commerce_db = "Host=postgres.infra;Port=5432;Username=postgres;Password=${local.password.postgres};Database=micro-commerce-db"
-        Payments__ConfirmationKey            = local.password.payment
       }
       notifications-secrets = {
         APP_API_TOKEN          = local.password.dapr
@@ -49,7 +48,7 @@ locals {
 }
 
 resource "random_password" "generated" {
-  for_each = toset(["postgres", "redis", "storage", "keycloak", "buyer", "admin", "dapr", "payment", "notifications"])
+  for_each = toset(["postgres", "redis", "storage", "keycloak", "buyer", "admin", "dapr", "notifications"])
 
   # 64 letters and digits are also valid base64, which the storage account key must be.
   length  = each.key == "storage" ? 64 : 24

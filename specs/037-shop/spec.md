@@ -46,7 +46,7 @@ Checkout runs it as a saga on Temporal. Each step can be repeated without harm.
 | 1. Read the Cart and the current prices | Cart, Catalog | No Order. A changed total is shown to the Buyer first |
 | 2. Hold the stock, all or nothing | Inventory | No Order; the Buyer sees which Product is short |
 | 3. Save the Order as Awaiting Payment and empty the Cart | Cart | Release the stock |
-| 4. Wait up to 15 minutes for the payment | Payment | Cancel the Order and release the stock |
+| 4. Open the payment, wait up to 15 minutes for it, then close it | Payment | Cancel the Order and release the stock |
 | 5. Payment succeeded: from here on, only forward | | |
 | 6. Take the held units out of stock, mark the Order Paid | Inventory | Repeat until it works |
 | 7. Tell the Buyer | Notifications, by event | Repeat; the Order is not affected |

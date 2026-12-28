@@ -11,7 +11,7 @@ vi.mock('react-oidc-context', () => ({ useAuth: vi.fn() }))
 const paid: Order = {
   id: 'o1', status: 'Paid', placedAt: '2026-12-27T09:00:00Z', expiresAt: '2026-12-27T09:15:00Z', paidAt: '2026-12-27T09:02:00Z', deliveredAt: null,
   deliveryAddress: { recipientName: 'Bea', phone: '0901234567', street: '12 Lê Lợi', ward: 'Bến Thành', province: 'Hà Nội' },
-  itemsTotal: 240_000, shippingFee: 30_000, total: 270_000, lines: [{ productId: 'p1', productName: 'Mug', unitPrice: 120_000, quantity: 2 }], attempts: [], refunds: [],
+  itemsTotal: 240_000, shippingFee: 30_000, total: 270_000, lines: [{ productId: 'p1', productName: 'Mug', unitPrice: 120_000, quantity: 2 }],
 }
 
 const calls: string[] = []

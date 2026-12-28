@@ -18,9 +18,9 @@ public class OrderWorkflowTests
     {
         var (calls, started) = await RunAsync(Window, _ => Task.CompletedTask);
 
-        calls.Select(c => c.Name).ShouldBe(["AnnouncePaymentDue", "CancelOrder", "ReleaseReservations", "AnnounceOrderCancelled"]);
-        (calls[0].At - started).ShouldBeInRange(TimeSpan.FromMinutes(10) - TimeSpan.FromSeconds(5), TimeSpan.FromMinutes(11));
-        (calls[1].At - started).ShouldBeGreaterThanOrEqualTo(Window - TimeSpan.FromSeconds(5));
+        calls.Select(c => c.Name).ShouldBe(["OpenPayment", "AnnouncePaymentDue", "ClosePayment", "CancelOrder", "ReleaseReservations", "AnnounceOrderCancelled"]);
+        (calls[1].At - started).ShouldBeInRange(TimeSpan.FromMinutes(10) - TimeSpan.FromSeconds(5), TimeSpan.FromMinutes(11));
+        (calls[2].At - started).ShouldBeGreaterThanOrEqualTo(Window - TimeSpan.FromSeconds(5));
     }
 
     [Fact]
@@ -28,7 +28,7 @@ public class OrderWorkflowTests
     {
         var (calls, _) = await RunAsync(OrderWorkflow.ReminderLead, _ => Task.CompletedTask);
 
-        calls.Select(c => c.Name).ShouldBe(["CancelOrder", "ReleaseReservations", "AnnounceOrderCancelled"]);
+        calls.Select(c => c.Name).ShouldBe(["OpenPayment", "ClosePayment", "CancelOrder", "ReleaseReservations", "AnnounceOrderCancelled"]);
     }
 
     // 019 FR-006: a message broker that is away doesn't keep the stock from the next Buyer.
@@ -46,8 +46,8 @@ public class OrderWorkflowTests
     {
         var (calls, started) = await RunAsync(Window, handle => handle.SignalAsync(wf => wf.PaymentWindowElapsedAsync()));
 
-        calls.Select(c => c.Name).ShouldBe(["CancelOrder", "ReleaseReservations", "AnnounceOrderCancelled"]);
-        (calls[0].At - started).ShouldBeLessThan(TimeSpan.FromMinutes(5));
+        calls.Select(c => c.Name).ShouldBe(["OpenPayment", "ClosePayment", "CancelOrder", "ReleaseReservations", "AnnounceOrderCancelled"]);
+        (calls[1].At - started).ShouldBeLessThan(TimeSpan.FromMinutes(5));
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public class OrderWorkflowTests
     {
         var (calls, started) = await RunAsync(TimeSpan.FromMinutes(-1), _ => Task.CompletedTask);
 
-        calls.Count.ShouldBe(3);
+        calls.Select(c => c.Name).ShouldBe(["ClosePayment", "CancelOrder", "ReleaseReservations", "AnnounceOrderCancelled"]);
         (calls[0].At - started).ShouldBeLessThan(TimeSpan.FromMinutes(1));
     }
 
@@ -64,8 +64,8 @@ public class OrderWorkflowTests
     {
         var (calls, started) = await RunAsync(Window, handle => handle.SignalAsync(wf => wf.PaidAsync()));
 
-        calls.Select(c => c.Name).ShouldBe(["ConsumeReservations", "AnnounceOrderPaid"]);
-        (calls[0].At - started).ShouldBeLessThan(TimeSpan.FromMinutes(5));
+        calls.Select(c => c.Name).ShouldBe(["OpenPayment", "ConsumeReservations", "AnnounceOrderPaid"]);
+        (calls[1].At - started).ShouldBeLessThan(TimeSpan.FromMinutes(5));
     }
 
     [Fact]
@@ -73,14 +73,26 @@ public class OrderWorkflowTests
     {
         var (calls, _) = await RunAsync(Window, _ => Task.CompletedTask, paid: true);
 
-        calls.Select(c => c.Name).ShouldBe(["AnnouncePaymentDue", "CancelOrder", "ConsumeReservations", "AnnounceOrderPaid"]);
+        calls.Select(c => c.Name).ShouldBe(["OpenPayment", "AnnouncePaymentDue", "ClosePayment", "CancelOrder", "ConsumeReservations", "AnnounceOrderPaid"]);
+    }
+
+    // The stock comes back even if Payment stays away: soon after the window, not hours later.
+    [Fact]
+    public async Task A_payment_service_that_is_away_does_not_keep_the_stock()
+    {
+        var (calls, started) = await RunAsync(Window, _ => Task.CompletedTask, paymentAway: true);
+
+        calls.Count(c => c.Name == "OpenPayment").ShouldBeGreaterThan(10);
+        calls.Count(c => c.Name == "ClosePayment").ShouldBeGreaterThan(1);
+        var cancellation = calls.Single(c => c.Name == "CancelOrder");
+        (cancellation.At - started).ShouldBeInRange(Window, Window + OrderWorkflow.CloseLimit + TimeSpan.FromMinutes(1));
     }
 
     private static async Task<(IReadOnlyList<(string Name, DateTime At)> Calls, DateTime Started)> RunAsync(
-        TimeSpan window, Func<WorkflowHandle<OrderWorkflow>, Task> act, bool paid = false, bool reminderFails = false)
+        TimeSpan window, Func<WorkflowHandle<OrderWorkflow>, Task> act, bool paid = false, bool reminderFails = false, bool paymentAway = false)
     {
         await using var env = await WorkflowEnvironment.StartTimeSkippingAsync();
-        var activities = new RecordingActivities(paid, reminderFails);
+        var activities = new RecordingActivities(paid, reminderFails, paymentAway);
         var id = OrderId.New();
         var started = await env.GetCurrentTimeAsync();
 
@@ -90,7 +102,7 @@ public class OrderWorkflowTests
         await worker.ExecuteAsync(async () =>
         {
             var handle = await env.Client.StartWorkflowAsync(
-                (OrderWorkflow wf) => wf.RunAsync(id.Value, new DateTimeOffset(DateTime.SpecifyKind(started, DateTimeKind.Utc)) + window),
+                (OrderWorkflow wf) => wf.RunAsync(new PlacedOrder(id.Value, Guid.NewGuid(), 1_000, new DateTimeOffset(DateTime.SpecifyKind(started, DateTimeKind.Utc)) + window)),
                 new WorkflowOptions(OrderWorkflow.WorkflowId(id), worker.Options.TaskQueue!));
             await act(handle);
             await handle.GetResultAsync();
@@ -100,11 +112,17 @@ public class OrderWorkflowTests
         return (activities.Recorded().Select(c => (c.Name, c.At)).ToList(), started);
     }
 
-    private sealed class RecordingActivities(bool paid, bool reminderFails)
+    private sealed class RecordingActivities(bool paid, bool reminderFails, bool paymentAway)
     {
         private readonly ConcurrentQueue<(string Name, Guid Id, DateTime At)> _calls = new();
 
         public IReadOnlyList<(string Name, Guid Id, DateTime At)> Recorded() => [.. _calls];
+
+        [Activity("OpenPayment")]
+        public Task OpenAsync(PlacedOrder order) => ReachPayment("OpenPayment", order.OrderId);
+
+        [Activity("ClosePayment")]
+        public Task CloseAsync(Guid id) => ReachPayment("ClosePayment", id);
 
         [Activity("CancelOrder")]
         public async Task<bool> CancelAsync(Guid id)
@@ -131,6 +149,12 @@ public class OrderWorkflowTests
 
         [Activity("AnnounceOrderCancelled")]
         public Task AnnounceCancelledAsync(Guid id) => Record("AnnounceOrderCancelled", id);
+
+        private async Task ReachPayment(string name, Guid id)
+        {
+            await Record(name, id);
+            if (paymentAway) throw new InvalidOperationException("Payment is away");
+        }
 
         private Task Record(string name, Guid id)
         {

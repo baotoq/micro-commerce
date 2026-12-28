@@ -50,7 +50,7 @@ type AdminRefund = {
 export const adminRefundsQuery = (page: number, token: string | undefined) =>
   queryOptions({
     queryKey: ['admin', 'refunds', page],
-    queryFn: () => getJson<Page<AdminRefund>>(`/api/admin/refunds?page=${page}`, token),
+    queryFn: () => getJson<Page<AdminRefund>>(`/api/refunds?page=${page}`, token),
     enabled: token !== undefined,
     placeholderData: keepPreviousData,
   })

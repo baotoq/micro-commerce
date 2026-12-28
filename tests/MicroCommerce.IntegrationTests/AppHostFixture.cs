@@ -58,6 +58,7 @@ public class AppHostFixture : IAsyncLifetime
         await App.StartAsync(cts.Token);
         await Task.WhenAll(
             App.ResourceNotifications.WaitForResourceHealthyAsync("apiservice", cts.Token),
+            App.ResourceNotifications.WaitForResourceHealthyAsync("payment", cts.Token),
             App.ResourceNotifications.WaitForResourceHealthyAsync("keycloak", cts.Token),
             App.ResourceNotifications.WaitForResourceHealthyAsync("temporal", cts.Token));
 

@@ -1,0 +1,43 @@
+{
+  "name": "micro-commerce-payment",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.30.1",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node --import ./src/telemetry.ts ./src/main.ts",
+    "generate": "proto-loader-gen-types --longs=Number --oneofs --defaults --grpcLib=@grpc/grpc-js --importFileExtension=.ts --outDir=src/generated proto/payment/v1/payment.proto",
+    "lint": "tsc --noEmit && eslint . --max-warnings 0",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fastify/otel": "1.0.3",
+    "@grpc/grpc-js": "1.14.7",
+    "@grpc/proto-loader": "0.8.1",
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/instrumentation": "0.303.0",
+    "@opentelemetry/instrumentation-grpc": "0.303.0",
+    "@opentelemetry/instrumentation-http": "0.303.0",
+    "@opentelemetry/instrumentation-pg": "0.80.0",
+    "@opentelemetry/instrumentation-pino": "0.73.0",
+    "@opentelemetry/instrumentation-undici": "0.37.0",
+    "@opentelemetry/sdk-node": "0.303.0",
+    "fastify": "5.12.10",
+    "jose": "6.3.1",
+    "node-pg-migrate": "9.0.1",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@testcontainers/postgresql": "12.2.4",
+    "@types/node": "24.19.5",
+    "@types/pg": "8.23.1",
+    "eslint": "10.17.0",
+    "eslint-plugin-sonarjs": "4.2.3",
+    "testcontainers": "12.2.4",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "typescript-7": "npm:typescript@7.1.2",
+    "typescript-eslint": "8.77.0",
+    "vitest": "5.1.2"
+  }
+}

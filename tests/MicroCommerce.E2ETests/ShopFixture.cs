@@ -19,7 +19,7 @@ public class ShopFixture : IAsyncLifetime
     public const int WebPort = 5174;
 
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromMinutes(5);
-    private static readonly string[] Resources = ["apiservice", "keycloak", "temporal", "web", "notifications", "media", "mailpit"];
+    private static readonly string[] Resources = ["apiservice", "keycloak", "temporal", "web", "notifications", "media", "payment", "mailpit"];
 
     private string? _originalWorkingDirectory;
     private IPlaywright? _playwright;

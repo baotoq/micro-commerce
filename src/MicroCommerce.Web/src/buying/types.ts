@@ -23,7 +23,7 @@ export type OrderLine = {
   quantity: number
 }
 
-export type RefundCause = 'OrderCancelled' | 'AlreadyPaid' | 'WrongAmount'
+export type RefundCause = 'TooLate' | 'OrderCancelled' | 'AlreadyPaid' | 'WrongAmount'
 
 export const orderStatuses = ['AwaitingPayment', 'Paid', 'Delivered', 'Cancelled'] as const
 
@@ -48,6 +48,11 @@ export type Order = {
   shippingFee: number
   total: number
   lines: OrderLine[]
+}
+
+/** How an Order's payment goes, as Payment tells it. */
+export type Payment = {
+  paidAt: string | null
   /** Oldest first. */
   attempts: { id: string; status: 'InProgress' | 'Succeeded' | 'Failed' | 'Abandoned'; startedAt: string }[]
   refunds: { id: string; amount: number; cause: RefundCause; requestedAt: string; completedAt: string | null }[]

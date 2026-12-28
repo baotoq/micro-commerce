@@ -2,12 +2,10 @@ using System.Security.Cryptography;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using MicroCommerce.ApiService.Features.Buying.Payments;
-using MicroCommerce.ApiService.Features.SimulatedProvider;
 using MicroCommerce.ApiService.Infrastructure.Data;
 using MicroCommerce.ApiService.Infrastructure.Messaging;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -32,10 +30,10 @@ public class ApiFixture : AppFixture<Program>
     private IContainer _temporal = null!;
 
     // Static, like the rest below: FastEndpoints makes a fixture instance per test class but caches one app.
-    /// <summary>What the payment provider signs its confirmations with; random per test run.</summary>
-    public static string PaymentConfirmationKey { get; } = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+    /// <summary>What the Dapr sidecar proves itself with; random per test run.</summary>
+    public static string DaprToken { get; } = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
 
-    private static readonly PaymentFaults SharedPaymentFaults = new();
+    private static readonly FakePayment SharedPayment = new();
 
     private static readonly CapturedLogs SharedLogs = new();
 
@@ -57,8 +55,8 @@ public class ApiFixture : AppFixture<Program>
     /// <summary>The app's counters, once its MeterProvider is flushed; shared like the app.</summary>
     public CapturedCounters Counters => SharedCounters;
 
-    /// <summary>Makes the payment provider unavailable for a chosen Order or attempt; shared like the app.</summary>
-    public PaymentFaults PaymentFaults => SharedPaymentFaults;
+    /// <summary>Stands in for the Payment service; shared like the app.</summary>
+    public FakePayment Payment => SharedPayment;
 
     protected override async ValueTask PreSetupAsync()
     {
@@ -77,7 +75,7 @@ public class ApiFixture : AppFixture<Program>
         a.UseEnvironment("Development");
         a.UseSetting("ConnectionStrings:micro-commerce-db", _postgres.GetConnectionString());
         a.UseSetting("Temporal:Address", $"127.0.0.1:{_temporal.GetMappedPublicPort(7233)}");
-        a.UseSetting("Payments:ConfirmationKey", PaymentConfirmationKey);
+        a.UseSetting("APP_API_TOKEN", DaprToken);
     }
 
     protected override void ConfigureServices(IServiceCollection s)
@@ -86,11 +84,7 @@ public class ApiFixture : AppFixture<Program>
         s.AddSingleton<ILoggerProvider>(SharedLogs);
         s.ConfigureOpenTelemetryTracerProvider(t => t.AddProcessor(SharedSpans));
         s.ConfigureOpenTelemetryMeterProvider(m => m.AddReader(new BaseExportingMetricReader(SharedCounters)));
-        s.AddScoped<SimulatedPaymentProvider>();
-        s.AddScoped<IPaymentProvider>(sp => new FaultInjectingPaymentProvider(sp.GetRequiredService<SimulatedPaymentProvider>(), SharedPaymentFaults));
-        // The app listens on no port here, so the simulated provider's confirmations go to the test server.
-        s.AddHttpClient(SimulatedProviderActivities.HttpClientName)
-            .ConfigurePrimaryHttpMessageHandler(sp => ((TestServer)sp.GetRequiredService<IServer>()).CreateHandler());
+        s.AddSingleton<IPaymentClient>(SharedPayment);
 
         s.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, o =>
         {

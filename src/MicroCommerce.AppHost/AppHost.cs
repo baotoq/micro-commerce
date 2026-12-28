@@ -20,11 +20,13 @@ var fixedPorts = builder.Configuration.GetValue("FixedPorts", !ephemeral);
 // redirect URI, so it can run next to a dev run on 5173 and 8080; Keycloak keeps a random port.
 var webPort = builder.Configuration.GetValue<int?>("WebPort");
 
+// Where every service of ours says that it is well.
+const string healthPath = "/health";
+
 // Generated once and kept in user secrets; shown in the dashboard's Parameters view. Never committed.
 var buyerPassword = AddSecret("dev-buyer-password");
 var adminPassword = AddSecret("dev-admin-password");
 var daprAppApiToken = AddSecret("dapr-app-api-token");
-var paymentConfirmationKey = AddSecret("payment-confirmation-key");
 // Lets the notification service (019) look up an Account's verified email address in Keycloak.
 var notificationsClientSecret = AddSecret("notifications-client-secret");
 
@@ -78,7 +80,7 @@ IResourceBuilder<IResourceWithConnectionString> blobs = publishing
 var api = builder.AddDotnetProject("apiservice", "../MicroCommerce.ApiService/MicroCommerce.ApiService.csproj")
     .WithExternalHttpEndpoints()
     // Over plain HTTP, so the check doesn't depend on the machine trusting the ASP.NET dev certificate.
-    .WithHttpHealthCheck("/health", endpointName: "http")
+    .WithHttpHealthCheck(healthPath, endpointName: "http")
     .WithReference(db)
     .WaitFor(db)
     .WaitFor(redis)
@@ -87,11 +89,6 @@ var api = builder.AddDotnetProject("apiservice", "../MicroCommerce.ApiService/Mi
     .WaitFor(temporal)
     .WithEnvironment("Authentication__Schemes__Bearer__Authority", keycloakIssuer)
     .WaitFor(keycloak);
-
-// Payment (009): the key that signs the payment provider's confirmations. The simulated provider runs inside
-// the API and sends them to it over HTTP, as a real one would.
-api.WithEnvironment("Payments__ConfirmationKey", paymentConfirmationKey)
-    .WithEnvironment("SimulatedProvider__ConfirmationUrl", api.GetEndpoint("http"));
 
 // Not used any more. Data volumes from before ClickHouse was removed hold a logical replication slot, and
 // PostgreSQL refuses to start on one without this. The limit keeps the slot from filling the disk.
@@ -153,7 +150,7 @@ var smtp = mailpit.GetEndpoint("smtp");
 var notifications = builder.AddGoApp("notifications", "../MicroCommerce.Notifications", packagePath: "./cmd/server")
     .WithHttpEndpoint(env: "PORT", targetPort: publishing ? 8080 : null)
     .WithOtlpExporterIfEndpointAvailable(OtlpProtocol.Grpc)
-    .WithHttpHealthCheck("/health")
+    .WithHttpHealthCheck(healthPath)
     .WithEnvironment("APP_API_TOKEN", daprAppApiToken)
     .WithEnvironment("DATABASE_URL", db.Resource.UriExpression)
     .WithEnvironment("TEMPORAL_ADDRESS", temporal.GetEndpoint("grpc").Property(EndpointProperty.HostAndPort))
@@ -189,11 +186,8 @@ else
         .WithMetadata("redisHost", ReferenceExpression.Create($"{redisEndpoint.Property(EndpointProperty.Host)}:{redisEndpoint.Property(EndpointProperty.Port)}"))
         .WithMetadata("redisPassword", redis.Resource.PasswordParameter!);
 
-    api.WithDaprSidecar(sidecar => AddPubSub(sidecar, "apiservice"));
-    // The sidecar resource has no WithEnvironment; the toolkit copies environment callbacks from it onto the
-    // daprd process. daprd then sends the token as the dapr-api-token header.
-    notifications.WithDaprSidecar(sidecar => AddPubSub(sidecar, "notifications")
-        .WithAnnotation(new EnvironmentCallbackAnnotation(c => c.EnvironmentVariables["APP_API_TOKEN"] = daprAppApiToken.Resource)));
+    api.WithEnvironment("APP_API_TOKEN", daprAppApiToken).WithDaprSidecar(sidecar => ReceiveEvents(AddPubSub(sidecar, "apiservice")));
+    notifications.WithDaprSidecar(sidecar => ReceiveEvents(AddPubSub(sidecar, "notifications")));
 
     // No WaitFor: without the service, only the bell and the emails are missing.
     web.WithReference(notifications.GetEndpoint("http"));
@@ -203,7 +197,7 @@ else
     var media = builder.AddExecutable("media", "cargo", "../MicroCommerce.Media", "run", "--quiet")
         .WithHttpEndpoint(env: "PORT")
         .WithOtlpExporterIfEndpointAvailable(OtlpProtocol.HttpProtobuf)
-        .WithHttpHealthCheck("/health")
+        .WithHttpHealthCheck(healthPath)
         .WithEnvironment("STORAGE_CONNECTION_STRING", blobs)
         // On Linux, memory goes back to the system after each image. Otherwise every thread keeps some of it.
         .WithEnvironment("MALLOC_ARENA_MAX", "1")
@@ -213,6 +207,38 @@ else
         .WaitFor(keycloak);
     // No WaitFor: without the service, only the images are missing.
     web.WithReference(media.GetEndpoint("http"));
+
+    // Payment (043), written in TypeScript with Fastify. Its database and its login are its own, so it can't read the shop's
+    // tables and nothing else reads its own. The payment provider is simulated: no real money moves.
+    const string paymentName = "payment";
+    var paymentPassword = AddSecret("payment-db-password");
+    var paymentToken = AddSecret("payment-grpc-token");
+    var paymentDb = postgres.AddDatabase("payment-db").WithOwner(paymentName, paymentPassword.Resource);
+    var payment = builder.AddJavaScriptApp(paymentName, "../MicroCommerce.Payment", runScriptName: "start")
+        .WithPnpm()
+        .WithHttpEndpoint(env: "PORT")
+        .WithEndpoint(name: "grpc", scheme: "http", env: "GRPC_PORT")
+        .WithOtlpExporterIfEndpointAvailable(OtlpProtocol.HttpProtobuf)
+        .WithHttpHealthCheck(healthPath, endpointName: "http")
+        .WithEnvironment("DATABASE_URL", paymentDb.Resource.UriOf(paymentName, paymentPassword.Resource))
+        .WithEnvironment("OIDC_AUTHORITY", keycloakIssuer)
+        .WithEnvironment("OIDC_AUDIENCE", "micro-commerce-api")
+        .WithEnvironment("GRPC_TOKEN", paymentToken)
+        // Signs the provider's confirmations.
+        .WithEnvironment("CONFIRMATION_KEY", AddSecret("payment-confirmation-key"))
+        .WithEnvironment("SIMULATED_PROVIDER", "true")
+        .WithDaprSidecar(sidecar => AddPubSub(sidecar, paymentName))
+        .WaitFor(paymentDb)
+        .WaitFor(redis)
+        .WaitFor(keycloak);
+    // No WaitFor either way: an Order can be placed while Payment is away, and paid once it is back.
+    api.WithEnvironment("Payment__Address", payment.GetEndpoint("grpc")).WithEnvironment("Payment__Token", paymentToken);
+    web.WithReference(payment.GetEndpoint("http"));
+
+    // The sidecar resource has no WithEnvironment; the toolkit copies environment callbacks from it onto the
+    // daprd process. daprd then sends the token as the dapr-api-token header.
+    IResourceBuilder<IDaprSidecarResource> ReceiveEvents(IResourceBuilder<IDaprSidecarResource> sidecar) =>
+        sidecar.WithAnnotation(new EnvironmentCallbackAnnotation(c => c.EnvironmentVariables["APP_API_TOKEN"] = daprAppApiToken.Resource));
 
     IResourceBuilder<IDaprSidecarResource> AddPubSub(IResourceBuilder<IDaprSidecarResource> sidecar, string appId) => sidecar
         // Only pub/sub is used. With the addresses left at their defaults, daprd waits for a placement and a

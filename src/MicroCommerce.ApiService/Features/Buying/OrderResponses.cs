@@ -6,11 +6,6 @@ public sealed record DeliveryAddressDto(string RecipientName, string Phone, stri
 
 public sealed record OrderLineResponse(Guid ProductId, string ProductName, long UnitPrice, int Quantity);
 
-/// <summary>One try at paying. The provider's own data stays with the provider.</summary>
-public sealed record PaymentAttemptResponse(Guid Id, string Status, DateTimeOffset StartedAt);
-
-public sealed record RefundResponse(Guid Id, long Amount, string Cause, DateTimeOffset RequestedAt, DateTimeOffset? CompletedAt);
-
 public sealed record OrderResponse(
     Guid Id,
     string Status,
@@ -22,9 +17,7 @@ public sealed record OrderResponse(
     long ItemsTotal,
     long ShippingFee,
     long Total,
-    IReadOnlyList<OrderLineResponse> Lines,
-    IReadOnlyList<PaymentAttemptResponse> Attempts,
-    IReadOnlyList<RefundResponse> Refunds)
+    IReadOnlyList<OrderLineResponse> Lines)
 {
     public static OrderResponse From(Order o) => new(
         o.Id.Value,
@@ -38,9 +31,7 @@ public sealed record OrderResponse(
         o.ItemsTotal.Value,
         o.ShippingFee.Value,
         o.Total.Value,
-        o.Lines.Select(l => new OrderLineResponse(l.ProductId.Value, l.ProductName, l.UnitPrice.Value, l.Quantity)).ToList(),
-        o.Attempts.Select(a => new PaymentAttemptResponse(a.Id.Value, a.Status.ToString(), a.StartedAt)).ToList(),
-        o.Refunds.Select(r => new RefundResponse(r.Id.Value, r.Amount.Value, r.Cause.ToString(), r.RequestedAt, r.CompletedAt)).ToList());
+        o.Lines.Select(l => new OrderLineResponse(l.ProductId.Value, l.ProductName, l.UnitPrice.Value, l.Quantity)).ToList());
 }
 
 /// <summary>A Cart line that stopped an Order from being placed.</summary>

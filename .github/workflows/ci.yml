@@ -132,6 +132,32 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
 
+  payment:
+    name: Payment service
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
+        with:
+          package_json_file: src/MicroCommerce.Payment/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: src/MicroCommerce.Payment/pnpm-lock.yaml
+      - run: pnpm --dir src/MicroCommerce.Payment install --frozen-lockfile
+      - name: The code generated from the protobuf file is up to date
+        run: |
+          pnpm --dir src/MicroCommerce.Payment generate
+          [ -z "$(git status --porcelain src/MicroCommerce.Payment)" ] || { git diff; exit 1; }
+      - run: pnpm --dir src/MicroCommerce.Payment lint
+      - run: pnpm --dir src/MicroCommerce.Payment test
+
   test:
     name: ${{ matrix.suite }} tests
     needs: changes
@@ -146,7 +172,7 @@ jobs:
             project: tests/MicroCommerce.UnitTests
           - suite: Functional
             project: tests/MicroCommerce.FunctionalTests
-          # These two start the whole AppHost: the web app, the Go and Rust services and the Dapr sidecars too.
+          # These two start the whole AppHost: the web app, the services in other languages and the Dapr sidecars too.
           - suite: Integration
             project: tests/MicroCommerce.IntegrationTests
             marketplace: true
@@ -170,7 +196,7 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-          cache-dependency-path: src/MicroCommerce.Web/pnpm-lock.yaml
+          cache-dependency-path: src/*/pnpm-lock.yaml
       - if: matrix.marketplace
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -192,6 +218,7 @@ jobs:
       - if: matrix.marketplace
         run: |
           pnpm --dir src/MicroCommerce.Web install --frozen-lockfile
+          pnpm --dir src/MicroCommerce.Payment install --frozen-lockfile
           go -C src/MicroCommerce.Notifications build ./...
           (cd src/MicroCommerce.Media && cargo build --locked)
       - run: dotnet build ${{ matrix.project }}
@@ -215,7 +242,7 @@ jobs:
   # Skipped checks (documentation only) count as passed. Cancelled ones don't.
   passed:
     name: CI passed
-    needs: [changes, build, web, notifications, media, test]
+    needs: [changes, build, web, notifications, media, payment, test]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

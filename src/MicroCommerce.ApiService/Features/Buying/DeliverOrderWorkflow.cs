@@ -31,7 +31,7 @@ public sealed class DeliverOrderActivities(
     {
         var id = OrderId.From(orderId);
         var order = await db.Orders.SingleAsync(o => o.Id == id, CancellationToken);
-        var before = OrderProgress.Of(order);
+        var before = order.Status;
         order.Deliver(timeProvider.GetUtcNow());
         await db.SaveChangesAsync(CancellationToken);
         metrics.Changed(before, order);

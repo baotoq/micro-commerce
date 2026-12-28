@@ -1,0 +1,50 @@
+syntax = "proto3";
+
+package microcommerce.payment.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "MicroCommerce.Contracts.Payment.V1";
+
+// What Checkout asks of Payment. Each call can be repeated: the second one changes nothing more. A caller proves who it is
+// with the header "authorization: Bearer <the token that both services share>". Amounts are in the currency's smallest unit.
+service PaymentService {
+  // Opens the payment of an Order, so that its Buyer can pay. ALREADY_EXISTS: it is open with other values.
+  rpc OpenPayment(OpenPaymentRequest) returns (OpenPaymentResponse);
+
+  // Closes a payment that nobody paid, so that it can't be paid from now on, and otherwise says when it was paid. What
+  // arrives after that is refunded. NOT_FOUND: it was never opened.
+  rpc ClosePayment(ClosePaymentRequest) returns (ClosePaymentResponse);
+
+  // Returns the money of a payment that was paid, because its Order can't be. FAILED_PRECONDITION: nobody paid it.
+  // NOT_FOUND: it was never opened.
+  rpc RefundPayment(RefundPaymentRequest) returns (RefundPaymentResponse);
+}
+
+message OpenPaymentRequest {
+  string order_id = 1;
+  // Whose Order it is. Only this Account can pay it.
+  string account_id = 2;
+  int64 amount = 3;
+  // When the payment window closes.
+  google.protobuf.Timestamp deadline = 4;
+}
+
+message OpenPaymentResponse {}
+
+message ClosePaymentRequest {
+  string order_id = 1;
+}
+
+message ClosePaymentResponse {
+  // Not set when it wasn't paid.
+  google.protobuf.Timestamp paid_at = 1;
+}
+
+message RefundPaymentRequest {
+  string order_id = 1;
+}
+
+message RefundPaymentResponse {
+  string refund_id = 1;
+}

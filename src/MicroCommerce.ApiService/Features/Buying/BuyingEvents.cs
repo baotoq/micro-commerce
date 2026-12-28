@@ -33,10 +33,3 @@ public sealed record OrderDeliveredV1(string EventId, Guid AccountId, Guid Order
 
     public static string EventIdFor(OrderId id) => $"{Topic}:{id.Value}";
 }
-
-public sealed record RefundCompletedV1(string EventId, Guid AccountId, Guid OrderId, Guid RefundId, long Amount)
-{
-    public const string Topic = "refund-completed";
-
-    public static string EventIdFor(Guid refundId) => $"{Topic}:{refundId}";
-}

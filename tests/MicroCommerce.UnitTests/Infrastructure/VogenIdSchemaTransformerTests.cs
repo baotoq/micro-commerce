@@ -18,8 +18,6 @@ public class VogenIdSchemaTransformerTests
     [InlineData(typeof(AccountId))]
     [InlineData(typeof(AccountId?))]
     [InlineData(typeof(OrderId))]
-    [InlineData(typeof(PaymentAttemptId))]
-    [InlineData(typeof(RefundId))]
     [InlineData(typeof(CategoryId))]
     [InlineData(typeof(CategoryId?))]
     [InlineData(typeof(ProductId))]

@@ -12,7 +12,7 @@ import { useSession } from '../session'
 import { Totals } from './CartPage'
 import { timeLeft } from './countdown'
 import { Pay, Refunds } from './Payment'
-import { orderQuery, ordersQuery } from './queries'
+import { orderQuery, ordersQuery, paymentQuery } from './queries'
 import { statusText, type DeliveryAddress, type OrderStatus } from './types'
 
 /** The signed-in Buyer's Orders, newest first. */
@@ -73,6 +73,7 @@ export function OrderPage() {
   const id = useParams().id!
   const { token } = useSession()
   const { data: order, error } = useQuery(orderQuery(id, token))
+  const { data: payment } = useQuery(paymentQuery(id, token, order?.status))
   const [now, setNow] = useState(() => Date.now())
   const waiting = order?.status === 'AwaitingPayment'
   const left = order && waiting ? timeLeft(order.expiresAt, now) : null
@@ -106,7 +107,7 @@ export function OrderPage() {
             <Link to="/" className="underline underline-offset-4">
               Browse Products
             </Link>
-            {order.attempts.length > 0 && order.refunds.length === 0 && ' If a payment still arrives, it is refunded in full.'}
+            {payment && payment.attempts.length > 0 && payment.refunds.length === 0 && ' If a payment still arrives, it is refunded in full.'}
           </p>
         )}
       </header>
@@ -120,7 +121,7 @@ export function OrderPage() {
               <LineSummary lines={order.lines.map((line) => ({ ...line, total: line.unitPrice * line.quantity }))} />
             </CardContent>
           </Card>
-          <Refunds refunds={order.refunds} />
+          <Refunds refunds={payment?.refunds ?? []} />
         </div>
         <Card>
           <CardContent className="flex flex-col gap-6">
