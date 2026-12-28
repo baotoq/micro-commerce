@@ -11,6 +11,7 @@ public sealed class InventoryCalls(IStockReservations reservations) : InventoryS
     public override async Task<ReserveResponse> Reserve(ReserveRequest request, ServerCallContext context)
     {
         if (request.HoldUntil is null) throw GrpcRequests.Invalid("hold_until is required.");
+        if (request.Lines.Count == 0) throw GrpcRequests.Invalid("lines must name a Product.");
         var quantities = new Dictionary<ProductId, int>();
         foreach (var line in request.Lines)
         {
@@ -20,8 +21,6 @@ public sealed class InventoryCalls(IStockReservations reservations) : InventoryS
                 throw GrpcRequests.Invalid("lines must name each Product once.");
             }
         }
-
-        if (quantities.Count == 0) throw GrpcRequests.Invalid("lines must name a Product.");
 
         var shortfalls = await reservations.ReserveAsync(
             OrderOf(request.OrderId), quantities, request.HoldUntil.ToDateTimeOffset(), context.CancellationToken);

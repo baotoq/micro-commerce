@@ -26,7 +26,7 @@ import (
 	"github.com/baotoq/micro-commerce/checkout/internal/service"
 )
 
-//go:generate go run github.com/bufbuild/buf/cmd/buf@v1.76.0 generate --template ../../buf.gen.yaml --output ../..
+//go:generate go -C ../.. run github.com/bufbuild/buf/cmd/buf@v1.76.0 generate
 
 const name = "checkout"
 
