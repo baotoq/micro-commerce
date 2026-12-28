@@ -43,7 +43,7 @@ public sealed class ListStorefrontProductsEndpoint(IProductSearch search)
         var cards = rows
             .Select(r => new ProductCard(
                 r.Id.Value, r.Name, r.CategoryId.Value, r.Price.Value, r.Available,
-                r.CoverImageId is { } cover ? StorefrontUrls.Image(r.Id, cover) : null))
+                r.CoverImageId?.Value))
             .ToList();
 
         await Send.OkAsync(new PagedResponse<ProductCard>(cards, page, pageSize, total), ct);

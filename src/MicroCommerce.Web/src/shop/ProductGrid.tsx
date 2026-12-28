@@ -36,7 +36,8 @@ export function ProductGrid({ query, categoryId }: Readonly<ProductFilter>) {
             <Link to={`/products/${p.id}`} className="flex flex-col gap-3 rounded-3xl outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
               <div className="relative overflow-hidden rounded-3xl">
                 <Picture
-                  src={p.coverImageUrl}
+                  imageId={p.coverImageId}
+                  sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
                   className={cn('w-full rounded-none transition-transform duration-300 group-hover:scale-105', !p.available && 'opacity-50')}
                 />
                 {!p.available && (

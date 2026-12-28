@@ -8,7 +8,7 @@ import type { AdminProduct } from './types'
 vi.mock('../session', () => ({ useSession: () => ({ token: 'token-1' }) }))
 
 const product: AdminProduct = {
-  id: 'p1', name: 'Mug', description: null, categoryId: 'c1', status: 'Draft', price: 1000, stock: 5, reserved: 2, images: [], createdAt: '2026-12-27T00:00:00Z', version: 1,
+  id: 'p1', name: 'Mug', description: null, categoryId: 'c1', status: 'Draft', price: 1000, stock: 5, reserved: 2, imageIds: [], createdAt: '2026-12-27T00:00:00Z', version: 1,
 }
 
 describe('ProductForm', () => {

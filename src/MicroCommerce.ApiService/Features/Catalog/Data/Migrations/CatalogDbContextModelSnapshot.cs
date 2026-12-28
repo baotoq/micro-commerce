@@ -17,7 +17,7 @@ partial class CatalogDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228014707_OneShop";
+    public override string LastMigrationId => "20261228024819_ImagesInMedia";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -185,34 +185,18 @@ partial class CatalogDbContextModelSnapshot : ModelSnapshot
 
                 b.OwnsMany("MicroCommerce.Domain.Catalog.ProductImage", "Images", b1 =>
                     {
+                        b1.Property<Guid>("product_id")
+                            .HasColumnType("uuid");
+
                         b1.Property<Guid>("Id")
                             .HasColumnType("uuid")
                             .HasColumnName("id");
-
-                        b1.Property<string>("Format")
-                            .IsRequired()
-                            .HasMaxLength(8)
-                            .HasColumnType("character varying(8)")
-                            .HasColumnName("format");
 
                         b1.Property<int>("Position")
                             .HasColumnType("integer")
                             .HasColumnName("position");
 
-                        b1.Property<long>("SizeBytes")
-                            .HasColumnType("bigint")
-                            .HasColumnName("size_bytes");
-
-                        b1.Property<DateTimeOffset>("UploadedAt")
-                            .HasColumnType("timestamp with time zone")
-                            .HasColumnName("uploaded_at");
-
-                        b1.Property<Guid>("product_id")
-                            .HasColumnType("uuid");
-
-                        b1.HasKey("Id");
-
-                        b1.HasIndex("product_id");
+                        b1.HasKey("product_id", "Id");
 
                         b1.ToTable("product_images", "catalog");
 

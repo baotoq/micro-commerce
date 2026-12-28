@@ -39,10 +39,12 @@ lint_dotnet() {
 }
 lint_web() { pnpm --dir src/MicroCommerce.Web lint; }
 lint_go() { cd src/MicroCommerce.Notifications && golangci-lint run; }
+lint_rust() { cd src/MicroCommerce.Media && cargo clippy --all-targets -- -D warnings; }
 
 if changed '\.(cs|csproj|props|slnx)$|^(\.editorconfig|\.globalconfig|global\.json)$'; then check dotnet dotnet lint_dotnet; fi
 if changed '^src/MicroCommerce\.Web/'; then check web pnpm lint_web; fi
 if changed '^src/MicroCommerce\.Notifications/'; then check go golangci-lint lint_go; fi
+if changed '^src/MicroCommerce\.Media/'; then check rust cargo lint_rust; fi
 wait
 
 failed=0

@@ -55,9 +55,7 @@ public sealed class ListAdminProductsEndpoint(AdminCatalog catalog)
             .ToListAsync(ct);
 
         var items = rows.Select(r => new AdminProductSummary(
-            r.Id.Value, r.Name, r.CategoryId.Value, r.Status.ToString(), r.Price.Value, r.Stock,
-            r.Cover is { } cover ? AdminProductResponse.ImageUrl(r.Id, cover) : null,
-            r.CreatedAt)).ToList();
+            r.Id.Value, r.Name, r.CategoryId.Value, r.Status.ToString(), r.Price.Value, r.Stock, r.Cover?.Value, r.CreatedAt)).ToList();
 
         await Send.OkAsync(new PagedResponse<AdminProductSummary>(items, page, pageSize, total), ct);
     }

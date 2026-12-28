@@ -13,9 +13,8 @@ public sealed class RemoveImageValidator : Validator<RemoveImageRequest>
     public RemoveImageValidator() => RuleFor(x => x.Version).NotNull().GreaterThan(0).WithMessage("version is required.");
 }
 
-/// <summary>An Admin removes one of a Product's images. The Product is saved first, then the blob is deleted.</summary>
-public sealed class RemoveImageEndpoint(AdminCatalog catalog, IProductImageStore store, ILogger<RemoveImageEndpoint> logger)
-    : Endpoint<RemoveImageRequest, AdminProductResponse>
+/// <summary>An Admin removes one of a Product's images. The file stays in Media until it is deleted there.</summary>
+public sealed class RemoveImageEndpoint(AdminCatalog catalog) : Endpoint<RemoveImageRequest, AdminProductResponse>
 {
     public override void Configure()
     {
@@ -47,10 +46,6 @@ public sealed class RemoveImageEndpoint(AdminCatalog catalog, IProductImageStore
 
         product.RemoveImage(imageId);
         if (!await ProductEndpointSupport.TrySaveAsync(HttpContext, catalog.Db, ct)) return;
-
-        // Unreferenced now, so never served again even if the delete fails.
-        if (!await store.TryDeleteAsync(product.Id, imageId, CancellationToken.None))
-            logger.LogWarning("Orphaned image blob {ProductId}/{ImageId} could not be deleted", product.Id, imageId);
 
         await Send.OkAsync(await catalog.ToResponseAsync(product, ct), ct);
     }

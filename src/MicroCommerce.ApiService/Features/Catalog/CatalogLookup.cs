@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace MicroCommerce.ApiService.Features.Catalog;
 
 /// <summary>A Product that Buyers can see now, with what a Cart line needs.</summary>
-public sealed record ProductOffer(ProductId ProductId, string ProductName, Money UnitPrice, int Availability, string? CoverImageUrl);
+public sealed record ProductOffer(ProductId ProductId, string ProductName, Money UnitPrice, int Availability, ProductImageId? CoverImageId);
 
 /// <summary>The contract Catalog publishes so that Buying reads Products without touching Catalog data (Principle II).</summary>
 public interface ICatalogLookup
@@ -35,8 +35,7 @@ public sealed class CatalogLookup(CatalogDbContext db, TimeProvider timeProvider
         var reserved = await db.ReservedAsync(rows.Select(r => r.Id).ToList(), timeProvider.GetUtcNow(), ct);
 
         return rows.ToDictionary(r => r.Id, r => new ProductOffer(
-            r.Id, r.Name, r.Price, Availability.Of(r.Stock, reserved.GetValueOrDefault(r.Id)),
-            r.Cover is { } cover ? StorefrontUrls.Image(r.Id, cover) : null));
+            r.Id, r.Name, r.Price, Availability.Of(r.Stock, reserved.GetValueOrDefault(r.Id)), r.Cover));
     }
 }
 

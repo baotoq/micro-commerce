@@ -1,7 +1,7 @@
 <!--
 Sync Impact Report
-- Version: 1.16.0 → 1.16.1 (PATCH: wording)
-- Why: one shop with Admins replaces the marketplace of many Merchants (specs/037-shop). No rule changes.
+- Version: 1.16.1 → 1.17.0 (MINOR: rules for Rust services)
+- Why: Media (specs/039-media) is the first service in Rust.
 - Templates: none affected.
 -->
 # MicroCommerce Constitution
@@ -133,6 +133,7 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Calls between services**: gRPC, defined in protobuf.
 - **Go services**: Kratos v3, with APIs defined in protobuf. pgx on PostgreSQL with goose migrations, in a schema or database
   of the service's own.
+- **Rust services**: axum, with `tracing` sent over OTLP. Clippy's warnings count as errors.
 - **Email**: SMTP. Local runs send to Mailpit, which delivers nothing.
 - **Persistence**: EF Core on PostgreSQL. Schema changes go through migrations.
 - **Typed identifiers**: Vogen.
@@ -141,7 +142,7 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Asynchronous messaging**: Dapr (pub/sub).
 - **Caching**: Redis, only where a spec justifies it.
 - **Object storage**: Azure Blob Storage, run locally as the Azurite emulator through Aspire.
-  Product images only, until a spec justifies more.
+  Only Media uses it, until a spec justifies more.
 - **Identity**: Keycloak (OpenID Connect). Backends validate JWT bearer tokens.
 - **Web app**: React with Vite, Tailwind CSS, and shadcn/ui on Base UI. Its components are copied into the
   repository, and only those in use. TanStack Query owns what the API returned; Zustand owns shared state that
@@ -176,4 +177,4 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Compliance**: `/speckit-plan` runs the Constitution Check gate. `/speckit-analyze` flags
   violations in spec, plan and tasks. Code review confirms them before merge.
 
-**Version**: 1.16.1 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-28
+**Version**: 1.17.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-28

@@ -16,6 +16,8 @@ public class AdminSellingTests(ShopFixture fixture) : BrowserTest(fixture)
 
         await UploadAsync(TestImages.Png, "red.png", expectedCount: 1);
         await UploadAsync(TestImages.PngAlt, "blue.png", expectedCount: 2);
+        var red = await ImageIdAsync(Images().Nth(0).Locator("img"));
+        var blue = await ImageIdAsync(Images().Nth(1).Locator("img"));
         await Images().Nth(1).GetByRole(AriaRole.Button, new() { Name = "Move left" }).ClickAsync();
         // The buttons come back once the new order is saved.
         await Expect(Images().Nth(1).GetByRole(AriaRole.Button, new() { Name = "Move left" })).ToBeEnabledAsync();
@@ -25,13 +27,14 @@ public class AdminSellingTests(ShopFixture fixture) : BrowserTest(fixture)
         // A visitor gets the second upload as the cover.
         var visitor = await OpenAsVisitorAsync(mug);
         var cover = visitor.GetByRole(AriaRole.Img, new() { Name = mug });
-        await Expect(cover).ToHaveJSPropertyAsync("naturalWidth", 8);
-        (await ImageBytesAsync(visitor, cover)).ShouldBe(TestImages.PngAlt);
+        await ExpectLoadedAsync(cover);
+        (await ImageIdAsync(cover)).ShouldBe(blue);
 
         // Choosing the other image shows it large.
         await visitor.GetByRole(AriaRole.Button, new() { Name = "Show image 2" }).ClickAsync();
         await Expect(visitor.GetByRole(AriaRole.Button, new() { Name = "Show image 2" })).ToHaveAttributeAsync("aria-pressed", "true");
-        (await ImageBytesAsync(visitor, cover)).ShouldBe(TestImages.Png);
+        await ExpectLoadedAsync(cover);
+        (await ImageIdAsync(cover)).ShouldBe(red);
     }
 
     [Fact]
@@ -159,12 +162,8 @@ public class AdminSellingTests(ShopFixture fixture) : BrowserTest(fixture)
         return visitor;
     }
 
-    private static async Task<byte[]> ImageBytesAsync(IPage page, ILocator image)
-    {
-        var response = await page.APIRequest.GetAsync((await image.GetAttributeAsync("src"))!);
-        response.Ok.ShouldBeTrue($"The image answered {response.Status}.");
-        return await response.BodyAsync();
-    }
+    /// <summary>The ID in the image's address, <c>/api/images/{id}/{width}</c>.</summary>
+    private static async Task<Guid> ImageIdAsync(ILocator image) => Guid.Parse((await image.GetAttributeAsync("src"))!.Split('/')[3]);
 
     /// <summary>The browser stops the form at this field, with its own message on it.</summary>
     private async Task ExpectMissingAsync(string field)

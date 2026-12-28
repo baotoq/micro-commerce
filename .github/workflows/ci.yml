@@ -114,6 +114,24 @@ jobs:
           working-directory: src/MicroCommerce.Notifications
       - run: go test -race ./...
 
+  media:
+    name: Media service
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: src/MicroCommerce.Media
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The runner has rustup, which installs the version in rust-toolchain.toml.
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+
   test:
     name: ${{ matrix.suite }} tests
     needs: changes
@@ -128,7 +146,7 @@ jobs:
             project: tests/MicroCommerce.UnitTests
           - suite: Functional
             project: tests/MicroCommerce.FunctionalTests
-          # These two start the whole AppHost: the web app, the Go service and the Dapr sidecars too.
+          # These two start the whole AppHost: the web app, the Go and Rust services and the Dapr sidecars too.
           - suite: Integration
             project: tests/MicroCommerce.IntegrationTests
             marketplace: true
@@ -175,6 +193,7 @@ jobs:
         run: |
           pnpm --dir src/MicroCommerce.Web install --frozen-lockfile
           go -C src/MicroCommerce.Notifications build ./...
+          (cd src/MicroCommerce.Media && cargo build --locked)
       - run: dotnet build ${{ matrix.project }}
 
       # A time limit of its own, so that the report of a run that hangs is still kept.
@@ -196,7 +215,7 @@ jobs:
   # Skipped checks (documentation only) count as passed. Cancelled ones don't.
   passed:
     name: CI passed
-    needs: [changes, build, web, notifications, test]
+    needs: [changes, build, web, notifications, media, test]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

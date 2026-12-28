@@ -19,7 +19,7 @@ public class ShopFixture : IAsyncLifetime
     public const int WebPort = 5174;
 
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromMinutes(5);
-    private static readonly string[] Resources = ["apiservice", "keycloak", "temporal", "web", "notifications", "mailpit"];
+    private static readonly string[] Resources = ["apiservice", "keycloak", "temporal", "web", "notifications", "media", "mailpit"];
 
     private string? _originalWorkingDirectory;
     private IPlaywright? _playwright;
@@ -32,6 +32,8 @@ public class ShopFixture : IAsyncLifetime
     public IBrowser Browser { get; private set; } = null!;
 
     public HttpClient ApiClient { get; private set; } = null!;
+
+    public HttpClient MediaClient { get; private set; } = null!;
 
     public HttpClient KeycloakClient { get; private set; } = null!;
 
@@ -93,6 +95,7 @@ public class ShopFixture : IAsyncLifetime
         KeycloakUrl = App.GetEndpoint("keycloak", "http").GetLeftPart(UriPartial.Authority);
 
         ApiClient = App.CreateHttpClient("apiservice", "http");
+        MediaClient = App.CreateHttpClient("media", "http");
         KeycloakClient = App.CreateHttpClient("keycloak", "http");
         MailpitClient = App.CreateHttpClient("mailpit", "http");
         Accounts = new TestAccounts(this);
@@ -115,6 +118,7 @@ public class ShopFixture : IAsyncLifetime
             if (Browser is not null) await Browser.DisposeAsync();
             _playwright?.Dispose();
             ApiClient?.Dispose();
+            MediaClient?.Dispose();
             KeycloakClient?.Dispose();
             MailpitClient?.Dispose();
             if (App is not null) await App.DisposeAsync();
@@ -150,6 +154,9 @@ public class ShopFixture : IAsyncLifetime
 
         if (!await SucceedsAsync("dapr", "--version"))
             throw new InvalidOperationException("Dapr CLI not installed: run `dapr init --slim`.");
+
+        if (!await SucceedsAsync("cargo", "--version"))
+            throw new InvalidOperationException("Rust not installed: see README.md.");
 
         if (PortInUse(WebPort))
             throw new InvalidOperationException($"Port {WebPort} is in use: the e2e suite serves the web app there. Free the port and run again.");

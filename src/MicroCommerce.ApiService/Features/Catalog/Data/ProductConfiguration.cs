@@ -29,12 +29,9 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         {
             image.ToTable("product_images");
             image.WithOwner().HasForeignKey("product_id");
-            image.HasKey(i => i.Id);
+            image.HasKey("product_id", nameof(ProductImage.Id));
             image.Property(i => i.Id).HasColumnName("id").ValueGeneratedNever();
             image.Property(i => i.Position).HasColumnName("position");
-            image.Property(i => i.Format).HasColumnName("format").HasConversion<string>().HasMaxLength(8);
-            image.Property(i => i.SizeBytes).HasColumnName("size_bytes");
-            image.Property(i => i.UploadedAt).HasColumnName("uploaded_at");
         });
 
         builder.HasOne<Category>().WithMany().HasForeignKey(p => p.CategoryId).OnDelete(DeleteBehavior.Restrict);

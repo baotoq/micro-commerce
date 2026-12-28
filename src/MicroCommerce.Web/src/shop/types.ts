@@ -4,7 +4,7 @@ export type ProductCard = {
   categoryId: string
   price: number
   available: boolean
-  coverImageUrl: string | null
+  coverImageId: string | null
 }
 
 export type ProductDetail = {
@@ -15,7 +15,8 @@ export type ProductDetail = {
   price: number
   /** How many can be bought now. */
   availability: number
-  images: { id: string; url: string }[]
+  /** The first is the cover. */
+  imageIds: string[]
 }
 
 export type Page<T> = { items: T[]; page: number; pageSize: number; totalCount: number }

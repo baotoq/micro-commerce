@@ -56,10 +56,10 @@ public class BuyerBrowsingTests(ShopFixture fixture) : BrowserTest(fixture)
 
         await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = product.Name })).ToBeVisibleAsync();
 
-        // The cover is the first image: it carries the Product name and really rendered (8×8 PNG).
+        // The cover is the first image: it carries the Product name and really rendered.
         var cover = Page.GetByRole(AriaRole.Img, new() { Name = product.Name });
         await Expect(cover).ToBeVisibleAsync();
-        await Expect(cover).ToHaveJSPropertyAsync("naturalWidth", 8);
+        await ExpectLoadedAsync(cover);
         await Expect(Page.GetByLabel("No image")).ToHaveCountAsync(0);
 
         await Expect(Page.GetByText("150,000 · 2 available")).ToBeVisibleAsync();

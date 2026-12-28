@@ -1,52 +1,63 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 
 namespace MicroCommerce.FunctionalTests.Features.Catalog;
 
-/// <summary>Admins upload, reorder and remove Product images (038).</summary>
+/// <summary>Admins add, reorder and remove Product images (038). The files are in Media, which the API never asks.</summary>
 public class ProductImageEndpointsTests(ApiFixture App) : TestBase<ApiFixture>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Jpeg_png_and_webp_uploads_are_appended_in_order()
+    public async Task Images_are_appended_in_order()
     {
         var admin = App.NewAdmin();
         var product = await admin.CreateSimpleProductAsync();
+        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
 
-        await admin.UploadOkAsync(product.Id, TestImages.Jpeg());
-        await admin.UploadOkAsync(product.Id, TestImages.Png());
-        var withThree = await admin.UploadOkAsync(product.Id, TestImages.WebP());
+        await admin.AddImageOkAsync(product.Id, first);
+        var withTwo = await admin.AddImageOkAsync(product.Id, second);
 
-        withThree.Images.Select(i => i.Position).ShouldBe([0, 1, 2]);
-        withThree.Images[0].Url.ShouldBe($"/api/admin/products/{product.Id}/images/{withThree.Images[0].Id}");
-        withThree.Version.ShouldBe(product.Version + 3);
-
-        var image = await admin.GetAsync(withThree.Images[2].Url, Ct);
-        image.StatusCode.ShouldBe(HttpStatusCode.OK);
-        image.Content.Headers.ContentType!.MediaType.ShouldBe("image/webp");
-        (await image.Content.ReadAsByteArrayAsync(Ct)).ShouldBe(TestImages.WebP());
+        withTwo.ImageIds.ShouldBe([first, second]);
+        withTwo.Version.ShouldBe(product.Version + 2);
     }
 
     [Fact]
-    public async Task Files_that_are_not_images_by_content_too_big_or_missing_are_refused_on_file()
+    public async Task Adding_the_same_image_again_changes_nothing()
+    {
+        var admin = App.NewAdmin();
+        var product = await admin.CreateSimpleProductAsync();
+        var image = Guid.NewGuid();
+        var once = await admin.AddImageOkAsync(product.Id, image);
+
+        var twice = await admin.AddImageOkAsync(product.Id, image);
+
+        twice.ImageIds.ShouldBe([image]);
+        twice.Version.ShouldBe(once.Version);
+    }
+
+    [Fact]
+    public async Task Two_products_can_share_an_image()
+    {
+        var admin = App.NewAdmin();
+        var image = Guid.NewGuid();
+
+        foreach (var product in new[] { await admin.CreateSimpleProductAsync(), await admin.CreateSimpleProductAsync() })
+            (await admin.AddImageOkAsync(product.Id, image)).ImageIds.ShouldBe([image]);
+    }
+
+    [Fact]
+    public async Task An_image_without_an_id_or_for_an_unknown_product_is_refused()
     {
         var admin = App.NewAdmin();
         var product = await admin.CreateSimpleProductAsync();
 
-        var text = await admin.UploadAsync(product.Id, TestImages.Text(), "x.jpg", "image/jpeg");
-        var tooBig = await admin.UploadAsync(product.Id, TestImages.Png(5 * 1024 * 1024 + 1));
-        using var empty = new MultipartFormDataContent { { new StringContent("nothing"), "other" } };
-        var missing = await admin.PostAsync($"/api/admin/products/{product.Id}/images", empty, Ct);
+        var noId = await admin.AddImageAsync(product.Id, Guid.Empty);
+        var noProduct = await admin.AddImageAsync(Guid.NewGuid(), Guid.NewGuid());
 
-        foreach (var response in new[] { text, tooBig, missing })
-        {
-            response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-            (await response.ProblemAsync()).Errors!.Keys.ShouldBe(["file"]);
-        }
-
-        (await admin.ProductAsync(product.Id)).Images.ShouldBeEmpty();
+        noId.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await noId.ProblemAsync()).Errors!.Keys.ShouldBe(["imageId"]);
+        noProduct.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -54,27 +65,27 @@ public class ProductImageEndpointsTests(ApiFixture App) : TestBase<ApiFixture>
     {
         var admin = App.NewAdmin();
         var product = await admin.CreateSimpleProductAsync();
-        for (var i = 0; i < 9; i++) await admin.UploadOkAsync(product.Id);
+        for (var i = 0; i < 9; i++) await admin.AddImageOkAsync(product.Id);
 
-        var tenth = await admin.UploadAsync(product.Id, TestImages.Png());
+        var tenth = await admin.AddImageAsync(product.Id, Guid.NewGuid());
 
         tenth.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         (await tenth.ProblemAsync()).Type.ShouldBe("image-limit-reached");
-        (await admin.ProductAsync(product.Id)).Images.Count.ShouldBe(9);
+        (await admin.ProductAsync(product.Id)).ImageIds.Count.ShouldBe(9);
     }
 
     [Fact]
-    public async Task Of_two_parallel_uploads_at_eight_images_exactly_one_succeeds()
+    public async Task Of_two_parallel_additions_at_eight_images_exactly_one_succeeds()
     {
         var admin = App.NewAdmin();
         var product = await admin.CreateSimpleProductAsync();
-        for (var i = 0; i < 8; i++) await admin.UploadOkAsync(product.Id);
+        for (var i = 0; i < 8; i++) await admin.AddImageOkAsync(product.Id);
 
-        var responses = await Task.WhenAll(admin.UploadAsync(product.Id, TestImages.Png()), admin.UploadAsync(product.Id, TestImages.Jpeg()));
+        var responses = await Task.WhenAll(admin.AddImageAsync(product.Id, Guid.NewGuid()), admin.AddImageAsync(product.Id, Guid.NewGuid()));
 
-        responses.Count(r => r.StatusCode == HttpStatusCode.Created).ShouldBe(1);
+        responses.Count(r => r.StatusCode == HttpStatusCode.OK).ShouldBe(1);
         responses.Count(r => r.StatusCode == HttpStatusCode.Conflict).ShouldBe(1);
-        (await admin.ProductAsync(product.Id)).Images.Count.ShouldBe(9);
+        (await admin.ProductAsync(product.Id)).ImageIds.Count.ShouldBe(9);
     }
 
     [Fact]
@@ -82,22 +93,20 @@ public class ProductImageEndpointsTests(ApiFixture App) : TestBase<ApiFixture>
     {
         var admin = App.NewAdmin();
         var product = await admin.CreateSimpleProductAsync(CatalogTestData.Unique("Vase"));
-        await admin.UploadOkAsync(product.Id, TestImages.Jpeg());
-        await admin.UploadOkAsync(product.Id, TestImages.Png());
-        var three = await admin.UploadOkAsync(product.Id, TestImages.WebP());
-        var ids = three.Images.Select(i => i.Id).ToList();
+        await admin.AddImageOkAsync(product.Id);
+        await admin.AddImageOkAsync(product.Id);
+        var three = await admin.AddImageOkAsync(product.Id);
+        Guid[] order = [three.ImageIds[2], three.ImageIds[0], three.ImageIds[1]];
 
-        var response = await admin.PutAsJsonAsync($"/api/admin/products/{product.Id}/images/order",
-            new { imageIds = new[] { ids[2], ids[0], ids[1] }, version = three.Version }, Ct);
+        var response = await admin.PutAsJsonAsync($"/api/admin/products/{product.Id}/images/order", new { imageIds = order, version = three.Version }, Ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var reordered = (await response.Content.ReadFromJsonAsync<AdminProductDto>(Ct))!;
-        reordered.Images.Select(i => i.Id).ShouldBe([ids[2], ids[0], ids[1]]);
+        reordered.ImageIds.ShouldBe(order);
         await admin.PublishAsync(reordered);
         var detail = (await App.Client.GetFromJsonAsync<ProductDetailDto>($"/api/shop/products/{product.Id}", Ct))!;
-        detail.Images.Select(i => i.Id).ShouldBe([ids[2], ids[0], ids[1]]);
-        var card = (await App.Client.BrowseAsync($"query={product.Name}")).Items.Single();
-        card.CoverImageUrl.ShouldBe($"/api/shop/products/{product.Id}/images/{ids[2]}");
+        detail.ImageIds.ShouldBe(order);
+        (await App.Client.BrowseAsync($"query={product.Name}")).Items.Single().CoverImageId.ShouldBe(order[0]);
     }
 
     [Fact]
@@ -105,13 +114,13 @@ public class ProductImageEndpointsTests(ApiFixture App) : TestBase<ApiFixture>
     {
         var admin = App.NewAdmin();
         var product = await admin.CreateSimpleProductAsync();
-        await admin.UploadOkAsync(product.Id);
-        var two = await admin.UploadOkAsync(product.Id);
+        await admin.AddImageOkAsync(product.Id);
+        var two = await admin.AddImageOkAsync(product.Id);
 
         var notAPermutation = await admin.PutAsJsonAsync($"/api/admin/products/{product.Id}/images/order",
-            new { imageIds = new[] { two.Images[0].Id }, version = two.Version }, Ct);
+            new { imageIds = new[] { two.ImageIds[0] }, version = two.Version }, Ct);
         var stale = await admin.PutAsJsonAsync($"/api/admin/products/{product.Id}/images/order",
-            new { imageIds = two.Images.Select(i => i.Id).Reverse().ToArray(), version = two.Version - 1 }, Ct);
+            new { imageIds = Enumerable.Reverse(two.ImageIds).ToArray(), version = two.Version - 1 }, Ct);
 
         notAPermutation.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await notAPermutation.ProblemAsync()).Errors!.Keys.ShouldBe(["imageIds"]);
@@ -120,49 +129,20 @@ public class ProductImageEndpointsTests(ApiFixture App) : TestBase<ApiFixture>
     }
 
     [Fact]
-    public async Task Removing_an_image_hides_it_and_renumbers_the_rest()
+    public async Task Removing_an_image_leaves_the_rest()
     {
         var admin = App.NewAdmin();
         var product = await admin.CreateSimpleProductAsync();
-        await admin.UploadOkAsync(product.Id);
-        var two = await admin.UploadOkAsync(product.Id);
-        var removed = two.Images[0];
+        await admin.AddImageOkAsync(product.Id);
+        var two = await admin.AddImageOkAsync(product.Id);
 
-        var response = await admin.DeleteAsync($"/api/admin/products/{product.Id}/images/{removed.Id}?version={two.Version}", Ct);
+        var response = await admin.DeleteAsync($"/api/admin/products/{product.Id}/images/{two.ImageIds[0]}?version={two.Version}", Ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var after = (await response.Content.ReadFromJsonAsync<AdminProductDto>(Ct))!;
-        after.Images.ShouldHaveSingleItem().Position.ShouldBe(0);
-        (await admin.GetAsync(removed.Url, Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        after.ImageIds.ShouldBe([two.ImageIds[1]]);
         (await admin.DeleteAsync($"/api/admin/products/{product.Id}/images/{Guid.NewGuid()}?version={after.Version}", Ct))
             .StatusCode.ShouldBe(HttpStatusCode.NotFound);
-    }
-
-    [Fact]
-    public async Task Images_buyers_see_revalidate_and_disappear_once_unpublished()
-    {
-        var admin = App.NewAdmin();
-        var product = await admin.CreateSimpleProductAsync();
-        var withImage = await admin.UploadOkAsync(product.Id, TestImages.Jpeg());
-        var url = $"/api/shop/products/{product.Id}/images/{withImage.Images[0].Id}";
-
-        (await App.Client.GetAsync(url, Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
-        var published = await admin.PublishAsync(withImage);
-
-        var image = await App.Client.GetAsync(url, Ct);
-        image.StatusCode.ShouldBe(HttpStatusCode.OK);
-        image.Content.Headers.ContentType!.MediaType.ShouldBe("image/jpeg");
-        image.Headers.GetValues("X-Content-Type-Options").ShouldBe(["nosniff"]);
-        image.Headers.CacheControl!.NoCache.ShouldBeTrue();
-        var etag = image.Headers.ETag.ShouldNotBeNull();
-
-        using var revalidate = new HttpRequestMessage(HttpMethod.Get, url);
-        revalidate.Headers.IfNoneMatch.Add(etag);
-        (await App.Client.SendAsync(revalidate, Ct)).StatusCode.ShouldBe(HttpStatusCode.NotModified);
-
-        (await admin.PostAsJsonAsync($"/api/admin/products/{product.Id}/unpublish", new { version = published.Version }, Ct))
-            .StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await App.Client.GetAsync(url, Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -170,22 +150,17 @@ public class ProductImageEndpointsTests(ApiFixture App) : TestBase<ApiFixture>
     {
         var admin = App.NewAdmin();
         var product = await admin.CreateSimpleProductAsync();
-        var withImage = await admin.UploadOkAsync(product.Id);
-        var image = withImage.Images[0];
-
-        var seen = await admin.GetAsync(image.Url, Ct);
-        seen.StatusCode.ShouldBe(HttpStatusCode.OK);
-        seen.Headers.CacheControl!.Private.ShouldBeTrue();
+        var withImage = await admin.AddImageOkAsync(product.Id);
+        var image = withImage.ImageIds[0];
 
         foreach (var (client, expected) in new[] { (App.ClientFor(TestActor.Buyer()), HttpStatusCode.Forbidden), (App.Client, HttpStatusCode.Unauthorized) })
         {
-            (await client.GetAsync(image.Url, Ct)).StatusCode.ShouldBe(expected);
-            (await client.UploadAsync(product.Id, TestImages.Png())).StatusCode.ShouldBe(expected);
-            (await client.PutAsJsonAsync($"/api/admin/products/{product.Id}/images/order", new { imageIds = new[] { image.Id }, version = withImage.Version }, Ct))
+            (await client.AddImageAsync(product.Id, Guid.NewGuid())).StatusCode.ShouldBe(expected);
+            (await client.PutAsJsonAsync($"/api/admin/products/{product.Id}/images/order", new { imageIds = new[] { image }, version = withImage.Version }, Ct))
                 .StatusCode.ShouldBe(expected);
-            (await client.DeleteAsync($"/api/admin/products/{product.Id}/images/{image.Id}?version={withImage.Version}", Ct)).StatusCode.ShouldBe(expected);
+            (await client.DeleteAsync($"/api/admin/products/{product.Id}/images/{image}?version={withImage.Version}", Ct)).StatusCode.ShouldBe(expected);
         }
 
-        (await admin.ProductAsync(product.Id)).Images.ShouldHaveSingleItem();
+        (await admin.ProductAsync(product.Id)).ImageIds.ShouldBe([image]);
     }
 }

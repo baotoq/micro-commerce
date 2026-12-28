@@ -25,7 +25,7 @@ public class AdminProductEndpointsTests(ApiFixture App) : TestBase<ApiFixture>
         product.CategoryId.ShouldBe(kitchen);
         product.Status.ShouldBe("Draft");
         product.Version.ShouldBe(1);
-        product.Images.ShouldBeEmpty();
+        product.ImageIds.ShouldBeEmpty();
         (product.Price, product.Stock, product.Reserved).ShouldBe((120_000L, 10, 0));
 
         // PostgreSQL keeps microseconds, and .NET's clock on Linux is finer than that.
@@ -159,7 +159,7 @@ public class AdminProductEndpointsTests(ApiFixture App) : TestBase<ApiFixture>
         page.Items.Select(p => p.CreatedAt).ShouldBeInOrder(SortDirection.Descending);
         page.Items.Select(p => p.Id).Where(id => id == draft.Id || id == published.Id).ShouldBe([published.Id, draft.Id]);
         var summary = page.Items.Single(p => p.Id == published.Id);
-        (summary.Status, summary.Price, summary.Stock, summary.CoverImageUrl).ShouldBe(("Published", 250_000L, 6, null));
+        (summary.Status, summary.Price, summary.Stock, summary.CoverImageId).ShouldBe(("Published", 250_000L, 6, null));
         page.Items.Single(p => p.Id == draft.Id).Status.ShouldBe("Draft");
     }
 

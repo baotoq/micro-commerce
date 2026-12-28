@@ -57,11 +57,9 @@ export function sendJson<T>(path: string, { token, method = 'POST', body }: Requ
   })
 }
 
-/** Upload one file as multipart/form-data in the `file` field. */
-export function uploadFile<T>(path: string, file: File, token?: string): Promise<T> {
-  const form = new FormData()
-  form.append('file', file)
-  return send<T>(path, { method: 'POST', headers: authHeaders(token), body: form })
+/** POST one file as the whole body. */
+export function sendFile<T>(path: string, file: File, token?: string): Promise<T> {
+  return send<T>(path, { method: 'POST', headers: authHeaders(token), body: file })
 }
 
 export async function getMe(token: string): Promise<Me> {

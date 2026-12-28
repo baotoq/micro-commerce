@@ -40,9 +40,6 @@
   "src/components/picture.tsx": {
     "a11y/prefer-tag-over-role": {
       "count": 1
-    },
-    "sonarjs/prefer-read-only-props": {
-      "count": 2
     }
   },
   "src/components/ui/alert-dialog.tsx": {

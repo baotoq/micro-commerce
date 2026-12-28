@@ -78,8 +78,6 @@ public class ClusterStartupTests : IAsyncLifetime
         b.UseEnvironment("Production");
         b.ConfigureTestServices(s => s.AddSingleton<IMeterFactory, OwnMeters>());
         b.UseSetting("ConnectionStrings:micro-commerce-db", _postgres.GetConnectionString());
-        b.UseSetting("ConnectionStrings:blobs", "UseDevelopmentStorage=true");
-        b.UseSetting("Aspire:Azure:Storage:Blobs:DisableHealthChecks", "true");
         b.UseSetting("Temporal:Address", $"127.0.0.1:{_temporal.GetMappedPublicPort(7233)}");
         if (clusterSettings)
         {

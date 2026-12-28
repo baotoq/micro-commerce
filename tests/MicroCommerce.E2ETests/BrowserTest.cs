@@ -99,6 +99,9 @@ public abstract class BrowserTest(ShopFixture fixture) : IAsyncLifetime
         await Page.GetByRole(AriaRole.Menuitem, new() { Name = item }).ClickAsync();
     }
 
+    /// <summary>Waits until the image has its file. Fails when that is missing or broken.</summary>
+    protected static Task ExpectLoadedAsync(ILocator image) => image.EvaluateAsync("img => img.decode()");
+
     /// <summary>
     /// Repeats <paramref name="refresh"/> until <paramref name="assertion"/> holds, for a page that only shows a
     /// change when it is read again. Give the assertion a short timeout: that is the pause between two reads.

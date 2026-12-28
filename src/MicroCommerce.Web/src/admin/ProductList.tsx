@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { ButtonLink } from '@/components/button-link'
 import { EmptyState, ErrorAlert, Loading, Pager } from '@/components/page'
-import { AuthPicture } from '@/components/picture'
+import { Picture } from '@/components/picture'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -68,7 +68,7 @@ export function ProductList() {
                   {result.items.map((p) => (
                     <TableRow key={p.id}>
                       <TableCell className="w-14">
-                        <AuthPicture url={p.coverImageUrl} token={token} className="size-12" />
+                        <Picture imageId={p.coverImageId} sizes="3rem" className="size-12" />
                       </TableCell>
                       <TableCell>
                         <Link to={`/admin/products/${p.id}`} className="font-medium underline-offset-4 hover:underline">

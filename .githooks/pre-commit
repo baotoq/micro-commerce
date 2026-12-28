@@ -1,5 +1,5 @@
 #!/bin/sh
-# Formats the staged C# and Go files. Skip it once with `git commit --no-verify`.
+# Formats the staged C#, Go and Rust files. Skip it once with `git commit --no-verify`.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 
@@ -40,5 +40,13 @@ if staged '*.go'; then
     format gofmt -w
   else
     echo 'pre-commit: gofmt is not installed, so Go is not formatted.' >&2
+  fi
+fi
+
+if staged '*.rs'; then
+  if command -v rustfmt >/dev/null; then
+    format rustfmt --edition 2024
+  else
+    echo 'pre-commit: rustfmt is not installed, so Rust is not formatted.' >&2
   fi
 fi

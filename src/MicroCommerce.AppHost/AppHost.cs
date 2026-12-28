@@ -61,7 +61,7 @@ if (!ephemeral)
 
 var db = postgres.AddDatabase("micro-commerce-db");
 
-// Product images (constitution 1.1.0): Azure Blob Storage, run locally as the Azurite emulator.
+// Media's images: Azure Blob Storage, run locally as the Azurite emulator.
 // Persistent like the other resources, unless this is an ephemeral (test) run.
 IResourceBuilder<IResourceWithConnectionString> blobs = publishing
     ? builder.AddClusterStorage("storage", "blobs")
@@ -81,8 +81,6 @@ var api = builder.AddDotnetProject("apiservice", "../MicroCommerce.ApiService/Mi
     .WithHttpHealthCheck("/health", endpointName: "http")
     .WithReference(db)
     .WaitFor(db)
-    .WithReference(blobs)
-    .WaitFor(blobs)
     .WaitFor(redis)
     .WithEnvironment("Temporal__Address", temporal.GetEndpoint("grpc").Property(EndpointProperty.HostAndPort))
     .WithEnvironment("Temporal__Namespace", "default")
@@ -199,6 +197,22 @@ else
 
     // No WaitFor: without the service, only the bell and the emails are missing.
     web.WithReference(notifications.GetEndpoint("http"));
+
+    // Media (039), written in Rust with axum: takes image files in and gives them out in the sizes that a page needs.
+    // Aspire's own Rust integration is still a preview. The cluster gets it with its manifests.
+    var media = builder.AddExecutable("media", "cargo", "../MicroCommerce.Media", "run", "--quiet")
+        .WithHttpEndpoint(env: "PORT")
+        .WithOtlpExporterIfEndpointAvailable(OtlpProtocol.HttpProtobuf)
+        .WithHttpHealthCheck("/health")
+        .WithEnvironment("STORAGE_CONNECTION_STRING", blobs)
+        // On Linux, memory goes back to the system after each image. Otherwise every thread keeps some of it.
+        .WithEnvironment("MALLOC_ARENA_MAX", "1")
+        .WithEnvironment("OIDC_AUTHORITY", keycloakIssuer)
+        .WithEnvironment("OIDC_AUDIENCE", "micro-commerce-api")
+        .WaitFor(blobs)
+        .WaitFor(keycloak);
+    // No WaitFor: without the service, only the images are missing.
+    web.WithReference(media.GetEndpoint("http"));
 
     IResourceBuilder<IDaprSidecarResource> AddPubSub(IResourceBuilder<IDaprSidecarResource> sidecar, string appId) => sidecar
         // Only pub/sub is used. With the addresses left at their defaults, daprd waits for a placement and a
