@@ -1,0 +1,6 @@
+# Rust. Adds to the .editorconfig at the root of the repository.
+
+# As rustfmt writes it; the line length is also in rustfmt.toml.
+[*.rs]
+indent_size = 4
+max_line_length = 120

@@ -43,7 +43,7 @@ lint_catalog() { cd src/catalog && uv run ruff format --check && uv run ruff che
 lint_go() { cd "$1" && golangci-lint run; }
 lint_rust() { cd src/media && cargo clippy --all-targets -- -D warnings; }
 
-if changed '\.(cs|csproj|props|slnx)$|^(\.editorconfig|\.globalconfig|global\.json)$'; then check dotnet dotnet lint_dotnet; fi
+if changed '\.(cs|csproj|props|slnx)$|^(\.globalconfig|global\.json)$|^(src/(aspire|cart|inventory)/)?\.editorconfig$'; then check dotnet dotnet lint_dotnet; fi
 if changed '^src/web/'; then check web pnpm lint_web; fi
 if changed '^src/payment/'; then check payment pnpm lint_payment; fi
 if changed '^src/catalog/'; then check catalog uv lint_catalog; fi

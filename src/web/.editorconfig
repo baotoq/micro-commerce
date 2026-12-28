@@ -1,0 +1,8 @@
+# TypeScript and React. Adds to the .editorconfig at the root of the repository.
+
+[*.{ts,tsx,js,css,html}]
+indent_size = 2
+
+# ESLint writes it without a last newline.
+[eslint-suppressions.json]
+insert_final_newline = unset

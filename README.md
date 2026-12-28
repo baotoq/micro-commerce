@@ -262,9 +262,11 @@ for m in chassis checkout notifications; do (cd src/$m && golangci-lint run); do
 (cd src/media && cargo clippy --all-targets -- -D warnings)  # Rust
 ```
 
-What was already there when the rules came in is listed in `.editorconfig`, `src/web/eslint-suppressions.json`
-and each `.golangci.yml`. Those lists only get shorter: fix new findings instead of adding them.
+What was already there when the rules came in is listed in the `.editorconfig` of `src/aspire` and `src/cart`,
+`src/web/eslint-suppressions.json` and each `.golangci.yml`. Those lists only get shorter: fix new findings instead of adding them.
 After fixing an old one in the web app, run `pnpm exec eslint . --prune-suppressions` there.
+
+The `.editorconfig` at the root has what all files share. Each folder in `src` has its own on top of it for its language.
 
 Two Git hooks, in `.githooks`, look only at what changed:
 

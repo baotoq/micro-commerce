@@ -1,0 +1,9 @@
+# Go. Adds to the .editorconfig at the root of the repository.
+
+# As gofmt writes it.
+[{*.go,go.mod}]
+indent_style = tab
+indent_size = 4
+
+[*.sql]
+indent_size = 4
