@@ -80,13 +80,16 @@ products = Table(
     Column("image_ids", ARRAY(Uuid), nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("version", Integer, nullable=False),
+    # Each word is there twice: as its English stem, and as it is but without its accents, so that "ao" finds "áo".
     # A word in the name counts for more than one in the description.
     Column(
         "search",
         TSVECTOR,
         Computed(
-            "setweight(to_tsvector('english', name), 'A') || "
-            "setweight(to_tsvector('english', coalesce(description, '')), 'B')",
+            "setweight(to_tsvector('english', normalize(name)), 'A') || "
+            "setweight(to_tsvector('unaccented', normalize(name)), 'A') || "
+            "setweight(to_tsvector('english', normalize(coalesce(description, ''))), 'B') || "
+            "setweight(to_tsvector('unaccented', normalize(coalesce(description, ''))), 'B')",
             persisted=True,
         ),
         nullable=False,

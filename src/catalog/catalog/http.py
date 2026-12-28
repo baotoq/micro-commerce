@@ -3,6 +3,7 @@
 from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import Annotated
+from unicodedata import normalize
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, FastAPI, Query, Request, Response
@@ -30,7 +31,8 @@ async def _open_session(request: Request) -> AsyncIterator[AsyncSession]:
 async def _wanted(
     request: Request, query: Annotated[str | None, Query(max_length=200)] = None
 ) -> storefront.Wanted | None:
-    text = _without_nul(query).strip() if query else ""
+    # Some keyboards type a letter and its accent apart. NFC makes one character of them.
+    text = normalize("NFC", _without_nul(query)).strip() if query else ""
     if not text:
         return None
     embeddings: Embeddings | None = request.app.state.embeddings

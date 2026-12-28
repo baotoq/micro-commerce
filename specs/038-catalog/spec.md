@@ -13,6 +13,7 @@ What the shop sells and for how much. Python with FastAPI and SQLAlchemy, on Pos
 6. A visitor looks at a mug and sees up to four other Products from the same Category.
 7. A visitor types "đồ mặc mùa đông" (winter clothes) and finds the wool overcoat, though none of these words are in its text.
 8. An Admin tries to delete a Category that has Products or children, and is refused.
+9. A visitor types "ao khoac", without the accents, and finds "Áo khoác dạ" (wool coat).
 
 ## Requirements
 
@@ -33,6 +34,8 @@ What the shop sells and for how much. Python with FastAPI and SQLAlchemy, on Pos
 - **FR-012**: Search MUST go on by words alone when the model that knows meanings is away, slow or turned off. A Product that was
   saved meanwhile is found by meaning once the model is back.
 - **FR-013**: The model MUST run on the shop's own machine, so that a search costs nothing and nobody else sees it.
+- **FR-014**: Words MUST also be found when they are typed without their accents. Accents that are typed count: "ban" finds "bàn"
+  (table) and "bạn" (friend), but "bàn" doesn't find "bạn".
 
 ## How search by meaning works
 
