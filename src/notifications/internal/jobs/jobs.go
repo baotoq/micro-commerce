@@ -6,22 +6,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
 	"go.temporal.io/api/enums/v1"
 	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/client"
-	temporalotel "go.temporal.io/sdk/contrib/opentelemetry"
-	"go.temporal.io/sdk/interceptor"
-	"go.temporal.io/sdk/log"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/worker"
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/baotoq/micro-commerce/notifications/internal/biz"
-	"github.com/baotoq/micro-commerce/notifications/internal/conf"
 )
 
 const (
@@ -30,20 +25,6 @@ const (
 	giveUpAfter = 24 * time.Hour
 	cleanupID   = "notifications-cleanup"
 )
-
-// NewClient doesn't connect yet: it does when it is first used.
-func NewClient(c *conf.Data_Temporal) (client.Client, error) {
-	tracing, err := temporalotel.NewTracingInterceptor(temporalotel.TracerOptions{})
-	if err != nil {
-		return nil, err
-	}
-	return client.NewLazyClient(client.Options{
-		HostPort:     c.Address,
-		Namespace:    c.Namespace,
-		Interceptors: []interceptor.ClientInterceptor{tracing},
-		Logger:       log.NewStructuredLogger(slog.Default()),
-	})
-}
 
 // EmailNotification emails one Notification, trying again until the email service accepts it.
 func EmailNotification(ctx workflow.Context, id uuid.UUID) error {

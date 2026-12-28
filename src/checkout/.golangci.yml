@@ -1,0 +1,34 @@
+# Stands in for SonarCloud's Go rules, which can't run in a build. README.md has the version to install.
+version: "2"
+
+linters:
+  # On top of the standard set: errcheck, govet, ineffassign, staticcheck and unused.
+  enable:
+    - bodyclose
+    - containedctx # S8242
+    - contextcheck # S8239
+    - copyloopvar
+    - errorlint
+    - fatcontext
+    - gocognit # S3776
+    - goconst # S1192
+    - gosec # the security rules
+    - noctx
+    - rowserrcheck
+    - sqlclosecheck
+    - unconvert
+    - unparam
+    - usestdlibvars
+    - wastedassign
+  settings:
+    gocognit:
+      min-complexity: 15
+  exclusions:
+    presets:
+      - std-error-handling # defer x.Close()
+    rules:
+      - path: _test\.go
+        linters: [goconst, gosec, noctx, unparam]
+      # It wires everything up before there is a request, so there is no context to pass on.
+      - path: cmd/server/main\.go
+        linters: [contextcheck]

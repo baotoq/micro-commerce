@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Net;
 
 namespace MicroCommerce.FunctionalTests.Performance;
 
@@ -7,8 +6,7 @@ namespace MicroCommerce.FunctionalTests.Performance;
 public sealed class PerformanceApiFixture : ApiFixture;
 
 /// <summary>
-/// With 50 lines, 95% of Cart views answer in under 1 second (006 SC-002) and 95% of
-/// placements in under 3 seconds (008 SC-002). Explicit (opt-in): run with <c>--explicit only</c>.
+/// With 50 lines, 95% of Cart views answer in under 1 second. Explicit (opt-in): run with <c>--explicit only</c>.
 /// </summary>
 public class BuyingPerformanceTests(PerformanceApiFixture App) : TestBase<PerformanceApiFixture>
 {
@@ -16,14 +14,14 @@ public class BuyingPerformanceTests(PerformanceApiFixture App) : TestBase<Perfor
     private const int BuyerCount = 20;
 
     [Fact(Explicit = true)]
-    public async Task A_full_cart_is_shown_within_a_second_and_placed_within_three()
+    public async Task A_full_cart_is_shown_within_a_second()
     {
         var admin = App.NewAdmin();
         var productIds = new List<Guid>();
         for (var i = 0; i < LineCount; i++)
             productIds.Add((await admin.PublishedAsync(price: 10_000 + i, stock: 1_000)).Id);
 
-        List<double> views = [], placements = [];
+        List<double> views = [];
         // One extra Buyer first, to warm up.
         for (var i = 0; i <= BuyerCount; i++)
         {
@@ -31,21 +29,12 @@ public class BuyingPerformanceTests(PerformanceApiFixture App) : TestBase<Perfor
             foreach (var id in productIds) await buyer.AddedToCartAsync(id);
 
             var stopwatch = Stopwatch.StartNew();
-            var cart = await buyer.CartAsync();
-            var view = stopwatch.Elapsed.TotalMilliseconds;
-            cart.Lines.Count.ShouldBe(LineCount);
-
-            stopwatch.Restart();
-            (await buyer.PlaceAsync(cart.Total)).StatusCode.ShouldBe(HttpStatusCode.Created);
-            if (i == 0) continue;
-            views.Add(view);
-            placements.Add(stopwatch.Elapsed.TotalMilliseconds);
+            (await buyer.CartAsync()).Lines.Count.ShouldBe(LineCount);
+            if (i > 0) views.Add(stopwatch.Elapsed.TotalMilliseconds);
         }
 
-        Console.WriteLine($"SC-002: p95 {P95(views):F0} ms per Cart view and {P95(placements):F0} ms per placement, over {BuyerCount} Buyers");
-        P95(views).ShouldBeLessThan(1_000);
-        P95(placements).ShouldBeLessThan(3_000);
+        var p95 = views.Order().ElementAt((int)Math.Ceiling(views.Count * 0.95) - 1);
+        Console.WriteLine($"p95 {p95:F0} ms per Cart view, over {BuyerCount} Buyers");
+        p95.ShouldBeLessThan(1_000);
     }
-
-    private static double P95(List<double> timings) => timings.Order().ElementAt((int)Math.Ceiling(timings.Count * 0.95) - 1);
 }

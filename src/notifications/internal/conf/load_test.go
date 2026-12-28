@@ -4,9 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/go-kratos/kratos/v3/config"
-	"github.com/go-kratos/kratos/v3/config/env"
-	"github.com/go-kratos/kratos/v3/config/file"
+	"github.com/baotoq/micro-commerce/chassis/config"
 )
 
 func TestTheConfigurationComesFromTheEnvironment(t *testing.T) {
@@ -17,10 +15,10 @@ func TestTheConfigurationComesFromTheEnvironment(t *testing.T) {
 	} {
 		t.Setenv(name, value)
 	}
-	sources := config.WithSource(env.NewSource(), file.NewSource("../../configs"))
+	const path = "../../configs"
 
-	c, err := Load(sources)
-	if err != nil {
+	c := &Bootstrap{}
+	if err := config.Load(path, c); err != nil {
 		t.Fatal(err)
 	}
 	if c.Server.Http.Addr != ":5005" || c.Server.Http.Timeout.AsDuration().Seconds() != 10 || c.Data.Smtp.Port != 1025 || c.Data.DatabaseUrl != "postgresql://u:p%40@h/db?x=1" {
@@ -29,7 +27,7 @@ func TestTheConfigurationComesFromTheEnvironment(t *testing.T) {
 
 	t.Setenv("KEYCLOAK_CLIENT_SECRET", "")
 	t.Setenv("WEB_URL", "")
-	if _, err := Load(sources); err == nil || !strings.Contains(err.Error(), "data.keycloak.client_secret") || !strings.Contains(err.Error(), "data.web_url") {
+	if err := config.Load(path, &Bootstrap{}); err == nil || !strings.Contains(err.Error(), "data.keycloak.client_secret") || !strings.Contains(err.Error(), "data.web_url") {
 		t.Errorf("got %v", err)
 	}
 }

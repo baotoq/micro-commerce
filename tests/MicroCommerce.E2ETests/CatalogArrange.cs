@@ -13,6 +13,7 @@ public static class CatalogArrange
 {
     private const string Description = "Created by the e2e suite";
     private static readonly string[] CatalogPaths = ["/api/shop", "/api/admin/products", "/api/admin/categories"];
+    private static readonly string[] CheckoutPaths = ["/api/orders", "/api/admin/orders"];
 
     public sealed record CreatedProduct(Guid Id, int Version, string Name);
 
@@ -121,8 +122,13 @@ public static class CatalogArrange
     }
 
     /// <summary>Who answers this address, as the web app's proxy decides it.</summary>
-    private static HttpClient ServiceOf(this ShopFixture fixture, string url) =>
-        CatalogPaths.Any(path => url.StartsWith(path, StringComparison.Ordinal)) ? fixture.CatalogClient : fixture.ApiClient;
+    private static HttpClient ServiceOf(this ShopFixture fixture, string url)
+    {
+        if (CatalogPaths.Any(StartsUrl)) return fixture.CatalogClient;
+        return CheckoutPaths.Any(StartsUrl) ? fixture.CheckoutClient : fixture.ApiClient;
+
+        bool StartsUrl(string path) => url.StartsWith(path, StringComparison.Ordinal);
+    }
 
     private static async Task<CreatedProduct> ChangedAsync(CreatedProduct product, HttpResponseMessage response, CancellationToken ct) =>
         product with { Version = (await response.Content.ReadFromJsonAsync<Versioned>(JsonSerializerOptions.Web, ct))!.Version };

@@ -1,0 +1,5 @@
+*
+!chassis
+!notifications
+**/*_test.go
+**/.golangci.yml

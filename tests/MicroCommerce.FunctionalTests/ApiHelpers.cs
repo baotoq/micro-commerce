@@ -4,8 +4,6 @@ namespace MicroCommerce.FunctionalTests;
 
 public sealed record ProblemDto(int? Status, string? Type, string? Title, Dictionary<string, string[]>? Errors);
 
-public sealed record PageDto<T>(List<T> Items, int Page, int PageSize, int TotalCount);
-
 public static class ApiHelpers
 {
     /// <summary>A client signed in as an Admin nobody else is.</summary>

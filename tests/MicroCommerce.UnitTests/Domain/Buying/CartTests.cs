@@ -74,13 +74,16 @@ public class CartTests
     }
 
     [Fact]
-    public void Emptying_removes_every_line_and_bumps_the_version()
+    public void A_purchase_takes_only_what_was_bought()
     {
-        _cart.Add(ProductId.New(), 1);
+        var (gone, addedSince, notBought) = (ProductId.New(), ProductId.New(), ProductId.New());
+        _cart.Add(gone, 1);
+        _cart.Add(addedSince, 5);
+        _cart.Add(notBought, 1);
 
-        _cart.Empty();
+        _cart.RemovePurchase([(gone, 2), (addedSince, 2), (ProductId.New(), 1)]);
 
-        _cart.Lines.ShouldBeEmpty();
-        _cart.Version.ShouldBe(2);
+        _cart.Lines.Select(l => (l.ProductId, l.Quantity)).ShouldBe([(addedSince, 3), (notBought, 1)]);
+        _cart.Version.ShouldBe(4);
     }
 }

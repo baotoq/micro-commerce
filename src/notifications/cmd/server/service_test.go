@@ -15,6 +15,7 @@ import (
 	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/client"
 
+	"github.com/baotoq/micro-commerce/chassis/testkit"
 	"github.com/baotoq/micro-commerce/notifications/internal/biz"
 	"github.com/baotoq/micro-commerce/notifications/internal/conf"
 )
@@ -101,7 +102,7 @@ func wantNoEmail(t *testing.T, a account) {
 func TestAnEmailThatIsTurnedOffIsNotSentButTheNotificationAppears(t *testing.T) {
 	buyer := newAccount(t)
 	token := buyer.token(t)
-	call(t, http.MethodPut, preferences+"/order-payment-due", token, `{"email":false}`).want(t, http.StatusOK)
+	call(t, http.MethodPut, preferences+"/order-payment-due", token, `{"email":false}`).Want(t, http.StatusOK)
 
 	deliver(t, "order-payment-due", buyer, "e1", due())
 
@@ -121,8 +122,8 @@ func TestAnEmailSurvivesAnOutageOfTheEmailServiceAndARestart(t *testing.T) {
 
 	deliver(t, "order-paid", buyer, "e1", paid())
 	n := only(t, token)
-	eventually(t, "the email service is tried", func() bool { return smtp.refused.Load() > before })
-	if err := app.stop(); err != nil {
+	testkit.Eventually(t, "the email service is tried", func() bool { return smtp.refused.Load() > before })
+	if err := app.Stop(); err != nil {
 		t.Fatal(err)
 	}
 	restarted, err := startService(nil)
@@ -130,7 +131,7 @@ func TestAnEmailSurvivesAnOutageOfTheEmailServiceAndARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	app = restarted
-	if err := app.untilHealthy(); err != nil {
+	if err := app.UntilHealthy(); err != nil {
 		t.Fatal(err)
 	}
 	smtp.shut.Store(false)
@@ -168,11 +169,11 @@ func TestAnEventThatWillNeverWorkIsDropped(t *testing.T) {
 }
 
 func TestTheSidecarSubscribesToEveryKind(t *testing.T) {
-	r, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, app.url+"/dapr/subscribe", nil)
+	r, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, app.URL+"/dapr/subscribe", nil)
 	r.Header.Set("dapr-api-token", sidecarToken)
 	type subscription struct{ PubSubName, Topic, Route string }
 	var got []subscription
-	if err := json.Unmarshal(do(t, r).want(t, http.StatusOK).body, &got); err != nil {
+	if err := json.Unmarshal(testkit.Do(t, r).Want(t, http.StatusOK).Content, &got); err != nil {
 		t.Fatal(err)
 	}
 	if len(got) != len(biz.Rules) || got[0] != (subscription{"pubsub", "order-payment-due", "/dapr/events/order-payment-due"}) {
@@ -199,7 +200,7 @@ func TestEveryOperationNeedsAValidToken(t *testing.T) {
 				tokens = append(tokens, buyer)
 			}
 			for _, token := range tokens {
-				call(t, method, path, token, "").want(t, http.StatusUnauthorized)
+				call(t, method, path, token, "").Want(t, http.StatusUnauthorized)
 			}
 		})
 	}
@@ -208,7 +209,7 @@ func TestEveryOperationNeedsAValidToken(t *testing.T) {
 func TestTheListIsPagedAndCountsTheUnread(t *testing.T) {
 	buyer := newAccount(t)
 	token := buyer.token(t)
-	if body := string(call(t, http.MethodGet, "/api/notifications", token, "").want(t, http.StatusOK).body); !strings.Contains(strings.ReplaceAll(body, " ", ""), `"items":[]`) {
+	if body := string(call(t, http.MethodGet, "/api/notifications", token, "").Want(t, http.StatusOK).Content); !strings.Contains(strings.ReplaceAll(body, " ", ""), `"items":[]`) {
 		t.Errorf("an empty list isn't an array: %s", body)
 	}
 	for _, event := range []string{"e1", "e2", "e3"} {
@@ -222,7 +223,7 @@ func TestTheListIsPagedAndCountsTheUnread(t *testing.T) {
 		t.Errorf("a page of %d", got.PageSize)
 	}
 	for _, query := range []string{"page=0", "pageSize=x", "page=99999999999"} {
-		call(t, http.MethodGet, "/api/notifications?"+query, token, "").want(t, http.StatusBadRequest)
+		call(t, http.MethodGet, "/api/notifications?"+query, token, "").Want(t, http.StatusBadRequest)
 	}
 }
 
@@ -235,13 +236,13 @@ func TestAnAccountMarksOnlyItsOwnAsRead(t *testing.T) {
 	}
 	path := "/api/notifications/" + only(t, aliceToken).ID + "/read"
 
-	call(t, http.MethodPost, path, bobToken, "").want(t, http.StatusNotFound)
-	call(t, http.MethodPost, "/api/notifications/x/read", aliceToken, "").want(t, http.StatusNotFound)
-	call(t, http.MethodPost, "/api/notifications/read", bobToken, "").want(t, http.StatusOK)
+	call(t, http.MethodPost, path, bobToken, "").Want(t, http.StatusNotFound)
+	call(t, http.MethodPost, "/api/notifications/x/read", aliceToken, "").Want(t, http.StatusNotFound)
+	call(t, http.MethodPost, "/api/notifications/read", bobToken, "").Want(t, http.StatusOK)
 	if only(t, aliceToken).ReadAt != nil || only(t, bobToken).ReadAt == nil {
 		t.Error("Bob marks his own as read, and not Alice's")
 	}
-	call(t, http.MethodPost, path, aliceToken, "").want(t, http.StatusOK)
+	call(t, http.MethodPost, path, aliceToken, "").Want(t, http.StatusOK)
 	if only(t, aliceToken).ReadAt == nil {
 		t.Error("Alice's is still unread")
 	}
@@ -251,11 +252,11 @@ func TestAnAccountMarksOnlyItsOwnAsRead(t *testing.T) {
 func TestOnlyOptionalEmailsCanBeTurnedOff(t *testing.T) {
 	token := newAccount(t).token(t)
 	const off = `{"email":false}`
-	call(t, http.MethodPut, preferences+"/order-paid", token, off).want(t, http.StatusUnprocessableEntity)
-	call(t, http.MethodPut, preferences+"/order-cancelled", token, off).want(t, http.StatusNotFound)
-	call(t, http.MethodPut, preferences+"/nonsense", token, off).want(t, http.StatusNotFound)
-	call(t, http.MethodPut, preferences+"/order-payment-due", token, `{}`).want(t, http.StatusBadRequest)
-	call(t, http.MethodPut, preferences+"/order-payment-due", token, off).want(t, http.StatusOK)
+	call(t, http.MethodPut, preferences+"/order-paid", token, off).Want(t, http.StatusUnprocessableEntity)
+	call(t, http.MethodPut, preferences+"/order-cancelled", token, off).Want(t, http.StatusNotFound)
+	call(t, http.MethodPut, preferences+"/nonsense", token, off).Want(t, http.StatusNotFound)
+	call(t, http.MethodPut, preferences+"/order-payment-due", token, `{}`).Want(t, http.StatusBadRequest)
+	call(t, http.MethodPut, preferences+"/order-payment-due", token, off).Want(t, http.StatusOK)
 
 	var got struct {
 		Preferences []struct {
@@ -263,7 +264,7 @@ func TestOnlyOptionalEmailsCanBeTurnedOff(t *testing.T) {
 			Email, Optional bool
 		}
 	}
-	if err := json.Unmarshal(call(t, http.MethodGet, preferences, token, "").want(t, http.StatusOK).body, &got); err != nil {
+	if err := json.Unmarshal(call(t, http.MethodGet, preferences, token, "").Want(t, http.StatusOK).Content, &got); err != nil {
 		t.Fatal(err)
 	}
 	if len(got.Preferences) != 4 {
@@ -278,13 +279,13 @@ func TestOnlyOptionalEmailsCanBeTurnedOff(t *testing.T) {
 
 func TestATooLargeBodyIsRefused(t *testing.T) {
 	body := `{"email":false,"x":"` + strings.Repeat("x", 1<<20) + `"}`
-	call(t, http.MethodPut, preferences+"/order-payment-due", newAccount(t).token(t), body).want(t, http.StatusBadRequest)
+	call(t, http.MethodPut, preferences+"/order-payment-due", newAccount(t).token(t), body).Want(t, http.StatusBadRequest)
 }
 
 // openStream returns a value each time the live stream says that something changed; the channel closes when it ends.
-func openStream(t *testing.T, on *running, token string) <-chan struct{} {
+func openStream(t *testing.T, on *testkit.Service, token string) <-chan struct{} {
 	t.Helper()
-	r, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, on.url+"/api/notifications/live", nil)
+	r, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, on.URL+"/api/notifications/live", nil)
 	r.Header.Set("Authorization", "Bearer "+token)
 	resp, err := http.DefaultClient.Do(r)
 	if err != nil {
@@ -342,15 +343,15 @@ func TestAStopEndsTheStreamsAndIsClean(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = second.stop() })
-	if err := second.untilHealthy(); err != nil {
+	t.Cleanup(func() { _ = second.Stop() })
+	if err := second.UntilHealthy(); err != nil {
 		t.Fatal(err)
 	}
 	changes := openStream(t, second, token)
 	next(t, changes)
 
 	started := time.Now()
-	if err := second.stop(); err != nil {
+	if err := second.Stop(); err != nil {
 		t.Error(err)
 	}
 	if took := time.Since(started); took > 8*time.Second {
@@ -361,17 +362,17 @@ func TestAStopEndsTheStreamsAndIsClean(t *testing.T) {
 }
 
 func TestWithoutADatabaseTheServiceIsAliveButNotHealthy(t *testing.T) {
-	if got := app.health("/health"); got != http.StatusOK {
+	if got := app.Status("/health"); got != http.StatusOK {
 		t.Errorf("with a database: got %d", got)
 	}
 	without, err := startService(func(c *conf.Bootstrap) { c.Data.DatabaseUrl = "postgresql://nobody@127.0.0.1:1/none" })
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = without.stop() })
+	t.Cleanup(func() { _ = without.Stop() })
 
-	eventually(t, "it is alive", func() bool { return without.health("/alive") == http.StatusOK })
-	if got := without.health("/health"); got != http.StatusServiceUnavailable {
+	testkit.Eventually(t, "it is alive", func() bool { return without.Status("/alive") == http.StatusOK })
+	if got := without.Status("/health"); got != http.StatusServiceUnavailable {
 		t.Errorf("without a database: got %d", got)
 	}
 }
@@ -392,7 +393,7 @@ func TestTheDailyCleanupDeletesNotificationsAfter90Days(t *testing.T) {
 	}
 
 	token := buyer.token(t)
-	eventually(t, "the old one is deleted", func() bool { return list(t, token, "").TotalCount < 2 })
+	testkit.Eventually(t, "the old one is deleted", func() bool { return list(t, token, "").TotalCount < 2 })
 	var left string
 	if err := db.QueryRow(t.Context(), `SELECT event_id FROM notifications.notifications WHERE account_id = $1`, buyer.id).Scan(&left); err != nil || left != "kept" {
 		t.Errorf("left %q, %v", left, err)

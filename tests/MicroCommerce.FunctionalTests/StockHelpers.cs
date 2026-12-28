@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using Google.Protobuf.WellKnownTypes;
+using MicroCommerce.Contracts.Inventory.V1;
 
 namespace MicroCommerce.FunctionalTests;
 
@@ -33,4 +35,19 @@ public static class StockHelpers
 
     public static async Task<int> AvailabilityAsync(this HttpClient client, TestProduct product) =>
         (await client.GetFromJsonAsync<List<AvailabilityDto>>($"/api/availability?productIds={product.Id}", Ct))!.Single().Availability;
+
+    /// <summary>What Checkout calls.</summary>
+    public static InventoryService.InventoryServiceClient Inventory(this ApiFixture app) => new(app.CallsFromService());
+
+    /// <summary>Asks to hold stock for an Order. Returns what is short.</summary>
+    public static async Task<IReadOnlyList<Shortfall>> ReserveAsync(
+        this ApiFixture app, Guid orderId, TimeSpan holdFor, params (TestProduct Product, int Quantity)[] lines)
+    {
+        var request = new ReserveRequest { OrderId = orderId.ToString(), HoldUntil = Timestamp.FromDateTimeOffset(DateTimeOffset.UtcNow + holdFor) };
+        request.Lines.AddRange(lines.Select(l => new ReserveLine { ProductId = l.Product.Id.ToString(), Quantity = l.Quantity }));
+        return (await app.Inventory().ReserveAsync(request, cancellationToken: Ct)).Shortfalls;
+    }
+
+    public static async Task ReservedAsync(this ApiFixture app, Guid orderId, params (TestProduct Product, int Quantity)[] lines) =>
+        (await app.ReserveAsync(orderId, TimeSpan.FromMinutes(5), lines)).ShouldBeEmpty();
 }

@@ -135,7 +135,6 @@ internal static class KubernetesDeployment
             AddServiceProbes(container);
             container.Resources = Resources(cpu: "250m", memory: "256Mi", memoryLimit: "768Mi");
 
-            AddDaprSidecar(k, "apiservice", receivesEvents: false);
             RunSeveralCopies(k);
             // Load, not the chart, decides the number of copies: a redeploy must not reset it.
             ((Deployment)k.Workload!).Spec.Replicas = null;
@@ -146,14 +145,9 @@ internal static class KubernetesDeployment
                     ["scaleTargetRef"] = new { apiVersion = "apps/v1", kind = "Deployment", name = k.Workload!.Metadata.Name },
                     ["minReplicas"] = 2,
                     ["maxReplicas"] = 6,
-                    // Only the API's container: the Dapr sidecar's CPU says nothing about load.
                     ["metrics"] = new[]
                     {
-                        new
-                        {
-                            type = "ContainerResource",
-                            containerResource = new { name = "cpu", container = container.Name, target = new { type = "Utilization", averageUtilization = 70 } },
-                        },
+                        new { type = "Resource", resource = new { name = "cpu", target = new { type = "Utilization", averageUtilization = 70 } } },
                     },
                     // The default of 5 minutes makes scaling down hard to watch.
                     ["behavior"] = new { scaleDown = new { stabilizationWindowSeconds = 60 } },
@@ -170,7 +164,7 @@ internal static class KubernetesDeployment
             AddServiceProbes(container);
             container.Resources = Resources(cpu: "50m", memory: "64Mi");
 
-            AddDaprSidecar(k, "notifications", receivesEvents: true);
+            AddDaprSidecar(k, "notifications");
             RunSeveralCopies(k);
         });
 
@@ -212,9 +206,9 @@ internal static class KubernetesDeployment
 
     /// <summary>
     /// daprd as a native sidecar: it starts before the service and stops after it. Only pub/sub is used, so the
-    /// Dapr control plane isn't needed. A service that receives events checks the token that daprd sends.
+    /// Dapr control plane isn't needed. The service checks the token that daprd sends.
     /// </summary>
-    private static void AddDaprSidecar(KubernetesResource k, string appId, bool receivesEvents)
+    private static void AddDaprSidecar(KubernetesResource k, string appId)
     {
         var sidecar = new ContainerV1
         {
@@ -230,11 +224,10 @@ internal static class KubernetesDeployment
             Env =
             {
                 new() { Name = "REDIS_PASSWORD", ValueFrom = new() { SecretKeyRef = new() { Name = "redis-secrets", Key = "REDIS_PASSWORD" } } },
+                new() { Name = "APP_API_TOKEN", ValueFrom = new() { SecretKeyRef = new() { Name = $"{appId}-secrets", Key = "APP_API_TOKEN" } } },
             },
             Resources = Resources(cpu: "50m", memory: "64Mi"),
         };
-        if (receivesEvents)
-            sidecar.Env.Add(new() { Name = "APP_API_TOKEN", ValueFrom = new() { SecretKeyRef = new() { Name = $"{appId}-secrets", Key = "APP_API_TOKEN" } } });
         k.Workload!.PodTemplate.Spec.InitContainers.Add(sidecar);
         AddConfigMap(k, $"{appId}-dapr-components", "components", "/components", new() { ["pubsub.yaml"] = PubSubComponent }, sidecar);
     }

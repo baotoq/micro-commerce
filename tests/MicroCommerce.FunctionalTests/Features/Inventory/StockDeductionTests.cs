@@ -1,7 +1,5 @@
 using System.Net;
-using MicroCommerce.ApiService.Features.Inventory;
-using MicroCommerce.Domain.SharedKernel;
-using Microsoft.Extensions.DependencyInjection;
+using MicroCommerce.Contracts.Inventory.V1;
 
 namespace MicroCommerce.FunctionalTests.Features.Inventory;
 
@@ -18,7 +16,7 @@ public class StockDeductionTests(ApiFixture app) : TestBase<ApiFixture>
         var admin = app.NewAdmin();
         var mug = await admin.PublishedAsync(stock: 5);
         var bowl = await admin.PublishedAsync(stock: 5);
-        var id = OrderId.New();
+        var id = Guid.NewGuid();
         await ReserveAsync(id, Hold, (mug, 2), (bowl, 1));
         (await StockAsync(admin, mug)).ShouldBe((5, 2));
 
@@ -28,7 +26,7 @@ public class StockDeductionTests(ApiFixture app) : TestBase<ApiFixture>
         (await StockAsync(admin, bowl)).ShouldBe((4, 0));
         (await admin.AvailabilityAsync(mug)).ShouldBe(3);
 
-        // Temporal can run it again, also at the same time, and a late release has nothing to give back.
+        // Checkout can ask again, also at the same time, and a late release has nothing to give back.
         await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => ConsumeAsync(id)));
         await ReleaseAsync(id);
         (await StockAsync(admin, mug)).ShouldBe((3, 0));
@@ -40,7 +38,7 @@ public class StockDeductionTests(ApiFixture app) : TestBase<ApiFixture>
     {
         var admin = app.NewAdmin();
         var product = await admin.PublishedAsync(stock: 10);
-        var id = OrderId.New();
+        var id = Guid.NewGuid();
         await ReserveAsync(id, Hold, (product, 3));
 
         await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => ConsumeAsync(id)));
@@ -53,14 +51,14 @@ public class StockDeductionTests(ApiFixture app) : TestBase<ApiFixture>
     {
         var admin = app.NewAdmin();
         var product = await admin.PublishedAsync(stock: 5);
-        var (lapsed, released) = (OrderId.New(), OrderId.New());
+        var (lapsed, released) = (Guid.NewGuid(), Guid.NewGuid());
         await ReserveAsync(lapsed, TimeSpan.FromMinutes(-1), (product, 2));
         await ReserveAsync(released, Hold, (product, 1));
         await ReleaseAsync(released);
 
         await ConsumeAsync(lapsed);
         await ConsumeAsync(released);
-        await ConsumeAsync(OrderId.New());
+        await ConsumeAsync(Guid.NewGuid());
 
         (await StockAsync(admin, product)).ShouldBe((3, 0));
     }
@@ -71,12 +69,12 @@ public class StockDeductionTests(ApiFixture app) : TestBase<ApiFixture>
         var admin = app.NewAdmin();
         var mug = await admin.PublishedAsync(stock: 100);
         var bowl = await admin.PublishedAsync(stock: 100);
-        var paid = Enumerable.Range(0, 30).Select(_ => OrderId.New()).ToList();
+        var paid = Enumerable.Range(0, 30).Select(_ => Guid.NewGuid()).ToList();
         foreach (var id in paid) await ReserveAsync(id, Hold, (mug, 1), (bowl, 2));
 
         await Task.WhenAll(
             Task.WhenAll(paid.Select(ConsumeAsync)),
-            Task.WhenAll(Enumerable.Range(0, 20).Select(i => ReserveAsync(OrderId.New(), Hold, i % 2 == 0 ? [(mug, 1), (bowl, 1)] : [(bowl, 1), (mug, 1)]))))
+            Task.WhenAll(Enumerable.Range(0, 20).Select(i => ReserveAsync(Guid.NewGuid(), Hold, i % 2 == 0 ? [(mug, 1), (bowl, 1)] : [(bowl, 1), (mug, 1)]))))
             .WaitAsync(TimeSpan.FromSeconds(60), Ct);
 
         (await StockAsync(admin, mug)).ShouldBe((70, 20));
@@ -93,7 +91,7 @@ public class StockDeductionTests(ApiFixture app) : TestBase<ApiFixture>
         for (var round = 0; round < 10; round++)
         {
             var before = await admin.StockAsync(product.Id);
-            var id = OrderId.New();
+            var id = Guid.NewGuid();
             await ReserveAsync(id, Hold, (product, 1));
 
             var edit = admin.SetStockAsync(product.Id, 50, before.Version);
@@ -118,7 +116,7 @@ public class StockDeductionTests(ApiFixture app) : TestBase<ApiFixture>
     {
         var admin = app.NewAdmin();
         var product = await admin.PublishedAsync(stock: 10);
-        var id = OrderId.New();
+        var id = Guid.NewGuid();
         await ReserveAsync(id, Hold, (product, 4));
         await ConsumeAsync(id);
 
@@ -133,7 +131,7 @@ public class StockDeductionTests(ApiFixture app) : TestBase<ApiFixture>
     {
         var admin = app.NewAdmin();
         var product = await admin.PublishedAsync(stock: 5);
-        var id = OrderId.New();
+        var id = Guid.NewGuid();
         await ReserveAsync(id, Hold, (product, 4));
         (await admin.SetStockAsync(product.Id, 2, product.StockVersion)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
@@ -147,7 +145,7 @@ public class StockDeductionTests(ApiFixture app) : TestBase<ApiFixture>
     {
         var admin = app.NewAdmin();
         var product = await admin.PublishedAsync(stock: 5);
-        var id = OrderId.New();
+        var id = Guid.NewGuid();
         await ReserveAsync(id, Hold, (product, 1));
         ApiFixture.Catalog.Unpublish(product.Id);
 
@@ -162,20 +160,10 @@ public class StockDeductionTests(ApiFixture app) : TestBase<ApiFixture>
         return (current.Stock, current.Reserved);
     }
 
-    private Task ConsumeAsync(OrderId id) => WithReservationsAsync(r => r.ConsumeAsync(id, Ct));
+    private Task ConsumeAsync(Guid id) => app.Inventory().ConsumeAsync(new ConsumeRequest { OrderId = id.ToString() }, cancellationToken: Ct).ResponseAsync;
 
-    private Task ReleaseAsync(OrderId id) => WithReservationsAsync(r => r.ReleaseAsync(id, Ct));
+    private Task ReleaseAsync(Guid id) => app.Inventory().ReleaseAsync(new ReleaseRequest { OrderId = id.ToString() }, cancellationToken: Ct).ResponseAsync;
 
-    private Task ReserveAsync(OrderId id, TimeSpan holdFor, params (TestProduct Product, int Quantity)[] lines) =>
-        WithReservationsAsync(async r => (await r.ReserveAsync(
-            id,
-            lines.ToDictionary(l => ProductId.From(l.Product.Id), l => l.Quantity),
-            DateTimeOffset.UtcNow + holdFor,
-            Ct)).ShouldBeEmpty());
-
-    private async Task WithReservationsAsync(Func<IStockReservations, Task> act)
-    {
-        using var scope = app.Services.CreateScope();
-        await act(scope.ServiceProvider.GetRequiredService<IStockReservations>());
-    }
+    private async Task ReserveAsync(Guid id, TimeSpan holdFor, params (TestProduct Product, int Quantity)[] lines) =>
+        (await app.ReserveAsync(id, holdFor, lines)).ShouldBeEmpty();
 }

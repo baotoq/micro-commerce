@@ -19,9 +19,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/go-kratos/kratos/v3/config"
-	"github.com/go-kratos/kratos/v3/config/env"
-	"github.com/go-kratos/kratos/v3/config/file"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/testcontainers/testcontainers-go"
@@ -29,6 +26,8 @@ import (
 	"github.com/testcontainers/testcontainers-go/wait"
 	"go.temporal.io/sdk/client"
 
+	"github.com/baotoq/micro-commerce/chassis/config"
+	"github.com/baotoq/micro-commerce/chassis/testkit"
 	"github.com/baotoq/micro-commerce/notifications/internal/conf"
 )
 
@@ -44,7 +43,6 @@ const (
 	realmFile = "../../../../deploy/k8s/infra/keycloak/realms/micro-commerce-realm.json"
 
 	sidecarToken = "sidecar"
-	patience     = 30 * time.Second
 )
 
 // Every run has its own passwords.
@@ -56,7 +54,7 @@ var (
 	keycloak string
 	mailpit  string
 	smtp     *gate
-	app      *running
+	app      *testkit.Service
 )
 
 func TestMain(m *testing.M) {
@@ -161,68 +159,35 @@ func runWithStack(m *testing.M) (code int, err error) {
 	if app, err = startService(nil); err != nil {
 		return 0, err
 	}
-	defer func() { err = errors.Join(err, app.stop()) }()
-	if err := app.untilHealthy(); err != nil {
+	defer func() { err = errors.Join(err, app.Stop()) }()
+	if err := app.UntilHealthy(); err != nil {
 		return 0, err
 	}
 	return m.Run(), nil
 }
 
-// running is one copy of the service.
-type running struct {
-	url  string
-	stop func() error
-}
-
 // startService starts a copy on a free port, with the real configuration file. change may alter what was read from it.
-func startService(change func(*conf.Bootstrap)) (*running, error) {
-	free, err := net.Listen("tcp", "127.0.0.1:0")
+func startService(change func(*conf.Bootstrap)) (*testkit.Service, error) {
+	ctx := context.Background()
+	port, err := testkit.FreePort(ctx)
 	if err != nil {
 		return nil, err
 	}
-	address := free.Addr().String()
-	_ = free.Close()
-	if err := os.Setenv("PORT", address[strings.LastIndex(address, ":")+1:]); err != nil {
+	if err := os.Setenv("PORT", port); err != nil {
 		return nil, err
 	}
-	c, err := conf.Load(config.WithSource(env.NewSource(), file.NewSource("../../configs")))
-	if err != nil {
+	c := &conf.Bootstrap{}
+	if err := config.Load("../../configs", c); err != nil {
 		return nil, err
 	}
 	if change != nil {
 		change(c)
 	}
-	parts, cleanup, err := newApp(context.Background(), c)
+	parts, cleanup, err := newApp(ctx, c)
 	if err != nil {
 		return nil, err
 	}
-	ended := make(chan error, 1)
-	go func() { ended <- parts.Run() }()
-	return &running{url: "http://" + address, stop: sync.OnceValue(func() error {
-		defer cleanup()
-		if err := parts.Stop(); err != nil {
-			return err
-		}
-		return <-ended
-	})}, nil
-}
-
-func (r *running) health(path string) int {
-	resp, err := limited.Get(r.url + path)
-	if err != nil {
-		return 0
-	}
-	_ = resp.Body.Close()
-	return resp.StatusCode
-}
-
-func (r *running) untilHealthy() error {
-	for deadline := time.Now().Add(patience); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
-		if r.health("/health") == http.StatusOK {
-			return nil
-		}
-	}
-	return errors.New("the service didn't become healthy")
+	return testkit.Run(parts, cleanup, port), nil
 }
 
 // gate stands between the service and Mailpit, and can be shut to play an outage.
@@ -297,7 +262,7 @@ func newAccount(t *testing.T, change ...func(user map[string]any)) account {
 	r, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, keycloak+"/admin/realms/micro-commerce/users", bytes.NewReader(body))
 	r.Header.Set("Authorization", "Bearer "+admin)
 	r.Header.Set("Content-Type", "application/json")
-	resp := do(t, r)
+	resp := testkit.Do(t, r)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("create an Account: got %d", resp.StatusCode)
 	}
@@ -319,57 +284,20 @@ func signIn(t *testing.T, realm string, form url.Values) string {
 	t.Helper()
 	r, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, keycloak+"/realms/"+realm+"/protocol/openid-connect/token", strings.NewReader(form.Encode()))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	resp := do(t, r)
+	resp := testkit.Do(t, r)
 	var got struct {
 		Token string `json:"access_token"`
 	}
-	if err := json.Unmarshal(resp.body, &got); err != nil || got.Token == "" {
+	if err := json.Unmarshal(resp.Content, &got); err != nil || got.Token == "" {
 		t.Fatalf("sign in to %s: got %d", realm, resp.StatusCode)
 	}
 	return got.Token
 }
 
-type response struct {
-	*http.Response
-	body []byte
-}
-
-// limited fails a test that gets a stream where it expects an answer, instead of waiting for the end.
-var limited = &http.Client{Timeout: 10 * time.Second}
-
-func do(t *testing.T, r *http.Request) response {
-	t.Helper()
-	resp, err := limited.Do(r)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return response{resp, body}
-}
-
 // call calls the API as the holder of a token; "" for nobody.
-func call(t *testing.T, method, path, token, body string) response {
+func call(t *testing.T, method, path, token, body string) testkit.Response {
 	t.Helper()
-	r, _ := http.NewRequestWithContext(t.Context(), method, app.url+path, strings.NewReader(body))
-	if token != "" {
-		r.Header.Set("Authorization", "Bearer "+token)
-	}
-	return do(t, r)
-}
-
-func (r response) want(t *testing.T, status int) response {
-	t.Helper()
-	if r.StatusCode != status {
-		t.Fatalf("%s %s: got %d, want %d: %s", r.Request.Method, r.Request.URL.Path, r.StatusCode, status, r.body)
-	}
-	if status >= 400 && r.Header.Get("Content-Type") != "application/problem+json" {
-		t.Errorf("an error without problem details: %q", r.Header.Get("Content-Type"))
-	}
-	return r
+	return testkit.Call(t, method, app.URL+path, token, body)
 }
 
 // deliver hands the service an event as its Dapr sidecar does, and returns what the sidecar is told.
@@ -388,10 +316,10 @@ func deliver(t *testing.T, kind string, to account, eventID string, fields map[s
 
 func deliverRaw(t *testing.T, kind, body string) string {
 	t.Helper()
-	r, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, app.url+"/dapr/events/"+kind, strings.NewReader(body))
+	r, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, app.URL+"/dapr/events/"+kind, strings.NewReader(body))
 	r.Header.Set("dapr-api-token", sidecarToken)
 	var got struct{ Status string }
-	if err := json.Unmarshal(do(t, r).want(t, http.StatusOK).body, &got); err != nil {
+	if err := json.Unmarshal(testkit.Do(t, r).Want(t, http.StatusOK).Content, &got); err != nil {
 		t.Fatal(err)
 	}
 	return got.Status
@@ -410,7 +338,7 @@ type page struct {
 func list(t *testing.T, token, query string) page {
 	t.Helper()
 	var got page
-	if err := json.Unmarshal(call(t, http.MethodGet, "/api/notifications"+query, token, "").want(t, http.StatusOK).body, &got); err != nil {
+	if err := json.Unmarshal(call(t, http.MethodGet, "/api/notifications"+query, token, "").Want(t, http.StatusOK).Content, &got); err != nil {
 		t.Fatal(err)
 	}
 	return got
@@ -429,7 +357,7 @@ func only(t *testing.T, token string) notification {
 // emailed waits until the service is done with the email of a Notification, whether it sent one or not.
 func emailed(t *testing.T, id string) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), patience)
+	ctx, cancel := context.WithTimeout(t.Context(), testkit.Patience)
 	defer cancel()
 	if err := temporal.GetWorkflow(ctx, "notification-email-"+id, "").Get(ctx, nil); err != nil {
 		t.Fatal(err)
@@ -446,7 +374,7 @@ func inbox(t *testing.T, a account) []email {
 	t.Helper()
 	get := func(path string, into any) {
 		r, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, mailpit+path, nil)
-		if resp := do(t, r); resp.StatusCode != http.StatusOK || json.Unmarshal(resp.body, into) != nil {
+		if resp := testkit.Do(t, r); resp.StatusCode != http.StatusOK || json.Unmarshal(resp.Content, into) != nil {
 			t.Fatalf("%s: got %d", path, resp.StatusCode)
 		}
 	}
@@ -456,14 +384,4 @@ func inbox(t *testing.T, a account) []email {
 		get("/api/v1/message/"+found.Messages[i].ID, &found.Messages[i])
 	}
 	return found.Messages
-}
-
-func eventually(t *testing.T, what string, done func() bool) {
-	t.Helper()
-	for deadline := time.Now().Add(patience); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
-		if done() {
-			return
-		}
-	}
-	t.Fatalf("%s: it didn't happen", what)
 }

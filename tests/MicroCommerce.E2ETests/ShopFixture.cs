@@ -19,7 +19,7 @@ public class ShopFixture : IAsyncLifetime
     public const int WebPort = 5174;
 
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromMinutes(5);
-    private static readonly string[] Resources = ["apiservice", "catalog", "keycloak", "temporal", "web", "notifications", "media", "payment", "mailpit"];
+    private static readonly string[] Resources = ["apiservice", "catalog", "checkout", "keycloak", "temporal", "web", "notifications", "media", "payment", "mailpit"];
 
     private string? _originalWorkingDirectory;
     private IPlaywright? _playwright;
@@ -34,6 +34,8 @@ public class ShopFixture : IAsyncLifetime
     public HttpClient ApiClient { get; private set; } = null!;
 
     public HttpClient CatalogClient { get; private set; } = null!;
+
+    public HttpClient CheckoutClient { get; private set; } = null!;
 
     public HttpClient MediaClient { get; private set; } = null!;
 
@@ -98,6 +100,7 @@ public class ShopFixture : IAsyncLifetime
 
         ApiClient = App.CreateHttpClient("apiservice", "http");
         CatalogClient = App.CreateHttpClient("catalog", "http");
+        CheckoutClient = App.CreateHttpClient("checkout", "http");
         MediaClient = App.CreateHttpClient("media", "http");
         KeycloakClient = App.CreateHttpClient("keycloak", "http");
         MailpitClient = App.CreateHttpClient("mailpit", "http");
@@ -122,6 +125,7 @@ public class ShopFixture : IAsyncLifetime
             _playwright?.Dispose();
             ApiClient?.Dispose();
             CatalogClient?.Dispose();
+            CheckoutClient?.Dispose();
             MediaClient?.Dispose();
             KeycloakClient?.Dispose();
             MailpitClient?.Dispose();

@@ -87,31 +87,46 @@ jobs:
       - run: pnpm --dir src/web build
       - run: pnpm --dir src/web test
 
-  notifications:
-    name: Notification service
+  go:
+    name: ${{ matrix.name }}
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Notification service
+            folder: src/notifications
+          - name: Checkout service
+            folder: src/checkout
+          - name: Go chassis
+            folder: src/chassis
     defaults:
       run:
-        working-directory: src/notifications
+        working-directory: ${{ matrix.folder }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: src/notifications/go.mod
-          cache-dependency-path: src/notifications/go.sum
+          go-version-file: ${{ matrix.folder }}/go.mod
+          cache-dependency-path: ${{ matrix.folder }}/go.sum
       - name: gofmt
         run: |
           unformatted=$(gofmt -l .)
           [ -z "$unformatted" ] || { echo "::error::Not formatted: $unformatted"; exit 1; }
+      - name: go.mod and the code generated from the protobuf files are up to date
+        run: |
+          go mod tidy
+          go generate ./...
+          [ -z "$(git status --porcelain .)" ] || { git diff; exit 1; }
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           version: v2.16.0 # as in README.md
-          working-directory: src/notifications
+          working-directory: ${{ matrix.folder }}
       - run: go test -race ./...
 
   media:
@@ -226,7 +241,7 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: src/notifications/go.mod
-          cache-dependency-path: src/notifications/go.sum
+          cache-dependency-path: src/*/go.sum
       - if: matrix.marketplace
         name: Install Dapr
         env:
@@ -248,6 +263,7 @@ jobs:
           pnpm --dir src/payment install --frozen-lockfile
           uv sync --locked --no-build --project src/catalog
           go -C src/notifications build ./...
+          go -C src/checkout build ./...
           (cd src/media && cargo build --locked)
       - run: dotnet build ${{ matrix.project }}
 
@@ -270,7 +286,7 @@ jobs:
   # Skipped checks (documentation only) count as passed. Cancelled ones don't.
   passed:
     name: CI passed
-    needs: [changes, build, web, notifications, media, payment, catalog, test]
+    needs: [changes, build, web, go, media, payment, catalog, test]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

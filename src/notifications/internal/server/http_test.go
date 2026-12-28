@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/types/known/durationpb"
 
+	"github.com/baotoq/micro-commerce/chassis/signin"
 	"github.com/baotoq/micro-commerce/notifications/internal/biz"
 	"github.com/baotoq/micro-commerce/notifications/internal/conf"
 	"github.com/baotoq/micro-commerce/notifications/internal/service"
@@ -64,8 +65,8 @@ type fakeAuth struct {
 	err     error
 }
 
-func (f fakeAuth) Authenticate(context.Context, string) (service.Identity, error) {
-	return service.Identity{Account: alice, Expires: f.expires}, f.err
+func (f fakeAuth) Authenticate(context.Context, string) (signin.Identity, error) {
+	return signin.Identity{Account: alice, Expires: f.expires}, f.err
 }
 
 func newAPI(t *testing.T, auth fakeAuth) (http.Handler, *fakeStore, *fakeEmails) {

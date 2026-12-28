@@ -40,16 +40,6 @@ dotnet_diagnostic.S3241.severity = none
 
 [tests/MicroCommerce.FunctionalTests/ApiFixture.cs]
 dotnet_diagnostic.S2325.severity = none
-dotnet_diagnostic.S3220.severity = none
-dotnet_diagnostic.S3878.severity = none
-
-[tests/MicroCommerce.FunctionalTests/ClusterStartupTests.cs]
-dotnet_diagnostic.S3220.severity = none
-dotnet_diagnostic.S3878.severity = none
-
-[tests/MicroCommerce.FunctionalTests/DatabaseStartupTests.cs]
-dotnet_diagnostic.S3220.severity = none
-dotnet_diagnostic.S3878.severity = none
 
 [tests/MicroCommerce.FunctionalTests/Performance/BuyingPerformanceTests.cs]
 dotnet_diagnostic.S2094.severity = none

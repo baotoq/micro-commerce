@@ -7,12 +7,9 @@
 
   <ItemGroup>
     <PackageReference Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" />
-    <PackageReference Include="Dapr.AspNetCore" />
     <PackageReference Include="FastEndpoints" />
     <PackageReference Include="FastEndpoints.OpenApi" />
-    <PackageReference Include="Google.Protobuf" />
-    <PackageReference Include="Grpc.Net.ClientFactory" />
-    <PackageReference Include="Grpc.Tools" PrivateAssets="all" />
+    <PackageReference Include="Grpc.AspNetCore" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <PrivateAssets>all</PrivateAssets>
@@ -21,16 +18,13 @@
     <!-- A source generator: nothing of it is needed at run time. -->
     <PackageReference Include="Riok.Mapperly" ExcludeAssets="runtime" PrivateAssets="all" />
     <PackageReference Include="Scalar.AspNetCore" />
-    <PackageReference Include="Temporalio" />
-    <PackageReference Include="Temporalio.Extensions.Hosting" />
-    <PackageReference Include="Temporalio.Extensions.OpenTelemetry" />
     <PackageReference Include="Vogen" />
   </ItemGroup>
 
-  <!-- The contracts of the services that it calls. Each lives in the service that owns it. -->
+  <!-- Each contract lives in the service that owns it. The clients of our own are for the functional tests. -->
   <ItemGroup>
     <Protobuf Include="..\..\catalog\proto\catalog\v1\catalog.proto" ProtoRoot="..\..\catalog\proto" GrpcServices="Client" />
-    <Protobuf Include="..\..\payment\proto\payment\v1\payment.proto" ProtoRoot="..\..\payment\proto" GrpcServices="Client" />
+    <Protobuf Include="..\proto\cart\v1\cart.proto;..\proto\inventory\v1\inventory.proto" ProtoRoot="..\proto" GrpcServices="Both" />
   </ItemGroup>
 
 </Project>

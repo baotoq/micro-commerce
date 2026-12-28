@@ -14,7 +14,7 @@ public class BuyingDbContext(DbContextOptions<BuyingDbContext> options) : DbCont
 
     public DbSet<Cart> Carts => Set<Cart>();
 
-    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<Purchase> Purchases => Set<Purchase>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

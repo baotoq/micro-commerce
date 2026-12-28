@@ -22,6 +22,8 @@ var webPort = builder.Configuration.GetValue<int?>("WebPort");
 
 // Where every service of ours says that it is well.
 const string healthPath = "/health";
+// What tells a service where its database is, and how to sign in there.
+const string databaseUrl = "DATABASE_URL";
 
 // Generated once and kept in user secrets; shown in the dashboard's Parameters view. Never committed.
 var buyerPassword = AddSecret("dev-buyer-password");
@@ -83,10 +85,6 @@ var api = builder.AddDotnetProject("apiservice", "../../shop/MicroCommerce.ApiSe
     .WithHttpHealthCheck(healthPath, endpointName: "http")
     .WithReference(db)
     .WaitFor(db)
-    .WaitFor(redis)
-    .WithEnvironment("Temporal__Address", temporal.GetEndpoint("grpc").Property(EndpointProperty.HostAndPort))
-    .WithEnvironment("Temporal__Namespace", "default")
-    .WaitFor(temporal)
     .WithEnvironment("Authentication__Schemes__Bearer__Authority", keycloakIssuer)
     .WaitFor(keycloak);
 
@@ -136,7 +134,7 @@ else if (fixedPorts)
     web.WithEndpoint("http", e => e.Port = 5173);
 }
 
-// The notification service (019), written in Go with Kratos. The API doesn't know it: it listens to the API's events and
+// The notification service (019), written in Go with Kratos. Nobody calls it: it listens to the other services' events and
 // keeps its Notifications in a schema of its own. Mailpit catches its emails and shows them on its own page, so none
 // reaches a real mailbox.
 var mailpit = builder.AddContainer("mailpit", "axllent/mailpit", "v1.35.1")
@@ -146,13 +144,13 @@ var mailpit = builder.AddContainer("mailpit", "axllent/mailpit", "v1.35.1")
 if (!ephemeral) mailpit.WithLifetime(ContainerLifetime.Persistent);
 var smtp = mailpit.GetEndpoint("smtp");
 
-// Published from the Dockerfile in its folder.
+// Published from the Dockerfile in its folder, which also needs the folder next to it: the chassis that the Go services share.
 var notifications = builder.AddGoApp("notifications", "../../notifications", packagePath: "./cmd/server")
     .WithHttpEndpoint(env: "PORT", targetPort: publishing ? 8080 : null)
     .WithOtlpExporterIfEndpointAvailable(OtlpProtocol.Grpc)
     .WithHttpHealthCheck(healthPath)
     .WithEnvironment("APP_API_TOKEN", daprAppApiToken)
-    .WithEnvironment("DATABASE_URL", db.Resource.UriExpression)
+    .WithEnvironment(databaseUrl, db.Resource.UriExpression)
     .WithEnvironment("TEMPORAL_ADDRESS", temporal.GetEndpoint("grpc").Property(EndpointProperty.HostAndPort))
     .WithEnvironment("TEMPORAL_NAMESPACE", "default")
     .WithAccessTokensOf(keycloakIssuer)
@@ -165,7 +163,8 @@ var notifications = builder.AddGoApp("notifications", "../../notifications", pac
     .WaitFor(db)
     .WaitFor(redis)
     .WaitFor(temporal)
-    .WaitFor(keycloak);
+    .WaitFor(keycloak)
+    .PublishAsDockerFile(container => container.WithDockerfile("../..", "notifications/Dockerfile"));
 
 if (publishing)
 {
@@ -185,7 +184,6 @@ else
         .WithMetadata("redisHost", ReferenceExpression.Create($"{redisEndpoint.Property(EndpointProperty.Host)}:{redisEndpoint.Property(EndpointProperty.Port)}"))
         .WithMetadata("redisPassword", redis.Resource.PasswordParameter!);
 
-    api.WithEnvironment("APP_API_TOKEN", daprAppApiToken).WithDaprSidecar(sidecar => ReceiveEvents(AddPubSub(sidecar, "apiservice")));
     notifications.WithDaprSidecar(sidecar => ReceiveEvents(AddPubSub(sidecar, "notifications")));
 
     // No WaitFor: without the service, only the bell and the emails are missing.
@@ -218,7 +216,7 @@ else
         .WithEndpoint(name: "grpc", scheme: "http", env: "GRPC_PORT")
         .WithOtlpExporterIfEndpointAvailable(OtlpProtocol.HttpProtobuf)
         .WithHttpHealthCheck(healthPath, endpointName: "http")
-        .WithEnvironment("DATABASE_URL", catalogDb.Resource.UriOf(catalogName, catalogPassword.Resource))
+        .WithEnvironment(databaseUrl, catalogDb.Resource.UriOf(catalogName, catalogPassword.Resource))
         .WithAccessTokensOf(keycloakIssuer)
         .WithEnvironment("GRPC_TOKEN", catalogToken)
         .WithEnvironment("SEED_CATEGORIES", "true")
@@ -239,7 +237,7 @@ else
         .WithEndpoint(name: "grpc", scheme: "http", env: "GRPC_PORT")
         .WithOtlpExporterIfEndpointAvailable(OtlpProtocol.HttpProtobuf)
         .WithHttpHealthCheck(healthPath, endpointName: "http")
-        .WithEnvironment("DATABASE_URL", paymentDb.Resource.UriOf(paymentName, paymentPassword.Resource))
+        .WithEnvironment(databaseUrl, paymentDb.Resource.UriOf(paymentName, paymentPassword.Resource))
         .WithAccessTokensOf(keycloakIssuer)
         .WithEnvironment("GRPC_TOKEN", paymentToken)
         // Signs the provider's confirmations.
@@ -249,9 +247,47 @@ else
         .WaitFor(paymentDb)
         .WaitFor(redis)
         .WaitFor(keycloak);
-    // No WaitFor either way: an Order can be placed while Payment is away, and paid once it is back.
-    api.WithEnvironment("Payment__Address", payment.GetEndpoint("grpc")).WithEnvironment("Payment__Token", paymentToken);
+    // No WaitFor: without the service, only paying is missing.
     web.WithReference(payment.GetEndpoint("http"));
+
+    // Checkout (042), written in Go with Kratos: Orders, and the saga that takes each from placed to paid or cancelled. It
+    // is the only one that knows all the others. It asks them with gRPC and tells the rest of the shop with events.
+    const string checkoutName = "checkout";
+    // Whole units of the currency. The Cart shows it and Checkout charges it.
+    const string shippingFee = "30000";
+    var checkoutPassword = AddSecret("checkout-db-password");
+    var shopToken = AddSecret("shop-grpc-token");
+    var checkoutDb = postgres.AddDatabase("checkout-db").WithOwner(checkoutName, checkoutPassword.Resource);
+    // Without TLS a port can't tell HTTP/1.1 from HTTP/2, which gRPC needs. So gRPC has a port of its own.
+    api.WithHttpEndpoint(name: "grpc")
+        .WithEnvironment("Grpc__Port", api.GetEndpoint("grpc").Property(EndpointProperty.TargetPort))
+        .WithEnvironment("Grpc__Token", shopToken)
+        .WithEnvironment("Buying__ShippingFee", shippingFee);
+    var checkout = builder.AddGoApp(checkoutName, "../../checkout", packagePath: "./cmd/server")
+        .WithHttpEndpoint(env: "PORT")
+        .WithOtlpExporterIfEndpointAvailable(OtlpProtocol.Grpc)
+        .WithHttpHealthCheck(healthPath)
+        .WithEnvironment("APP_API_TOKEN", daprAppApiToken)
+        .WithEnvironment(databaseUrl, checkoutDb.Resource.UriOf(checkoutName, checkoutPassword.Resource))
+        .WithEnvironment("TEMPORAL_ADDRESS", temporal.GetEndpoint("grpc").Property(EndpointProperty.HostAndPort))
+        .WithEnvironment("TEMPORAL_NAMESPACE", "default")
+        .WithAccessTokensOf(keycloakIssuer)
+        .WithEnvironment("SHIPPING_FEE", shippingFee)
+        .WithDaprSidecar(sidecar => ReceiveEvents(AddPubSub(sidecar, checkoutName)))
+        .WaitFor(checkoutDb)
+        .WaitFor(redis)
+        .WaitFor(temporal)
+        .WaitFor(keycloak);
+    // No WaitFor: while one of these is away, Orders can still be read, and the saga goes on once it is back.
+    Calls("CART", api.GetEndpoint("grpc"), shopToken);
+    Calls("INVENTORY", api.GetEndpoint("grpc"), shopToken);
+    Calls("CATALOG", catalog.GetEndpoint("grpc"), catalogToken);
+    Calls("PAYMENT", payment.GetEndpoint("grpc"), paymentToken);
+    web.WithReference(checkout.GetEndpoint("http"));
+
+    void Calls(string service, EndpointReference endpoint, IResourceBuilder<ParameterResource> token) => checkout
+        .WithEnvironment($"{service}_ADDRESS", endpoint.Property(EndpointProperty.HostAndPort))
+        .WithEnvironment($"{service}_TOKEN", token);
 
     // The sidecar resource has no WithEnvironment; the toolkit copies environment callbacks from it onto the
     // daprd process. daprd then sends the token as the dapr-api-token header.

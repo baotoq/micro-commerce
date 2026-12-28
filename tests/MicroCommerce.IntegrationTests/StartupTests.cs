@@ -22,6 +22,8 @@ public class StartupTests(AppHostFixture fixture)
     [InlineData("catalog")]
     [InlineData("payment-db")]
     [InlineData("payment")]
+    [InlineData("checkout-db")]
+    [InlineData("checkout")]
     public async Task Resource_becomes_healthy(string resource)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);

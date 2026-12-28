@@ -1,7 +1,7 @@
 <!--
 Sync Impact Report
-- Version: 1.18.0 → 1.19.0 (MINOR: rules for Python services)
-- Why: Catalog (specs/038-catalog) is the first service in Python.
+- Version: 1.19.0 → 1.20.0 (MINOR: a chassis for the Go services)
+- Why: Checkout (specs/042-checkout) is the second service in Go, and needs the same sign-in, telemetry and start-up as the first.
 - Templates: none affected.
 -->
 # MicroCommerce Constitution
@@ -132,7 +132,8 @@ The approved stack. Changing an item here is a constitution amendment.
   lives in the .NET API.
 - **Calls between services**: gRPC, defined in protobuf.
 - **Go services**: Kratos v3, with APIs defined in protobuf. pgx on PostgreSQL with goose migrations, in a schema or database
-  of the service's own.
+  of the service's own. What every one of them needs, such as sign-in, telemetry, health and migrations, is in the module
+  `src/chassis`. It knows nothing of the shop: no rule, no contract and no name of a service.
 - **Rust services**: axum, with `tracing` sent over OTLP. Clippy's warnings count as errors.
 - **TypeScript services**: Fastify, on a Node version that runs TypeScript as it is, so there is no build. `pg` on PostgreSQL
   with plain SQL migrations (node-pg-migrate). `tsc` in strict mode and ESLint with SonarJS, whose warnings count as errors.
@@ -183,4 +184,4 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Compliance**: `/speckit-plan` runs the Constitution Check gate. `/speckit-analyze` flags
   violations in spec, plan and tasks. Code review confirms them before merge.
 
-**Version**: 1.19.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-28
+**Version**: 1.20.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-28

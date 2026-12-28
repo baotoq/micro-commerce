@@ -9,14 +9,11 @@ import (
 	"io/fs"
 	"time"
 
-	"github.com/exaring/otelpgx"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/jackc/pgx/v5/stdlib"
-	"github.com/pressly/goose/v3"
-	"github.com/pressly/goose/v3/lock"
 
+	chassis "github.com/baotoq/micro-commerce/chassis/postgres"
 	"github.com/baotoq/micro-commerce/notifications/internal/biz"
 )
 
@@ -34,15 +31,9 @@ type Store struct {
 
 // OpenStore prepares the connections. It doesn't connect yet.
 func OpenStore(ctx context.Context, url string) (*Store, error) {
-	config, err := pgxpool.ParseConfig(url)
+	pool, err := chassis.Open(ctx, url)
 	if err != nil {
-		// The error could quote the password.
-		return nil, errors.New("DATABASE_URL isn't a PostgreSQL address")
-	}
-	config.ConnConfig.Tracer = otelpgx.NewTracer(otelpgx.WithDisableConnectionDetailsInAttributes())
-	pool, err := pgxpool.NewWithConfig(ctx, config)
-	if err != nil {
-		return nil, fmt.Errorf("open database: %w", err)
+		return nil, err
 	}
 	return &Store{pool: pool}, nil
 }
@@ -53,29 +44,11 @@ func (s *Store) Ping(ctx context.Context) error { return s.pool.Ping(ctx) }
 
 // Migrate brings the schema up to date. Several copies of the service may do so at once.
 func (s *Store) Migrate(ctx context.Context) error {
-	if _, err := s.pool.Exec(ctx, `CREATE SCHEMA IF NOT EXISTS notifications`); err != nil {
-		return fmt.Errorf("create schema: %w", err)
-	}
-	db := stdlib.OpenDBFromPool(s.pool)
-	defer db.Close()
-
 	files, err := fs.Sub(migrations, "migrations")
 	if err != nil {
 		return err
 	}
-	locker, err := lock.NewPostgresSessionLocker()
-	if err != nil {
-		return err
-	}
-	provider, err := goose.NewProvider(goose.DialectPostgres, db, files,
-		goose.WithTableName("notifications.goose_db_version"), goose.WithSessionLocker(locker))
-	if err != nil {
-		return fmt.Errorf("read migrations: %w", err)
-	}
-	if _, err := provider.Up(ctx); err != nil {
-		return fmt.Errorf("migrate: %w", err)
-	}
-	return nil
+	return chassis.Migrate(ctx, s.pool, "notifications", files)
 }
 
 // Add saves a Notification once per Account and event, and returns its ID each time. It returns uuid.Nil when the

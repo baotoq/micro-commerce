@@ -1,0 +1,31 @@
+# ${NAME} comes from the environment, which Aspire fills in; what follows a colon is the default. No secrets here.
+server:
+  http:
+    addr: "${HOST:127.0.0.1}:${PORT}"
+    timeout: 15s
+  auth:
+    authority: ${OIDC_AUTHORITY}
+    audience: ${OIDC_AUDIENCE}
+  dapr_api_token: ${APP_API_TOKEN}
+data:
+  database_url: ${DATABASE_URL}
+  temporal:
+    address: ${TEMPORAL_ADDRESS}
+    namespace: ${TEMPORAL_NAMESPACE}
+  cart:
+    address: ${CART_ADDRESS}
+    token: ${CART_TOKEN}
+  catalog:
+    address: ${CATALOG_ADDRESS}
+    token: ${CATALOG_TOKEN}
+  inventory:
+    address: ${INVENTORY_ADDRESS}
+    token: ${INVENTORY_TOKEN}
+  payment:
+    address: ${PAYMENT_ADDRESS}
+    token: ${PAYMENT_TOKEN}
+  dapr_url: http://127.0.0.1:${DAPR_HTTP_PORT:3500}
+orders:
+  payment_window: ${PAYMENT_WINDOW:900s}
+  reservation_grace: 300s
+  shipping_fee: ${SHIPPING_FEE:30000}

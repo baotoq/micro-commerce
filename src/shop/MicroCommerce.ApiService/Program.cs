@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text.Json;
 using FastEndpoints;
 using FastEndpoints.OpenApi;
@@ -6,32 +5,19 @@ using MicroCommerce.ApiService.Features.Accounts;
 using MicroCommerce.ApiService.Features.Buying;
 using MicroCommerce.ApiService.Features.Buying.Catalog;
 using MicroCommerce.ApiService.Features.Buying.Data;
-using MicroCommerce.ApiService.Features.Buying.Payments;
 using MicroCommerce.ApiService.Features.Inventory;
 using MicroCommerce.ApiService.Features.Inventory.Data;
 using MicroCommerce.ApiService.Infrastructure;
 using MicroCommerce.ApiService.Infrastructure.Data;
-using MicroCommerce.ApiService.Infrastructure.Messaging;
 using MicroCommerce.ApiService.Infrastructure.OpenApi;
 using MicroCommerce.Contracts.Catalog.V1;
-using MicroCommerce.Contracts.Payment.V1;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
-using Temporalio.Extensions.Hosting;
-using Temporalio.Extensions.OpenTelemetry;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
-// What the service defaults don't know about: workflows and the shop's own figures.
-builder.Services.AddOpenTelemetry()
-    .WithTracing(t => t.AddSource(
-        TracingInterceptor.ClientSource.Name,
-        TracingInterceptor.WorkflowsSource.Name,
-        TracingInterceptor.ActivitiesSource.Name))
-    .WithMetrics(m => m.AddMeter(BuyingMetrics.MeterName));
 
 // One database, one schema per area.
 builder.AddNpgsqlDbContext<InventoryDbContext>("micro-commerce-db",
@@ -55,20 +41,16 @@ builder.Services.AddSingleton(TimeProvider.System);
 
 // Keycloak access tokens. Authority, audience and RequireHttpsMetadata are bound from
 // Authentication:Schemes:Bearer (the AppHost sets the Authority to the dev realm).
-// JwtBearer stays the default scheme: the Dapr scheme is only for the sidecar's /dapr/* calls.
+// JwtBearer stays the default scheme: other services have one of their own.
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(o =>
     {
         o.MapInboundClaims = false;
         o.TokenValidationParameters.NameClaimType = "name";
         o.TokenValidationParameters.RoleClaimType = "roles";
-    })
-    // Checks the dapr-api-token header against APP_API_TOKEN, which the AppHost generates. Without one,
-    // a random token nobody knows keeps /dapr/* closed instead of open (Principle IV).
-    .AddDapr(o => o.Token = builder.Configuration["APP_API_TOKEN"] is { Length: > 0 } token
-        ? token
-        : Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
+    });
 
+builder.AddCallsFromServices();
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(AuthPolicies.Admin, p => p.RequireRole(AuthPolicies.AdminRole));
 builder.Services.AddHttpContextAccessor();
@@ -78,35 +60,13 @@ builder.Services.AddScoped<ICurrentAccount, HttpCurrentAccount>();
 builder.Services.AddScoped<IStockLevels, StockLevels>();
 builder.Services.AddScoped<IStockReservations, StockReservations>();
 builder.Services.AddScoped<BuyerCart>();
-builder.Services.AddScoped<StockHold>();
-builder.Services.AddSingleton<BuyingMetrics>();
 builder.Services.AddOptions<BuyingOptions>().BindConfiguration(BuyingOptions.Section)
-    .Validate(o => o.IsValid, "Buying: PaymentWindow and ShippingFee must be above 0, and ReservationGrace 0 or more.")
+    .Validate(o => o.IsValid, "Buying: ShippingFee must be above 0.")
     .ValidateOnStart();
 
-// Catalog (038) and Payment (043) are services of their own.
+// Catalog (038) is a service of its own.
 builder.Services.AddServiceClient<CatalogService.CatalogServiceClient>("Catalog");
 builder.Services.AddScoped<ICatalogClient, GrpcCatalogClient>();
-builder.Services.AddServiceClient<PaymentService.PaymentServiceClient>("Payment");
-builder.Services.AddScoped<IPaymentClient, GrpcPaymentClient>();
-
-// Messaging through the Dapr sidecar.
-builder.Services.AddDaprClient();
-builder.Services.AddSingleton<IIntegrationEventPublisher, DaprIntegrationEventPublisher>();
-
-// Durable workflows: a hosted Temporal worker inside the API.
-builder.Services.AddTemporalClient(options =>
-{
-    options.TargetHost = builder.Configuration["Temporal:Address"] ?? "localhost:7233";
-    options.Namespace = builder.Configuration["Temporal:Namespace"] ?? "default";
-    // The workers take it over from the client. It carries the trace from a request into the workflow it starts.
-    options.Interceptors = [new TracingInterceptor()];
-});
-builder.Services.AddHostedTemporalWorker(OrderWorkflow.TaskQueue)
-    .AddScopedActivities<OrderActivities>()
-    .AddScopedActivities<DeliverOrderActivities>()
-    .AddWorkflow<OrderWorkflow>()
-    .AddWorkflow<DeliverOrderWorkflow>();
 
 builder.Services
     .AddFastEndpoints()
@@ -143,6 +103,10 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
     app.MapScalarApiReference(o => o.AddDocument("v1"));
 }
+
+// What Checkout (042) asks of Cart and Inventory.
+app.MapForServices<CartCalls>();
+app.MapForServices<InventoryCalls>();
 
 app.MapDefaultEndpoints();
 

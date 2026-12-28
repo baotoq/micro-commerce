@@ -55,7 +55,6 @@ public class KubernetesChartTests : IAsyncLifetime
         var deployment = Read("templates/apiservice/deployment.yaml");
         deployment.ShouldNotContain("replicas:");
         deployment.ShouldContain("path: \"/health\"");
-        deployment.ShouldContain("name: \"daprd\"");
         deployment.ShouldContain("maxUnavailable: 0");
     }
 
