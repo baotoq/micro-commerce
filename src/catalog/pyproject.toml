@@ -1,0 +1,63 @@
+[project]
+name = "catalog"
+version = "0.1.0"
+description = "Catalog: Products, Categories, search and recommendations"
+requires-python = ">=3.14"
+dependencies = [
+    "alembic==1.20.1",
+    "fastapi==0.169.1",
+    "grpcio==1.86.1",
+    "opentelemetry-exporter-otlp-proto-http==1.46.2",
+    "opentelemetry-instrumentation-fastapi==0.67b2",
+    "opentelemetry-instrumentation-grpc==0.67b2",
+    "opentelemetry-instrumentation-logging==0.67b2",
+    "opentelemetry-instrumentation-sqlalchemy==0.67b2",
+    "opentelemetry-sdk==1.46.2",
+    "protobuf==7.37.1",
+    "psycopg[binary]==3.3.11",
+    "pyjwt[crypto]==2.15.1",
+    "sqlalchemy[asyncio]==2.1.10",
+    "uvicorn==0.58.0",
+]
+
+[dependency-groups]
+dev = [
+    "grpcio-tools==1.86.1",
+    "httpx==0.29.0",
+    "mypy==2.5.0",
+    "pytest==9.2.0",
+    "ruff==0.17.8",
+    "testcontainers==4.16.0",
+    "types-grpcio==1.86.1.20261226",
+    "types-protobuf==7.37.0.20261227",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integration: starts containers", "performance: slow, only runs with -m performance"]
+addopts = "-m 'not performance' --strict-markers"
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["catalog/v1"]
+
+[tool.ruff.lint]
+select = ["ASYNC", "B", "C4", "C90", "DTZ", "E", "F", "G", "I", "LOG", "N", "PERF", "PIE", "PL", "PT", "RET", "RUF", "S", "SIM", "TC", "UP", "W"]
+# RUF001: text may be Vietnamese. TC: FastAPI and SQLAlchemy read annotations at run time.
+ignore = ["RUF001", "TC001", "TC002", "TC003"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "PLR2004"]
+
+[tool.mypy]
+strict = true
+files = ["catalog", "tests"]
+exclude = ["catalog/v1/"]
+
+[[tool.mypy.overrides]]
+module = ["catalog.v1.*"]
+follow_imports = "silent"
+disable_error_code = ["type-arg", "no-untyped-def", "no-untyped-call"]

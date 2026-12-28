@@ -1,0 +1,34 @@
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+
+
+@dataclass(frozen=True)
+class Config:
+    port: int
+    """Where the web app's requests arrive."""
+    grpc_port: int
+    """Where Cart and Checkout call."""
+    database_url: str = field(repr=False)
+    grpc_token: str = field(repr=False)
+    """Proves that a gRPC call comes from one of the shop's services."""
+    oidc_authority: str
+    oidc_audience: str
+    seed_categories: bool = False
+    """Whether an empty shop starts with a few Categories, for development."""
+
+
+def read_config(env: Mapping[str, str]) -> Config:
+    def text(name: str) -> str:
+        if value := env.get(name):
+            return value
+        raise ValueError(f"{name} is not set")
+
+    return Config(
+        port=int(text("PORT")),
+        grpc_port=int(text("GRPC_PORT")),
+        database_url=text("DATABASE_URL"),
+        grpc_token=text("GRPC_TOKEN"),
+        oidc_authority=text("OIDC_AUTHORITY"),
+        oidc_audience=text("OIDC_AUDIENCE"),
+        seed_categories=env.get("SEED_CATEGORIES") == "true",
+    )

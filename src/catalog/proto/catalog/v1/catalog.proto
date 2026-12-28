@@ -1,0 +1,31 @@
+syntax = "proto3";
+
+package microcommerce.catalog.v1;
+
+option csharp_namespace = "MicroCommerce.Contracts.Catalog.V1";
+
+// What Cart and Checkout ask of Catalog. A caller proves who it is with the header "authorization: Bearer <the token that the
+// services share>".
+service CatalogService {
+  // Reads what Buyers can see now of up to 50 Products. One that is a Draft, or that doesn't exist, is missing from the
+  // answer. INVALID_ARGUMENT: more than 50, or an ID that isn't a UUID.
+  rpc GetProducts(GetProductsRequest) returns (GetProductsResponse);
+}
+
+message GetProductsRequest {
+  repeated string product_ids = 1;
+}
+
+message GetProductsResponse {
+  // In no particular order.
+  repeated Product products = 1;
+}
+
+message Product {
+  string id = 1;
+  string name = 2;
+  // In whole đồng.
+  int64 price = 3;
+  // Media has the file. Not set when the Product has no image.
+  optional string cover_image_id = 4;
+}
