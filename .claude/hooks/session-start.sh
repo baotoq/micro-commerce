@@ -9,7 +9,7 @@
 set -euo pipefail
 
 # On a person's own machine this changes nothing.
-[ "${CLAUDE_CODE_REMOTE:-}" = true ] || exit 0
+[[ "${CLAUDE_CODE_REMOTE:-}" = true ]] || exit 0
 
 cd "$(dirname "$0")/../.."
 
@@ -20,13 +20,16 @@ export PATH="$bin:$HOME/.cargo/bin:/usr/local/go/bin:/opt/node22/bin:$PATH"
 logs=$(mktemp -d)
 trap 'rm -rf "$logs"' EXIT
 
-download() { curl --proto '=https' --tlsv1.2 -fsSL --retry 3 "$1"; }
+download() {
+  local url=$1
+  curl --proto '=https' --tlsv1.2 -fsSL --retry 3 "$url"
+}
 
 # Prints what a pattern captures in a file, so that each version is written down in one place only.
 pinned() {
-  local version
-  version=$(sed -nE "s|.*$1.*|\1|p" "$2" | head -n 1)
-  [ -n "$version" ] || { echo "No version found in $2 for: $1" >&2; return 1; }
+  local pattern=$1 file=$2 version
+  version=$(sed -nE "s|.*$pattern.*|\1|p" "$file" | head -n 1)
+  [[ -n "$version" ]] || { echo "No version found in $file for: $pattern" >&2; return 1; }
   echo "$version"
 }
 
@@ -34,7 +37,7 @@ install_dotnet() {
   local sdk aspire
   sdk=$(pinned '"version": "([0-9.]+)"' global.json)
   # /usr/share/dotnet is where .NET programs look for the runtime when DOTNET_ROOT isn't set.
-  if [ ! -d "/usr/share/dotnet/sdk/$sdk" ]; then
+  if [[ ! -d "/usr/share/dotnet/sdk/$sdk" ]]; then
     mkdir -p /usr/share/dotnet
     download "https://builds.dotnet.microsoft.com/dotnet/Sdk/$sdk/dotnet-sdk-$sdk-linux-x64.tar.gz" | tar -xz -C /usr/share/dotnet
   fi
@@ -110,7 +113,7 @@ start_docker() {
 
 # All at once, to stay below the five minutes after which the result of a setup script isn't cached.
 steps=(install_dotnet install_node install_go install_dapr install_python install_rust)
-[ "${1:-}" = --without-docker ] || steps+=(start_docker)
+[[ "${1:-}" = --without-docker ]] || steps+=(start_docker)
 declare -A pids
 for step in "${steps[@]}"; do
   (set -e; "$step") >"$logs/$step" 2>&1 &
@@ -123,5 +126,5 @@ for step in "${steps[@]}"; do
   failed=1
   { echo "session-start: $step failed"; tail -n 40 "$logs/$step"; } >&2
 done
-[ "$failed" = 1 ] || echo "Done: ${steps[*]}"
+[[ "$failed" = 1 ]] || echo "Done: ${steps[*]}"
 exit "$failed"
