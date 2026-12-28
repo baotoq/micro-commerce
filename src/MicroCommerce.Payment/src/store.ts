@@ -82,7 +82,7 @@ export class PaymentStore {
       `UPDATE refunds SET tries = tries + 1, next_try_at = $2::timestamptz + least(60, 2 ^ least(tries, 6)) * interval '1 second' WHERE id = $1`, [id, now])
   }
 
-  async isReachable(): Promise<boolean> {
+  isReachable(): Promise<boolean> {
     return this.#db.query('SELECT 1').then(() => true, () => false)
   }
 }
