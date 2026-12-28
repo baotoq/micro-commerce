@@ -14,36 +14,36 @@ dotnet_diagnostic.S4581.severity = none
 
 # What Sonar already found when its rules joined the build. Fix the finding and delete its line; don't add any.
 
-[src/dotnet/MicroCommerce.ApiService/Features/Catalog/Data/ProductConfiguration.cs]
+[src/shop/MicroCommerce.ApiService/Features/Catalog/Data/ProductConfiguration.cs]
 dotnet_diagnostic.S3878.severity = none
 
-[src/dotnet/MicroCommerce.ApiService/Features/Catalog/StockReservations.cs]
+[src/shop/MicroCommerce.ApiService/Features/Catalog/StockReservations.cs]
 dotnet_diagnostic.S3267.severity = none
 
-[src/dotnet/MicroCommerce.ApiService/Program.cs]
+[src/shop/MicroCommerce.ApiService/Program.cs]
 dotnet_diagnostic.S1118.severity = none
 dotnet_diagnostic.S1192.severity = none
 
-[src/dotnet/MicroCommerce.AppHost/AppHost.cs]
+[src/aspire/MicroCommerce.AppHost/AppHost.cs]
 dotnet_diagnostic.S1313.severity = none
 dotnet_diagnostic.S3776.severity = none
 dotnet_diagnostic.S6966.severity = none
 
-[src/dotnet/MicroCommerce.AppHost/KubernetesDeployment.cs]
+[src/aspire/MicroCommerce.AppHost/KubernetesDeployment.cs]
 dotnet_diagnostic.S107.severity = none
 dotnet_diagnostic.S1075.severity = none
 dotnet_diagnostic.S8969.severity = none
 
-[src/dotnet/MicroCommerce.Domain/Buying/Cart.cs]
+[src/shop/MicroCommerce.Domain/Buying/Cart.cs]
 dotnet_diagnostic.S2365.severity = none
 
-[src/dotnet/MicroCommerce.Domain/Catalog/Product.cs]
+[src/shop/MicroCommerce.Domain/Catalog/Product.cs]
 dotnet_diagnostic.S2365.severity = none
 
-[src/dotnet/MicroCommerce.Domain/SharedKernel/DomainRuleViolation.cs]
+[src/shop/MicroCommerce.Domain/SharedKernel/DomainRuleViolation.cs]
 dotnet_diagnostic.S3376.severity = none
 
-[src/dotnet/MicroCommerce.ServiceDefaults/Extensions.cs]
+[src/aspire/MicroCommerce.ServiceDefaults/Extensions.cs]
 dotnet_diagnostic.S125.severity = none
 dotnet_diagnostic.S3241.severity = none
 

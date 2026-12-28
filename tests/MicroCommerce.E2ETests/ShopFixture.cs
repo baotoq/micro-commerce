@@ -64,7 +64,7 @@ public class ShopFixture : IAsyncLifetime
 
         using var cts = new CancellationTokenSource(StartupTimeout);
         _originalWorkingDirectory = Directory.GetCurrentDirectory();
-        Directory.SetCurrentDirectory(Path.GetFullPath("../../../../../src/dotnet/MicroCommerce.AppHost", AppContext.BaseDirectory));
+        Directory.SetCurrentDirectory(Path.GetFullPath("../../../../../src/aspire/MicroCommerce.AppHost", AppContext.BaseDirectory));
 
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.MicroCommerce_AppHost>(
             [

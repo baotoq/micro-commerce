@@ -77,7 +77,7 @@ IResourceBuilder<IResourceWithConnectionString> blobs = publishing
         }
     }).AddBlobs("blobs");
 
-var api = builder.AddDotnetProject("apiservice", "../MicroCommerce.ApiService/MicroCommerce.ApiService.csproj")
+var api = builder.AddDotnetProject("apiservice", "../../shop/MicroCommerce.ApiService/MicroCommerce.ApiService.csproj")
     .WithExternalHttpEndpoints()
     // Over plain HTTP, so the check doesn't depend on the machine trusting the ASP.NET dev certificate.
     .WithHttpHealthCheck(healthPath, endpointName: "http")
@@ -94,7 +94,7 @@ var api = builder.AddDotnetProject("apiservice", "../MicroCommerce.ApiService/Mi
 // PostgreSQL refuses to start on one without this. The limit keeps the slot from filling the disk.
 if (!publishing) postgres.WithArgs("-c", "wal_level=logical", "-c", "max_slot_wal_keep_size=1GB");
 
-var web = builder.AddViteApp("web", "../../MicroCommerce.Web")
+var web = builder.AddViteApp("web", "../../web")
     .WithPnpm()
     .WithReference(api)
     .WithEnvironment("VITE_OIDC_AUTHORITY", keycloakIssuer)
@@ -147,7 +147,7 @@ if (!ephemeral) mailpit.WithLifetime(ContainerLifetime.Persistent);
 var smtp = mailpit.GetEndpoint("smtp");
 
 // Published from the Dockerfile in its folder.
-var notifications = builder.AddGoApp("notifications", "../../MicroCommerce.Notifications", packagePath: "./cmd/server")
+var notifications = builder.AddGoApp("notifications", "../../notifications", packagePath: "./cmd/server")
     .WithHttpEndpoint(env: "PORT", targetPort: publishing ? 8080 : null)
     .WithOtlpExporterIfEndpointAvailable(OtlpProtocol.Grpc)
     .WithHttpHealthCheck(healthPath)
@@ -194,7 +194,7 @@ else
 
     // Media (039), written in Rust with axum: takes image files in and gives them out in the sizes that a page needs.
     // Aspire's own Rust integration is still a preview. The cluster gets it with its manifests.
-    var media = builder.AddExecutable("media", "cargo", "../../MicroCommerce.Media", "run", "--quiet")
+    var media = builder.AddExecutable("media", "cargo", "../../media", "run", "--quiet")
         .WithHttpEndpoint(env: "PORT")
         .WithOtlpExporterIfEndpointAvailable(OtlpProtocol.HttpProtobuf)
         .WithHttpHealthCheck(healthPath)
@@ -214,7 +214,7 @@ else
     var paymentPassword = AddSecret("payment-db-password");
     var paymentToken = AddSecret("payment-grpc-token");
     var paymentDb = postgres.AddDatabase("payment-db").WithOwner(paymentName, paymentPassword.Resource);
-    var payment = builder.AddJavaScriptApp(paymentName, "../../MicroCommerce.Payment", runScriptName: "start")
+    var payment = builder.AddJavaScriptApp(paymentName, "../../payment", runScriptName: "start")
         .WithPnpm()
         .WithHttpEndpoint(env: "PORT")
         .WithEndpoint(name: "grpc", scheme: "http", env: "GRPC_PORT")

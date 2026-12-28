@@ -1,5 +1,5 @@
 # The web app for the cluster (036): static files, served by YARP, which also proxies /api.
-#   docker build -f deploy/web.Dockerfile src/MicroCommerce.Web
+#   docker build -f deploy/web.Dockerfile src/web
 
 # The files are the same for every platform, so they are built on the builder's own.
 FROM --platform=$BUILDPLATFORM node:22-slim AS build

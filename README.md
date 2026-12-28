@@ -13,7 +13,7 @@ engineering rules are in [the constitution](.specify/memory/constitution.md).
 | Aspire CLI | 17.0 | `aspire --version` |
 | Node.js and pnpm | Node 24 or later, pnpm 10.30.1 (pinned in each `package.json`) | `node -v && pnpm -v` |
 | Go | 1.27.5 or later (`brew install go`) | `go version` |
-| Rust | 1.100.1 through [rustup](https://rustup.rs), which installs the version that `src/MicroCommerce.Media` names | `rustup --version` |
+| Rust | 1.100.1 through [rustup](https://rustup.rs), which installs the version that `src/media` names | `rustup --version` |
 | golangci-lint | 2.16.0 ([install](https://golangci-lint.run/docs/welcome/install/local/)) | `golangci-lint version` |
 | Container runtime | Docker or Podman | `docker info` or `podman info` |
 | Dapr CLI and runtime | 1.19 or later | `dapr --version` |
@@ -22,7 +22,7 @@ One-time setup:
 
 ```bash
 dapr init --slim                           # installs daprd only; no containers
-pnpm --dir src/MicroCommerce.Web install   # also turns on the Git hooks
+pnpm --dir src/web install   # also turns on the Git hooks
 ```
 
 **Podman users** need these environment variables in their shell profile. Aspire and
@@ -133,9 +133,19 @@ Directory.Build.props                # nullable, warnings as errors, Sonar's ana
 Directory.Packages.props             # every package version, pinned centrally
 
 src/
-├── dotnet/                              # everything in C#
-│   ├── MicroCommerce.AppHost/           # Aspire: postgres, redis, temporal, keycloak, azurite, dapr pubsub, apiservice, notifications and payment + sidecars, media, mailpit, web
-│   ├── MicroCommerce.ServiceDefaults/   # OpenTelemetry, health checks, service discovery, resilience
+├── aspire/                              # starts everything locally; belongs to no service
+│   ├── MicroCommerce.AppHost/           # postgres, redis, temporal, keycloak, azurite, dapr pubsub, apiservice, notifications and payment + sidecars, media, mailpit, web
+│   └── MicroCommerce.ServiceDefaults/   # OpenTelemetry, health checks, service discovery, resilience for C# services
+├── media/                               # Media, in Rust with axum: takes image files in, and gives them out in three sizes (own blob container)
+├── notifications/                       # Notifications, in Go with Kratos v3: Notifications and emails (own schema notifications)
+│   ├── api/                             # its API in protobuf, and the code generated from it
+│   ├── cmd/server/                      # starts it
+│   └── internal/                        # biz (rules), data (PostgreSQL, Keycloak, SMTP), jobs (Temporal), service, server, conf
+├── payment/                             # Payment, in TypeScript with Fastify: Payment Attempts, Refunds and the simulated provider (own database)
+│   ├── migrations/                      # plain SQL, run at the start
+│   ├── proto/                           # its gRPC contract, which the ApiService generates its client from
+│   └── src/                             # payment.ts holds the rules; Node runs the files as they are, without a build
+├── shop/                                # what isn't a service of its own yet, in C#: Catalog, Cart, Inventory and Checkout
 │   ├── MicroCommerce.Domain/            # aggregates, value objects and typed IDs; references only Vogen
 │   └── MicroCommerce.ApiService/
 │       ├── Features/                    # vertical slices: endpoints, validators, workflows, handlers
@@ -143,17 +153,8 @@ src/
 │       │   ├── Buying/                  # Carts and Orders, and what they need of Payment (own DbContext, schema buying)
 │       │   └── Catalog/                 # Categories, Products and their image IDs, Reservations (own DbContext, schema catalog)
 │       └── Infrastructure/              # Data (EF Core), Messaging (Dapr), Mapping (Mapperly), OpenApi
-├── MicroCommerce.Media/             # Rust and axum: takes image files in, and gives them out in three sizes (own blob container)
-├── MicroCommerce.Notifications/     # Go and Kratos v3: Notifications and emails (own schema notifications)
-│   ├── api/                         # its API in protobuf, and the code generated from it
-│   ├── cmd/server/                  # starts it
-│   └── internal/                    # biz (rules), data (PostgreSQL, Keycloak, SMTP), jobs (Temporal), service, server, conf
-├── MicroCommerce.Payment/           # TypeScript and Fastify: Payment Attempts, Refunds and the simulated provider (own database)
-│   ├── migrations/                  # plain SQL, run at the start
-│   ├── proto/                       # its gRPC contract, which the ApiService generates its client from
-│   └── src/                         # payment.ts holds the rules; Node runs the files as they are, without a build
-└── MicroCommerce.Web/               # React + Vite + TypeScript (pnpm), Tailwind CSS
-    └── src/components/              # shared components; ui/ holds shadcn/ui's
+└── web/                                 # the web app: React, Vite and TypeScript (pnpm), Tailwind CSS
+    └── src/components/                  # shared components; ui/ holds shadcn/ui's
 
 deploy/
 ├── k8s/                             # what Argo CD deploys, with Kustomize
@@ -176,13 +177,13 @@ Migrations are applied at startup in Development. Each area has its own DbContex
 migrations. To add one:
 
 ```bash
-cd src/dotnet/MicroCommerce.ApiService
+cd src/shop/MicroCommerce.ApiService
 dotnet ef migrations add <Name> --context AccountsDbContext -o Features/Accounts/Data/Migrations
 dotnet ef migrations add <Name> --context BuyingDbContext   -o Features/Buying/Data/Migrations
 dotnet ef migrations add <Name> --context CatalogDbContext  -o Features/Catalog/Data/Migrations
 ```
 
-The notification service applies its own at startup, from `src/MicroCommerce.Notifications/internal/data/migrations`.
+The notification service applies its own at startup, from `src/notifications/internal/data/migrations`.
 
 ## Notification service API
 
@@ -190,13 +191,13 @@ It is defined in `api/notifications/v1/notifications.proto`, and its settings in
 generate the code again and commit it:
 
 ```bash
-cd src/MicroCommerce.Notifications && go generate ./...
+cd src/notifications && go generate ./...
 ```
 
 ## Web app components
 
 The web app uses [shadcn/ui](https://ui.shadcn.com/docs/components) on Base UI. Add a component from
-`src/MicroCommerce.Web` with `pnpm dlx shadcn add <component>`; it is copied into `src/components/ui`. Colours
+`src/web` with `pnpm dlx shadcn add <component>`; it is copied into `src/components/ui`. Colours
 are the variables in `src/index.css`, for light and dark, so use classes such as `bg-primary`, never fixed colours.
 
 The style is shadcn/ui's Luma, set in `components.json`, so a new component arrives in it. Use `bg-primary` for filled
@@ -220,14 +221,14 @@ SonarCloud analyses every pull request. Its rules also run locally, so that a fi
 
 ```bash
 dotnet build MicroCommerce.slnx                        # C#: SonarAnalyzer.CSharp, as errors
-pnpm --dir src/MicroCommerce.Web lint                  # web app: TypeScript, and ESLint with SonarJS
-pnpm --dir src/MicroCommerce.Payment lint              # Payment: the same
-(cd src/MicroCommerce.Notifications && golangci-lint run)  # Go: linters that match Sonar's rules
-(cd src/MicroCommerce.Media && cargo clippy --all-targets -- -D warnings)  # Rust
+pnpm --dir src/web lint                  # web app: TypeScript, and ESLint with SonarJS
+pnpm --dir src/payment lint              # Payment: the same
+(cd src/notifications && golangci-lint run)  # Go: linters that match Sonar's rules
+(cd src/media && cargo clippy --all-targets -- -D warnings)  # Rust
 ```
 
-What was already there when the rules came in is listed in `.editorconfig`, `src/MicroCommerce.Web/eslint-suppressions.json`
-and `src/MicroCommerce.Notifications/.golangci.yml`. Those lists only get shorter: fix new findings instead of adding them.
+What was already there when the rules came in is listed in `.editorconfig`, `src/web/eslint-suppressions.json`
+and `src/notifications/.golangci.yml`. Those lists only get shorter: fix new findings instead of adding them.
 After fixing an old one in the web app, run `pnpm exec eslint . --prune-suppressions` there.
 
 Two Git hooks, in `.githooks`, look only at what changed:
@@ -253,19 +254,19 @@ doesn't support 7 yet.
 | `tests/MicroCommerce.FunctionalTests` | Every endpoint in process (FastEndpoints.Testing) with signed test tokens: success, validation, 401 and 403. Also the workflows against a real Temporal server. Also the Helm chart that `aspire deploy` installs | A container runtime (Testcontainers: PostgreSQL and Temporal) |
 | `tests/MicroCommerce.IntegrationTests` | The whole AppHost (Aspire.Hosting.Testing): every resource healthy, real Keycloak tokens against `/api/me`, an API restart while an Order waits, the Refund of a late payment, and the Notifications and email that follow | A container runtime, Go, Rust, Node.js and the Dapr CLI (`dapr init --slim`) |
 | `tests/MicroCommerce.E2ETests` | What a person does in Chromium against the whole AppHost: sign-in and passkeys, a Buyer's browsing, Cart, Order and payment up to the email in Mailpit, and what an Admin does with Categories, Products and Orders | What the integration tests need, and port 5174 free. Chromium downloads itself on the first run |
-| `src/MicroCommerce.Notifications` (Go) | Unit tests: which event says what, the configuration, and faults that a real system can't be made to have. The rest run the whole service, or its store, on real systems: tokens and verified addresses from Keycloak with the dev realm, emails in Mailpit, retries, an outage and a restart, the live stream and the daily deletion | A container runtime (Testcontainers: PostgreSQL, Temporal, Keycloak and Mailpit). `-short` runs the unit tests only, without one |
-| `src/MicroCommerce.Media` (Rust) | What becomes of a file: sizes, formats, turned photos, hidden data, files that are huge once unpacked. The whole service on real systems: who may upload and delete, what is refused and why, several uploads at once | A container runtime (Testcontainers: Azurite and Keycloak). `--test resize` runs without one |
-| `src/MicroCommerce.Payment` (Vitest) | The rules: what counts, what is refunded and why. The whole service on a real PostgreSQL: gRPC and HTTP, forged and repeated confirmations, two payments at once, events that survive a broker or a process that is away | A container runtime (Testcontainers: PostgreSQL). `pnpm exec vitest run test/payment.test.ts` runs without one |
-| `src/MicroCommerce.Web` (Vitest) | The home page signed out, signed in, and with the API unreachable; the theme and the Category dialogs; the admin area, price, image order and uploads | Nothing |
+| `src/notifications` (Go) | Unit tests: which event says what, the configuration, and faults that a real system can't be made to have. The rest run the whole service, or its store, on real systems: tokens and verified addresses from Keycloak with the dev realm, emails in Mailpit, retries, an outage and a restart, the live stream and the daily deletion | A container runtime (Testcontainers: PostgreSQL, Temporal, Keycloak and Mailpit). `-short` runs the unit tests only, without one |
+| `src/media` (Rust) | What becomes of a file: sizes, formats, turned photos, hidden data, files that are huge once unpacked. The whole service on real systems: who may upload and delete, what is refused and why, several uploads at once | A container runtime (Testcontainers: Azurite and Keycloak). `--test resize` runs without one |
+| `src/payment` (Vitest) | The rules: what counts, what is refunded and why. The whole service on a real PostgreSQL: gRPC and HTTP, forged and repeated confirmations, two payments at once, events that survive a broker or a process that is away | A container runtime (Testcontainers: PostgreSQL). `pnpm exec vitest run test/payment.test.ts` runs without one |
+| `src/web` (Vitest) | The home page signed out, signed in, and with the API unreachable; the theme and the Category dialogs; the admin area, price, image order and uploads | Nothing |
 
 ```bash
 dotnet test --solution MicroCommerce.slnx             # every .NET suite
 dotnet test --project tests/MicroCommerce.UnitTests   # unit tests only
 dotnet test --project tests/MicroCommerce.E2ETests    # browser tests only
-pnpm --dir src/MicroCommerce.Web test                 # web app unit tests
-go -C src/MicroCommerce.Notifications test -race ./... # notification service
-(cd src/MicroCommerce.Media && cargo test)            # Media
-pnpm --dir src/MicroCommerce.Payment test             # Payment
+pnpm --dir src/web test                 # web app unit tests
+go -C src/notifications test -race ./... # notification service
+(cd src/media && cargo test)            # Media
+pnpm --dir src/payment test             # Payment
 ```
 
 ### On every pull request

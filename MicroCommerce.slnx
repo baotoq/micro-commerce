@@ -1,9 +1,9 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/dotnet/MicroCommerce.ApiService/MicroCommerce.ApiService.csproj" />
-    <Project Path="src/dotnet/MicroCommerce.AppHost/MicroCommerce.AppHost.csproj" />
-    <Project Path="src/dotnet/MicroCommerce.Domain/MicroCommerce.Domain.csproj" />
-    <Project Path="src/dotnet/MicroCommerce.ServiceDefaults/MicroCommerce.ServiceDefaults.csproj" />
+    <Project Path="src/shop/MicroCommerce.ApiService/MicroCommerce.ApiService.csproj" />
+    <Project Path="src/aspire/MicroCommerce.AppHost/MicroCommerce.AppHost.csproj" />
+    <Project Path="src/shop/MicroCommerce.Domain/MicroCommerce.Domain.csproj" />
+    <Project Path="src/aspire/MicroCommerce.ServiceDefaults/MicroCommerce.ServiceDefaults.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/MicroCommerce.E2ETests/MicroCommerce.E2ETests.csproj" />
