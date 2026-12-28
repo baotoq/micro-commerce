@@ -33,8 +33,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: npx --yes @devcontainers/cli@0.93.0 up --workspace-folder .
+      - run: npm install --global --ignore-scripts @devcontainers/cli@0.93.0
+      - run: devcontainer up --workspace-folder .
       - name: Integration tests
         run: >-
-          npx --yes @devcontainers/cli@0.93.0 exec --workspace-folder .
+          devcontainer exec --workspace-folder .
           dotnet test --project src/aspire/MicroCommerce.IntegrationTests
