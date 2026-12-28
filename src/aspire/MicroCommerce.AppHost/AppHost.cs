@@ -61,8 +61,10 @@ if (!ephemeral)
     postgres.WithDataVolume(publishing ? "postgres-data" : null).WithLifetime(ContainerLifetime.Persistent);
     redis.WithDataVolume(publishing ? "redis-data" : null).WithLifetime(ContainerLifetime.Persistent);
     keycloak.WithDataVolume(publishing ? "keycloak-data" : null).WithLifetime(ContainerLifetime.Persistent);
-    temporal.WithArgs("--db-filename", "/temporal-data/temporal.db")
-        .WithVolume("temporal-data", "/temporal-data").WithLifetime(ContainerLifetime.Persistent);
+    // Temporal's own home folder: Docker gives a new volume the owner of the folder it covers, and Temporal doesn't run as
+    // root. In a folder that the image doesn't have, it couldn't create its database.
+    temporal.WithArgs("--db-filename", "/home/temporal/temporal.db")
+        .WithVolume("temporal-data", "/home/temporal").WithLifetime(ContainerLifetime.Persistent);
 }
 
 // Media's images: Azure Blob Storage, run locally as the Azurite emulator.
