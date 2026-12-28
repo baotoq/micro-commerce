@@ -70,10 +70,9 @@ public static class Extensions
             })
             .WithTracing(tracing =>
             {
-                tracing.AddSource(builder.Environment.ApplicationName, "Microsoft.AspNetCore")
+                // Without the gRPC client's own spans, what it calls would have a parent that nobody sees.
+                tracing.AddSource(builder.Environment.ApplicationName, "Microsoft.AspNetCore", "Grpc.Net.Client")
                     .ConfigureSampler((_, configured) => new HealthCheckFilteringSampler(configured))
-                    // Uncomment the following line to enable gRPC instrumentation (requires the OpenTelemetry.Instrumentation.GrpcNetClient package)
-                    //.AddGrpcClientInstrumentation()
                     .AddHttpClientInstrumentation();
             });
 
