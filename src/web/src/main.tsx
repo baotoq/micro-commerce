@@ -9,6 +9,7 @@ import { Toaster } from '@/components/ui/sonner'
 import { App } from './App'
 import { createQueryClient } from './lib/queryClient'
 import { returnPath } from './lib/returnPath'
+import { startServiceWorker } from './lib/serviceWorker'
 
 // Authorization code with PKCE against the public micro-commerce-web client; no secret in the browser.
 // The AppHost passes the authority and client ID as VITE_ environment variables.
@@ -38,10 +39,7 @@ if (import.meta.env.VITE_TELEMETRY === 'true') {
   }
 }
 
-// Only for the page that says the shop can't be reached (public/sw.js). The shop works without it.
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js').catch((error: unknown) => console.warn('The service worker could not start', error))
-}
+startServiceWorker()
 
 const queryClient = createQueryClient()
 
