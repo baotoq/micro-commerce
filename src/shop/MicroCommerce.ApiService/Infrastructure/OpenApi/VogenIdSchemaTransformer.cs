@@ -1,5 +1,4 @@
 using MicroCommerce.Domain.Buying;
-using MicroCommerce.Domain.Catalog;
 using MicroCommerce.Domain.SharedKernel;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
@@ -17,9 +16,7 @@ public sealed class VogenIdSchemaTransformer : IOpenApiSchemaTransformer
     {
         typeof(AccountId),
         typeof(OrderId),
-        typeof(CategoryId),
         typeof(ProductId),
-        typeof(ProductImageId),
     };
 
     public Task TransformAsync(OpenApiSchema schema, OpenApiSchemaTransformerContext context, CancellationToken cancellationToken)

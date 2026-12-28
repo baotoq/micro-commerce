@@ -14,7 +14,9 @@ public class OrderExpiryTests(AppHostFixture fixture)
 {
     private sealed record Node(Guid Id, string Name, List<Node> Children);
 
-    private sealed record Product(Guid Id, int Version, int Availability);
+    private sealed record Product(Guid Id, int Version);
+
+    private sealed record Stock(Guid ProductId, int Availability);
 
     private sealed record Cart(long Total);
 
@@ -43,15 +45,15 @@ public class OrderExpiryTests(AppHostFixture fixture)
         var api = fixture.ApiClient;
         var admin = await fixture.AdminTokenAsync(ct);
         var buyer = await fixture.BuyerTokenAsync(ct);
-        var tree = (await api.GetFromJsonAsync<List<Node>>("/api/shop/categories", ct))!;
+        var tree = (await fixture.CatalogClient.GetFromJsonAsync<List<Node>>("/api/shop/categories", ct))!;
         var product = await SendAsync<Product>(HttpMethod.Post, "/api/admin/products", admin, new
         {
             name = "Expiring mug",
             categoryId = tree.Single(c => c.Name == "Home").Children.Single(c => c.Name == "Kitchen").Id,
             price = 120_000,
-            stock = 1,
         }, HttpStatusCode.Created);
         await SendAsync<Product>(HttpMethod.Post, $"/api/admin/products/{product.Id}/publish", admin, new { version = product.Version }, HttpStatusCode.OK);
+        await SendAsync<Stock>(HttpMethod.Put, $"/api/admin/stock/{product.Id}", admin, new { stock = 1, version = 0 }, HttpStatusCode.OK);
 
         var cart = await SendAsync<Cart>(HttpMethod.Post, "/api/cart/lines", buyer, new { productId = product.Id, quantity = 1 }, HttpStatusCode.OK);
         var order = await SendAsync<Order>(HttpMethod.Post, "/api/orders", buyer, new
@@ -129,7 +131,7 @@ public class OrderExpiryTests(AppHostFixture fixture)
         emails.Count(e => e.Subject.Contains("Refund", StringComparison.OrdinalIgnoreCase)).ShouldBe(1);
 
         async Task<int> AvailabilityAsync() =>
-            (await api.GetFromJsonAsync<Product>($"/api/shop/products/{product.Id}", ct))!.Availability;
+            (await api.GetFromJsonAsync<List<Stock>>($"/api/availability?productIds={product.Id}", ct))!.Single().Availability;
 
         // The workflow tells Payment of the Order a moment after it was placed.
         async Task<Payment> PaymentAsync()
@@ -156,9 +158,12 @@ public class OrderExpiryTests(AppHostFixture fixture)
         {
             using var request = Request(method, url, token);
             if (body is not null) request.Content = JsonContent.Create(body, options: JsonSerializerOptions.Web);
-            var response = await api.SendAsync(request, ct);
+            var response = await ServiceOf(url).SendAsync(request, ct);
             response.StatusCode.ShouldBe(expected, await response.Content.ReadAsStringAsync(ct));
             return (await response.Content.ReadFromJsonAsync<T>(JsonSerializerOptions.Web, ct))!;
         }
     }
+
+    private HttpClient ServiceOf(string url) =>
+        url.StartsWith("/api/admin/products", StringComparison.Ordinal) ? fixture.CatalogClient : fixture.ApiClient;
 }

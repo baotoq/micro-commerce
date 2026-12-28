@@ -16,5 +16,5 @@ public sealed class BuyingOptions
     /// <summary>The Shipping Fee of every Order (042 FR-006).</summary>
     public long ShippingFee { get; init; } = 30_000;
 
-    public bool IsValid => PaymentWindow > TimeSpan.Zero && ReservationGrace >= TimeSpan.Zero && ShippingFee is > 0 and <= Domain.Catalog.Money.MaxValue;
+    public bool IsValid => PaymentWindow > TimeSpan.Zero && ReservationGrace >= TimeSpan.Zero && ShippingFee is > 0 and <= Domain.SharedKernel.Money.MaxValue;
 }

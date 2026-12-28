@@ -38,7 +38,7 @@ public class BuyerOrderTests(ShopFixture fixture) : BrowserTest(fixture)
         // The stock is held, so another visitor can't buy it.
         var visitor = await NewVisitorContextAsync();
         await visitor.GotoAsync($"/products/{mug.Id}");
-        await Expect(visitor.GetByText("Sold out")).ToBeVisibleAsync();
+        await Expect(visitor.GetByRole(AriaRole.Article).GetByText("Sold out")).ToBeVisibleAsync();
     }
 
     [Fact]

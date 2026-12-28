@@ -21,7 +21,7 @@ _Avoid_: Operator, moderator, staff, seller
 ### Catalog
 
 **Product**:
-Something the shop sells, with a name, a description, images, a Category, one price and one stock.
+Something the shop sells, with a name, a description, images, a Category and one price. How many there are of it is its Stock.
 _Avoid_: Item, listing, SKU
 
 **Product status**:
@@ -31,13 +31,27 @@ _Draft_ ⇄ _Published_. Buyers only see Published Products.
 A picture of a Product at a position in its ordered images; the first is the cover. The Product knows its ID, and Media has the file.
 _Avoid_: Photo, thumbnail (as a separate concept)
 
+**Category**:
+A node in the shop's category tree, maintained by Admins. Every Product sits in exactly one leaf Category.
+_Avoid_: Tag, collection, department
+
+**Recommendation**:
+Another Published Product of the same Category, shown under a Product that a visitor looks at.
+_Avoid_: Related item, upsell
+
+### Inventory
+
+**Stock**:
+How many units of a Product are on hand, as an Admin counted them, less those that were sold. A Product that nobody counted has none.
+_Avoid_: Quantity, inventory (for the number)
+
 **Availability**:
 How many units of a Product a Buyer can buy right now: its stock less what active Reservations hold. Buyers see Availability, never stock; Admins see stock.
 _Avoid_: Available stock, inventory
 
-**Category**:
-A node in the shop's category tree, maintained by Admins. Every Product sits in exactly one leaf Category.
-_Avoid_: Tag, collection, department
+**Reservation**:
+Stock of a Product held for a placed Order. It is consumed when the Order is Paid, which is when the units leave stock, and released if the Order is Cancelled. A Cart never holds stock.
+_Avoid_: Hold, lock, allocation
 
 ### Buying
 
@@ -72,10 +86,6 @@ _Avoid_: Gateway, processor, bank
 **Payment Attempt**:
 One try at collecting an Order's Payment: _In progress_, _Succeeded_, _Failed_ or _Abandoned_ (the Buyer started another, or the payment window closed). A Buyer may retry until the payment window closes; at most one attempt succeeds.
 _Avoid_: Retry, transaction
-
-**Reservation**:
-Stock of a Product held for a placed Order. It is consumed when the Order is Paid, which is when the units leave stock, and released if the Order is Cancelled. A Cart never holds stock.
-_Avoid_: Hold, lock, allocation
 
 **Delivery Address**:
 Where an Order is delivered; chosen when it is placed.

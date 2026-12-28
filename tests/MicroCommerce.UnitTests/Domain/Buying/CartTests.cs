@@ -1,5 +1,4 @@
 using MicroCommerce.Domain.Buying;
-using MicroCommerce.Domain.Catalog;
 using MicroCommerce.Domain.SharedKernel;
 
 namespace MicroCommerce.UnitTests.Domain.Buying;

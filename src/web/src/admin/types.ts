@@ -7,9 +7,6 @@ export type AdminProduct = {
   categoryId: string
   status: ProductStatus
   price: number
-  stock: number
-  /** What unpaid Orders hold of the stock. */
-  reserved: number
   /** The first is the cover. */
   imageIds: string[]
   createdAt: string
@@ -22,12 +19,21 @@ export type AdminProductSummary = {
   categoryId: string
   status: ProductStatus
   price: number
-  stock: number
   coverImageId: string | null
   createdAt: string
 }
 
+export type Stock = {
+  productId: string
+  stock: number
+  /** What unpaid Orders hold of the stock. */
+  reserved: number
+  /** 0 when nobody counted it yet. */
+  version: number
+}
+
 export const conflictMessages: Record<string, string> = {
   'product-version-conflict': 'This Product changed elsewhere. Reload the page and try again.',
+  'stock-version-conflict': 'The stock changed, by a sale for example. Reload the page and try again.',
   'image-limit-reached': 'A Product can have at most 9 images.',
 }

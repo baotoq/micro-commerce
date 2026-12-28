@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 // Aspire injects the ApiService's address through service discovery. Proxying keeps the browser
 // same-origin, so the API needs no CORS policy (research R9).
 const apiUrl = process.env.services__apiservice__https__0 ?? process.env.services__apiservice__http__0
+const catalogUrl = process.env.services__catalog__http__0
 const notificationsUrl = process.env.services__notifications__http__0
 const mediaUrl = process.env.services__media__http__0
 const paymentUrl = process.env.services__payment__http__0
@@ -45,6 +46,9 @@ export default defineConfig(({ command }) => ({
     strictPort: true,
     proxy: {
       // Before /api: the first match wins.
+      ...(catalogUrl && Object.fromEntries(
+        ['/api/shop', '/api/admin/products', '/api/admin/categories'].map((path) => [path, { target: catalogUrl, changeOrigin: true }]),
+      )),
       ...(notificationsUrl && { '/api/notifications': { target: notificationsUrl, changeOrigin: true } }),
       ...(mediaUrl && { '/api/images': { target: mediaUrl, changeOrigin: true } }),
       ...(paymentUrl && Object.fromEntries(

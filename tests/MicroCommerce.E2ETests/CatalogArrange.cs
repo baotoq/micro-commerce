@@ -12,6 +12,7 @@ namespace MicroCommerce.E2ETests;
 public static class CatalogArrange
 {
     private const string Description = "Created by the e2e suite";
+    private static readonly string[] CatalogPaths = ["/api/shop", "/api/admin/products", "/api/admin/categories"];
 
     public sealed record CreatedProduct(Guid Id, int Version, string Name);
 
@@ -23,10 +24,20 @@ public static class CatalogArrange
 
     private sealed record Versioned(Guid Id, int Version);
 
+    private sealed record Counted(int Version);
+
     /// <summary>A Product that Buyers can see and buy.</summary>
     public static async Task<CreatedProduct> PublishedProductAsync(
         this ShopFixture fixture, string name, CancellationToken ct, long price = 120_000, int stock = 5, Guid? categoryId = null) =>
         await fixture.PublishAsync(await fixture.CreateProductAsync(name, ct, price, stock, categoryId), ct);
+
+    /// <summary>What is on hand from now on, whatever it was.</summary>
+    public static async Task SetStockAsync(this ShopFixture fixture, CreatedProduct product, int stock, CancellationToken ct)
+    {
+        var response = await fixture.SendAsAdminAsync(HttpMethod.Get, $"/api/admin/stock?productIds={product.Id}", null, HttpStatusCode.OK, ct);
+        var current = (await response.Content.ReadFromJsonAsync<List<Counted>>(JsonSerializerOptions.Web, ct))!.Single();
+        await fixture.SendAsAdminAsync(HttpMethod.Put, $"/api/admin/stock/{product.Id}", new { stock, version = current.Version }, HttpStatusCode.OK, ct);
+    }
 
     /// <summary>
     /// A new top-level Category. A test that lists Products uses its own, so what other tests publish at the
@@ -42,7 +53,7 @@ public static class CatalogArrange
     /// <summary>The starter tree's <c>Home › Kitchen</c> leaf.</summary>
     public static async Task<Guid> KitchenCategoryIdAsync(this ShopFixture fixture, CancellationToken ct)
     {
-        var tree = (await fixture.ApiClient.GetFromJsonAsync<List<Node>>("/api/shop/categories", ct))!;
+        var tree = (await fixture.CatalogClient.GetFromJsonAsync<List<Node>>("/api/shop/categories", ct))!;
         return tree.Single(c => c.Name == "Home").Children.Single(c => c.Name == "Kitchen").Id;
     }
 
@@ -51,10 +62,12 @@ public static class CatalogArrange
         this ShopFixture fixture, string name, CancellationToken ct, long price = 120_000, int stock = 5, Guid? categoryId = null)
     {
         var response = await fixture.SendAsAdminAsync(HttpMethod.Post, "/api/admin/products",
-            new { name, description = Description, categoryId = categoryId ?? await fixture.KitchenCategoryIdAsync(ct), price, stock },
+            new { name, description = Description, categoryId = categoryId ?? await fixture.KitchenCategoryIdAsync(ct), price },
             HttpStatusCode.Created, ct);
         var created = (await response.Content.ReadFromJsonAsync<Versioned>(JsonSerializerOptions.Web, ct))!;
-        return new CreatedProduct(created.Id, created.Version, name);
+        var product = new CreatedProduct(created.Id, created.Version, name);
+        await fixture.SetStockAsync(product, stock, ct);
+        return product;
     }
 
     public static async Task<CreatedProduct> UploadImageAsync(this ShopFixture fixture, CreatedProduct product, byte[] png, CancellationToken ct)
@@ -78,7 +91,7 @@ public static class CatalogArrange
             HttpMethod.Post, $"/api/admin/products/{product.Id}/unpublish", new { version = product.Version }, HttpStatusCode.OK, ct), ct);
 
     public static async Task<CreatedProduct> EditAsync(
-        this ShopFixture fixture, CreatedProduct product, string name, long price, int stock, CancellationToken ct)
+        this ShopFixture fixture, CreatedProduct product, string name, long price, CancellationToken ct)
     {
         var response = await fixture.SendAsAdminAsync(HttpMethod.Put, $"/api/admin/products/{product.Id}", new
         {
@@ -86,7 +99,6 @@ public static class CatalogArrange
             description = Description,
             categoryId = await fixture.KitchenCategoryIdAsync(ct),
             price,
-            stock,
             version = product.Version,
         }, HttpStatusCode.OK, ct);
         return await ChangedAsync(product with { Name = name }, response, ct);
@@ -103,10 +115,14 @@ public static class CatalogArrange
         if (body is not null) request.Content = JsonContent.Create(body, options: JsonSerializerOptions.Web);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
-        var response = await fixture.ApiClient.SendAsync(request, ct);
+        var response = await fixture.ServiceOf(url).SendAsync(request, ct);
         response.StatusCode.ShouldBe(expected, $"{method} {url}: {await response.Content.ReadAsStringAsync(ct)}");
         return response;
     }
+
+    /// <summary>Who answers this address, as the web app's proxy decides it.</summary>
+    private static HttpClient ServiceOf(this ShopFixture fixture, string url) =>
+        CatalogPaths.Any(path => url.StartsWith(path, StringComparison.Ordinal)) ? fixture.CatalogClient : fixture.ApiClient;
 
     private static async Task<CreatedProduct> ChangedAsync(CreatedProduct product, HttpResponseMessage response, CancellationToken ct) =>
         product with { Version = (await response.Content.ReadFromJsonAsync<Versioned>(JsonSerializerOptions.Web, ct))!.Version };

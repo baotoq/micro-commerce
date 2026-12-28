@@ -1,5 +1,5 @@
 using MicroCommerce.Domain.Buying;
-using MicroCommerce.Domain.Catalog;
+using MicroCommerce.Domain.SharedKernel;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -46,7 +46,7 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
             line.WithOwner().HasForeignKey("order_id");
             line.HasKey("order_id", nameof(OrderLine.ProductId));
             line.Property(l => l.ProductId).HasColumnName("product_id").ValueGeneratedNever();
-            line.Property(l => l.ProductName).HasColumnName("product_name").HasMaxLength(Product.MaxNameLength);
+            line.Property(l => l.ProductName).HasColumnName("product_name").HasMaxLength(OrderLine.MaxProductNameLength);
             line.Property(l => l.UnitPrice).HasColumnName("unit_price");
             line.Property(l => l.Quantity).HasColumnName("quantity");
         });

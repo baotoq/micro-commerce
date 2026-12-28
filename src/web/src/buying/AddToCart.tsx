@@ -14,7 +14,7 @@ import { useCartUpdates } from './queries'
 import type { Cart } from './types'
 
 /** Adds the Product to the Cart. A signed-out visitor signs in first, then comes back. */
-export function AddToCart({ productId, availability }: Readonly<{ productId: string; availability: number }>) {
+export function AddToCart({ productId, availability }: Readonly<{ productId: string; availability: number | undefined }>) {
   const auth = useAuth()
   const { token } = useSession()
   const [quantity, setQuantity] = useState(1)

@@ -29,6 +29,7 @@
 
   <!-- The contracts of the services that it calls. Each lives in the service that owns it. -->
   <ItemGroup>
+    <Protobuf Include="..\..\catalog\proto\catalog\v1\catalog.proto" ProtoRoot="..\..\catalog\proto" GrpcServices="Client" />
     <Protobuf Include="..\..\payment\proto\payment\v1\payment.proto" ProtoRoot="..\..\payment\proto" GrpcServices="Client" />
   </ItemGroup>
 

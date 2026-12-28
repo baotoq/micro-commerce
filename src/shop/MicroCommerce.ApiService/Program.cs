@@ -4,19 +4,20 @@ using FastEndpoints;
 using FastEndpoints.OpenApi;
 using MicroCommerce.ApiService.Features.Accounts;
 using MicroCommerce.ApiService.Features.Buying;
+using MicroCommerce.ApiService.Features.Buying.Catalog;
 using MicroCommerce.ApiService.Features.Buying.Data;
 using MicroCommerce.ApiService.Features.Buying.Payments;
-using MicroCommerce.ApiService.Features.Catalog;
-using MicroCommerce.ApiService.Features.Catalog.Data;
+using MicroCommerce.ApiService.Features.Inventory;
+using MicroCommerce.ApiService.Features.Inventory.Data;
 using MicroCommerce.ApiService.Infrastructure;
 using MicroCommerce.ApiService.Infrastructure.Data;
 using MicroCommerce.ApiService.Infrastructure.Messaging;
 using MicroCommerce.ApiService.Infrastructure.OpenApi;
+using MicroCommerce.Contracts.Catalog.V1;
 using MicroCommerce.Contracts.Payment.V1;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using Scalar.AspNetCore;
 using Temporalio.Extensions.Hosting;
 using Temporalio.Extensions.OpenTelemetry;
@@ -33,8 +34,8 @@ builder.Services.AddOpenTelemetry()
     .WithMetrics(m => m.AddMeter(BuyingMetrics.MeterName));
 
 // One database, one schema per area.
-builder.AddNpgsqlDbContext<CatalogDbContext>("micro-commerce-db",
-    configureDbContextOptions: o => o.UseNpgsql(CatalogDbContext.ConfigureNpgsql));
+builder.AddNpgsqlDbContext<InventoryDbContext>("micro-commerce-db",
+    configureDbContextOptions: o => o.UseNpgsql(InventoryDbContext.ConfigureNpgsql));
 builder.AddNpgsqlDbContext<BuyingDbContext>("micro-commerce-db",
     configureDbContextOptions: o => o.UseNpgsql(BuyingDbContext.ConfigureNpgsql));
 
@@ -49,6 +50,7 @@ if (builder.Configuration.GetValue("Database:MigrateOnStartup", builder.Environm
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<DomainRuleViolationHandler>();
+builder.Services.AddExceptionHandler<CatalogUnavailableHandler>();
 builder.Services.AddSingleton(TimeProvider.System);
 
 // Keycloak access tokens. Authority, audience and RequireHttpsMetadata are bound from
@@ -71,11 +73,9 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(AuthPolicies.Admin, p => p.RequireRole(AuthPolicies.AdminRole));
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentAccount, HttpCurrentAccount>();
-builder.Services.AddScoped<MicroCommerce.ApiService.Features.Catalog.AdminProducts.AdminCatalog>();
-builder.Services.AddScoped<MicroCommerce.ApiService.Features.Catalog.Storefront.IProductSearch, MicroCommerce.ApiService.Features.Catalog.Storefront.PostgresProductSearch>();
 
-// What Catalog publishes to other areas, and the Buying area.
-builder.Services.AddScoped<ICatalogLookup, CatalogLookup>();
+// What Inventory publishes to other areas, and the Buying area.
+builder.Services.AddScoped<IStockLevels, StockLevels>();
 builder.Services.AddScoped<IStockReservations, StockReservations>();
 builder.Services.AddScoped<BuyerCart>();
 builder.Services.AddScoped<StockHold>();
@@ -84,15 +84,10 @@ builder.Services.AddOptions<BuyingOptions>().BindConfiguration(BuyingOptions.Sec
     .Validate(o => o.IsValid, "Buying: PaymentWindow and ShippingFee must be above 0, and ReservationGrace 0 or more.")
     .ValidateOnStart();
 
-// Payment is a service of its own (043). gRPC sends the token over plain HTTP too, as it stays inside the cluster.
-builder.Services.AddOptions<PaymentOptions>().BindConfiguration(PaymentOptions.Section);
-builder.Services.AddGrpcClient<PaymentService.PaymentServiceClient>((sp, o) => o.Address = new Uri(sp.GetRequiredService<IOptions<PaymentOptions>>().Value.Address))
-    .ConfigureChannel(o => o.UnsafeUseInsecureChannelCallCredentials = true)
-    .AddCallCredentials((_, metadata, sp) =>
-    {
-        metadata.Add("Authorization", $"Bearer {sp.GetRequiredService<IOptions<PaymentOptions>>().Value.Token}");
-        return Task.CompletedTask;
-    });
+// Catalog (038) and Payment (043) are services of their own.
+builder.Services.AddServiceClient<CatalogService.CatalogServiceClient>("Catalog");
+builder.Services.AddScoped<ICatalogClient, GrpcCatalogClient>();
+builder.Services.AddServiceClient<PaymentService.PaymentServiceClient>("Payment");
 builder.Services.AddScoped<IPaymentClient, GrpcPaymentClient>();
 
 // Messaging through the Dapr sidecar.

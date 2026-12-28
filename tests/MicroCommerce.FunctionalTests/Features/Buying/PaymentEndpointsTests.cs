@@ -44,7 +44,7 @@ public class PaymentEndpointsTests(ApiFixture app) : TestBase<ApiFixture>
         var paid = await buyer.OrderAsync(order.Id);
         paid.Status.ShouldBe("Paid");
         paid.PaidAt!.Value.ShouldBe(paidAt, TimeSpan.FromMilliseconds(1));
-        var current = await admin.ProductAsync(product.Id);
+        var current = await admin.StockAsync(product.Id);
         (current.Stock, current.Reserved).ShouldBe((3, 0));
         app.Payment.Refunds.ShouldNotContain(order.Id);
     }
@@ -101,7 +101,7 @@ public class PaymentEndpointsTests(ApiFixture app) : TestBase<ApiFixture>
         var orders = await Task.WhenAll(placed.Select(p => p.Buyer.OrderAsync(p.Order.Id)));
         orders.Select(o => o.Status).ShouldBe(paid.Select(p => p ? "Paid" : "Cancelled"));
         app.Payment.Refunds.Intersect(orders.Select(o => o.Id)).ShouldBeEmpty();
-        var current = await admin.ProductAsync(product.Id);
+        var current = await admin.StockAsync(product.Id);
         (current.Stock, current.Reserved).ShouldBe((20 - paid.Count(p => p), 0));
     }
 
@@ -129,7 +129,7 @@ public class PaymentEndpointsTests(ApiFixture app) : TestBase<ApiFixture>
             .ShouldBe([new Subscription("pubsub", "payment-succeeded", "/dapr/events/payment-succeeded")]);
     }
 
-    private async Task<(HttpClient Buyer, OrderDto Order, Guid BuyerId)> PlacedAsync(AdminProductDto? product = null, int quantity = 1)
+    private async Task<(HttpClient Buyer, OrderDto Order, Guid BuyerId)> PlacedAsync(TestProduct? product = null, int quantity = 1)
     {
         product ??= await app.NewAdmin().PublishedAsync();
         var actor = TestActor.Buyer();

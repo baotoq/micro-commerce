@@ -155,8 +155,7 @@ var notifications = builder.AddGoApp("notifications", "../../notifications", pac
     .WithEnvironment("DATABASE_URL", db.Resource.UriExpression)
     .WithEnvironment("TEMPORAL_ADDRESS", temporal.GetEndpoint("grpc").Property(EndpointProperty.HostAndPort))
     .WithEnvironment("TEMPORAL_NAMESPACE", "default")
-    .WithEnvironment("OIDC_AUTHORITY", keycloakIssuer)
-    .WithEnvironment("OIDC_AUDIENCE", "micro-commerce-api")
+    .WithAccessTokensOf(keycloakIssuer)
     .WithEnvironment("KEYCLOAK_CLIENT_ID", "micro-commerce-notifications")
     .WithEnvironment("KEYCLOAK_CLIENT_SECRET", notificationsClientSecret)
     .WithEnvironment("SMTP_HOST", smtp.Property(EndpointProperty.Host))
@@ -201,15 +200,35 @@ else
         .WithEnvironment("STORAGE_CONNECTION_STRING", blobs)
         // On Linux, memory goes back to the system after each image. Otherwise every thread keeps some of it.
         .WithEnvironment("MALLOC_ARENA_MAX", "1")
-        .WithEnvironment("OIDC_AUTHORITY", keycloakIssuer)
-        .WithEnvironment("OIDC_AUDIENCE", "micro-commerce-api")
+        .WithAccessTokensOf(keycloakIssuer)
         .WaitFor(blobs)
         .WaitFor(keycloak);
     // No WaitFor: without the service, only the images are missing.
     web.WithReference(media.GetEndpoint("http"));
 
-    // Payment (043), written in TypeScript with Fastify. Its database and its login are its own, so it can't read the shop's
-    // tables and nothing else reads its own. The payment provider is simulated: no real money moves.
+    // Catalog (038), written in Python with FastAPI. Its database and its login are its own, so it can't read another
+    // service's tables and nothing else reads its own.
+    const string catalogName = "catalog";
+    var catalogPassword = AddSecret("catalog-db-password");
+    var catalogToken = AddSecret("catalog-grpc-token");
+    var catalogDb = postgres.AddDatabase("catalog-db").WithOwner(catalogName, catalogPassword.Resource);
+    var catalog = builder.AddPythonModule(catalogName, "../../catalog", catalogName)
+        .WithUv(args: ["sync", "--locked"])
+        .WithHttpEndpoint(env: "PORT")
+        .WithEndpoint(name: "grpc", scheme: "http", env: "GRPC_PORT")
+        .WithOtlpExporterIfEndpointAvailable(OtlpProtocol.HttpProtobuf)
+        .WithHttpHealthCheck(healthPath, endpointName: "http")
+        .WithEnvironment("DATABASE_URL", catalogDb.Resource.UriOf(catalogName, catalogPassword.Resource))
+        .WithAccessTokensOf(keycloakIssuer)
+        .WithEnvironment("GRPC_TOKEN", catalogToken)
+        .WithEnvironment("SEED_CATEGORIES", "true")
+        .WaitFor(catalogDb)
+        .WaitFor(keycloak);
+    // No WaitFor either way: without Catalog there are no Products to see, but Orders can still be paid and followed.
+    api.WithEnvironment("Catalog__Address", catalog.GetEndpoint("grpc")).WithEnvironment("Catalog__Token", catalogToken);
+    web.WithReference(catalog.GetEndpoint("http"));
+
+    // Payment (043), written in TypeScript with Fastify. It has a database and a login of its own too. The payment provider is simulated: no real money moves.
     const string paymentName = "payment";
     var paymentPassword = AddSecret("payment-db-password");
     var paymentToken = AddSecret("payment-grpc-token");
@@ -221,8 +240,7 @@ else
         .WithOtlpExporterIfEndpointAvailable(OtlpProtocol.HttpProtobuf)
         .WithHttpHealthCheck(healthPath, endpointName: "http")
         .WithEnvironment("DATABASE_URL", paymentDb.Resource.UriOf(paymentName, paymentPassword.Resource))
-        .WithEnvironment("OIDC_AUTHORITY", keycloakIssuer)
-        .WithEnvironment("OIDC_AUDIENCE", "micro-commerce-api")
+        .WithAccessTokensOf(keycloakIssuer)
         .WithEnvironment("GRPC_TOKEN", paymentToken)
         // Signs the provider's confirmations.
         .WithEnvironment("CONFIRMATION_KEY", AddSecret("payment-confirmation-key"))

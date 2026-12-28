@@ -1,8 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using MicroCommerce.ApiService.Features.Buying;
-using MicroCommerce.ApiService.Features.Catalog;
-using MicroCommerce.Domain.Catalog;
+using MicroCommerce.ApiService.Features.Inventory;
 using MicroCommerce.Domain.SharedKernel;
 using Microsoft.Extensions.DependencyInjection;
 using Temporalio.Client;
@@ -44,22 +43,8 @@ public class OrderEndpointsTests(ApiFixture app) : TestBase<ApiFixture>
         (await buyer.AvailabilityAsync(mug)).ShouldBe(3);
         (await buyer.AvailabilityAsync(bowl)).ShouldBe(4);
         // An Admin sees what is on hand and how much of it is held.
-        var held = await admin.ProductAsync(mug.Id);
+        var held = await admin.StockAsync(mug.Id);
         (held.Stock, held.Reserved).ShouldBe((5, 2));
-    }
-
-    [Fact]
-    public async Task A_sold_out_product_is_listed_as_not_available()
-    {
-        var admin = app.NewAdmin();
-        var product = await admin.PublishedAsync(stock: 1);
-        var buyer = NewBuyer();
-        await buyer.AddedToCartAsync(product.Id);
-        (await buyer.BrowseAsync($"query={product.Name}")).Items.Single().Available.ShouldBeTrue();
-
-        await buyer.PlacedAsync();
-
-        (await buyer.BrowseAsync($"query={product.Name}")).Items.Single().Available.ShouldBeFalse();
     }
 
     [Fact]
@@ -166,10 +151,10 @@ public class OrderEndpointsTests(ApiFixture app) : TestBase<ApiFixture>
         var product = await admin.PublishedAsync(stock: 5);
         await ReserveAsync(OrderId.New(), product, 4, DateTimeOffset.UtcNow.AddMinutes(5));
 
-        var edited = await admin.EditAsync(product.Id, ProductHelpers.UpdateRequest(product, stock: 2));
+        var edited = await admin.SetStockAsync(product.Id, 2, product.StockVersion);
 
         edited.StatusCode.ShouldBe(HttpStatusCode.OK, await edited.Content.ReadAsStringAsync(Ct));
-        var saved = (await edited.Content.ReadFromJsonAsync<AdminProductDto>(Ct))!;
+        var saved = (await edited.Content.ReadFromJsonAsync<StockDto>(Ct))!;
         (saved.Stock, saved.Reserved).ShouldBe((2, 4));
         (await admin.AvailabilityAsync(product)).ShouldBe(0);
     }
@@ -183,8 +168,7 @@ public class OrderEndpointsTests(ApiFixture app) : TestBase<ApiFixture>
         await buyer.AddedToCartAsync(product.Id);
         var placed = await buyer.PlacedAsync();
 
-        var edited = await admin.EditAsync(product.Id, ProductHelpers.UpdateRequest(product, name: "Renamed", price: 9_000));
-        edited.StatusCode.ShouldBe(HttpStatusCode.OK, await edited.Content.ReadAsStringAsync(Ct));
+        ApiFixture.Catalog.Publish(product.Id, "Renamed", 9_000);
 
         var line = (await buyer.GetFromJsonAsync<OrderDto>($"/api/orders/{placed.Id}", Ct))!.Lines.Single();
         (line.ProductName, line.UnitPrice).ShouldBe((product.Name, 1_000));
@@ -301,10 +285,10 @@ public class OrderEndpointsTests(ApiFixture app) : TestBase<ApiFixture>
         await handle.GetResultAsync().WaitAsync(TimeSpan.FromSeconds(30), Ct);
     }
 
-    private Task ReserveAsync(OrderId id, AdminProductDto product, int quantity, DateTimeOffset holdUntil) =>
+    private Task ReserveAsync(OrderId id, TestProduct product, int quantity, DateTimeOffset holdUntil) =>
         ReserveAsync(id, [product], quantity, holdUntil);
 
-    private async Task ReserveAsync(OrderId id, AdminProductDto[] products, int quantity, DateTimeOffset holdUntil)
+    private async Task ReserveAsync(OrderId id, TestProduct[] products, int quantity, DateTimeOffset holdUntil)
     {
         using var scope = app.Services.CreateScope();
         var shortfalls = await scope.ServiceProvider.GetRequiredService<IStockReservations>().ReserveAsync(

@@ -2,11 +2,10 @@ using FastEndpoints;
 using FluentValidation;
 using MicroCommerce.ApiService.Features.Accounts;
 using MicroCommerce.ApiService.Features.Buying.Data;
-using MicroCommerce.ApiService.Features.Catalog;
+using MicroCommerce.ApiService.Features.Buying.Catalog;
 using MicroCommerce.ApiService.Infrastructure;
 using MicroCommerce.ApiService.Infrastructure.Data;
 using MicroCommerce.Domain.Buying;
-using MicroCommerce.Domain.Catalog;
 using MicroCommerce.Domain.SharedKernel;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -60,7 +59,7 @@ public sealed class PlaceOrderEndpoint(
             s.Responses[400] = "A field is missing or invalid.";
             s.Responses[401] = "Not signed in.";
             s.Responses[409] = "order-open, cart-empty, cart-lines-not-buyable, order-total-changed or cart-conflict.";
-            s.Responses[503] = "order-unavailable: the payment window couldn't be started.";
+            s.Responses[503] = "order-unavailable: the payment window couldn't be started. Or catalog-unavailable: the prices can't be read now.";
         });
     }
 
@@ -108,7 +107,7 @@ public sealed class PlaceOrderEndpoint(
             OrderId.New(),
             account.Id,
             new DeliveryAddress(address.RecipientName, address.Phone, address.Street, address.Ward, address.Province),
-            cart.Lines.Select(l => Purchase(view.Offers[l.ProductId], l.Quantity)).ToList(),
+            cart.Lines.Select(l => Purchase(view.Products[l.ProductId], l.Quantity)).ToList(),
             Money.From(options.Value.ShippingFee),
             timeProvider.GetUtcNow(),
             options.Value.PaymentWindow);
@@ -117,9 +116,7 @@ public sealed class PlaceOrderEndpoint(
         if (shortfalls.Count > 0)
         {
             await Send.ResultAsync(NotBuyable(shortfalls.Select(s => new OrderLineProblem(
-                s.ProductId.Value,
-                s.Availability is null ? CartLineReason.Unavailable : CartLineReason.NotEnoughAvailable,
-                s.Availability))));
+                s.ProductId.Value, CartLineReason.NotEnoughAvailable, s.Availability))));
             return;
         }
 
@@ -161,8 +158,8 @@ public sealed class PlaceOrderEndpoint(
         }
     }
 
-    private static PurchaseLine Purchase(ProductOffer offer, int quantity) => new(
-        offer.ProductId, offer.ProductName, offer.UnitPrice, quantity);
+    private static PurchaseLine Purchase(CatalogProduct product, int quantity) => new(
+        product.Id, product.Name, product.Price, quantity);
 
     private Task<OrderId?> OpenOrderAsync(AccountId accountId, CancellationToken ct) =>
         db.Orders.AsNoTracking()

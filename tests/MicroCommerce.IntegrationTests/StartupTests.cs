@@ -18,6 +18,8 @@ public class StartupTests(AppHostFixture fixture)
     [InlineData("mailpit")]
     [InlineData("notifications")]
     [InlineData("media")]
+    [InlineData("catalog-db")]
+    [InlineData("catalog")]
     [InlineData("payment-db")]
     [InlineData("payment")]
     public async Task Resource_becomes_healthy(string resource)

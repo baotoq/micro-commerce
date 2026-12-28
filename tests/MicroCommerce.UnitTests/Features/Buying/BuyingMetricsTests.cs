@@ -1,7 +1,6 @@
 using System.Diagnostics.Metrics;
 using MicroCommerce.ApiService.Features.Buying;
 using MicroCommerce.Domain.Buying;
-using MicroCommerce.Domain.Catalog;
 using MicroCommerce.Domain.SharedKernel;
 using Microsoft.Extensions.DependencyInjection;
 

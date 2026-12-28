@@ -17,7 +17,7 @@ public class OrderRulesTests(ShopFixture fixture) : BrowserTest(fixture)
         var orderId = (await Fixture.PlaceOrderAsync(token, Ct)).Id;
 
         var newName = TestRun.Unique("Renamed bowl");
-        await Fixture.EditAsync(bowl, newName, 999_000, 5, Ct);
+        await Fixture.EditAsync(bowl, newName, 999_000, Ct);
         await SignInAsync(buyer);
         await Page.GotoAsync($"/orders/{orderId}");
 
@@ -84,7 +84,7 @@ public class OrderRulesTests(ShopFixture fixture) : BrowserTest(fixture)
         await Page.GotoAsync("/checkout");
         await Page.FillDeliveryAddressAsync();
         await Expect(Page.GetByRole(AriaRole.Definition).Last).ToHaveTextAsync("130,000");
-        await Fixture.EditAsync(bowl, bowl.Name, 110_000, 5, Ct);
+        await Fixture.EditAsync(bowl, bowl.Name, 110_000, Ct);
 
         await Page.PlaceOrderAsync();
         await Expect(Page.GetByRole(AriaRole.Alert)).ToContainTextAsync("The total changed.");

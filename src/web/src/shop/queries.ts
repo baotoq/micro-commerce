@@ -1,7 +1,7 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query'
 import { getJson } from '../api'
 import type { CategoryNode } from './categories'
-import type { Page, ProductCard, ProductDetail } from './types'
+import type { Availability, Page, ProductCard, ProductDetail } from './types'
 
 const PAGE_SIZE = 20
 
@@ -21,6 +21,27 @@ export const productsQuery = (filter: ProductFilter, page: number) =>
 
 export const productQuery = (id: string) =>
   queryOptions({ queryKey: ['shop', 'product', id], queryFn: () => getJson<ProductDetail>(`/api/shop/products/${id}`) })
+
+/** A few other Products that a Buyer of this one may like. */
+export const recommendationsQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['shop', 'recommendations', id],
+    queryFn: () => getJson<ProductCard[]>(`/api/shop/products/${id}/recommendations`),
+  })
+
+/**
+ * How many of each Product can be bought now, by its ID. Inventory answers this and Catalog the rest, so a page shows its
+ * Products without waiting for it, and also when it doesn't come.
+ */
+export const availabilityQuery = (productIds: string[]) =>
+  queryOptions({
+    queryKey: ['shop', 'availability', productIds],
+    queryFn: () => getJson<Availability[]>(`/api/availability?${productsParams(productIds)}`),
+    enabled: productIds.length > 0,
+    select: (rows) => new Map(rows.map((row) => [row.productId, row.availability])),
+  })
+
+export const productsParams = (productIds: string[]) => new URLSearchParams(productIds.map((id) => ['productIds', id]))
 
 /** The public Category tree. It rarely changes, so it isn't read again on every page. */
 export const categoriesQuery = queryOptions({

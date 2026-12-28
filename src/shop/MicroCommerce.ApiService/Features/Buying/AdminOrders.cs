@@ -2,7 +2,6 @@ using FastEndpoints;
 using FluentValidation;
 using MicroCommerce.ApiService.Features.Accounts;
 using MicroCommerce.ApiService.Features.Buying.Data;
-using MicroCommerce.ApiService.Features.Catalog;
 using MicroCommerce.ApiService.Infrastructure;
 using MicroCommerce.Domain.Buying;
 using MicroCommerce.Domain.SharedKernel;

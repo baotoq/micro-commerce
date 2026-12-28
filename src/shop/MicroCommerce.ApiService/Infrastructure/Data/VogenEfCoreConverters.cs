@@ -10,8 +10,6 @@ namespace MicroCommerce.ApiService.Infrastructure.Data;
 // Vogen only generates RegisterAllInVogenEfCoreConverters() when at least one converter is declared.
 [EfCoreConverter<Domain.SharedKernel.AccountId>]
 [EfCoreConverter<Domain.SharedKernel.OrderId>]
-[EfCoreConverter<Domain.Catalog.CategoryId>]
-[EfCoreConverter<Domain.Catalog.ProductId>]
-[EfCoreConverter<Domain.Catalog.ProductImageId>]
-[EfCoreConverter<Domain.Catalog.Money>]
+[EfCoreConverter<Domain.SharedKernel.ProductId>]
+[EfCoreConverter<Domain.SharedKernel.Money>]
 internal sealed partial class VogenEfCoreConverters;

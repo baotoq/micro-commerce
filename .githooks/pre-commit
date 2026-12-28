@@ -1,5 +1,5 @@
 #!/bin/sh
-# Formats the staged C#, Go and Rust files. Skip it once with `git commit --no-verify`.
+# Formats the staged C#, Go, Rust and Python files. Skip it once with `git commit --no-verify`.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 
@@ -48,5 +48,14 @@ if staged '*.rs'; then
     format rustfmt --edition 2024
   else
     echo 'pre-commit: rustfmt is not installed, so Rust is not formatted.' >&2
+  fi
+fi
+
+if staged 'src/catalog/*.py'; then
+  if command -v uv >/dev/null; then
+    # force-exclude: the generated code stays as it is.
+    format uv run --quiet --project src/catalog ruff format --quiet --force-exclude
+  else
+    echo 'pre-commit: uv is not installed, so Python is not formatted.' >&2
   fi
 fi
