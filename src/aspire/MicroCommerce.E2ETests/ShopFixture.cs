@@ -25,7 +25,7 @@ public class ShopFixture : IAsyncLifetime
     private IPlaywright? _playwright;
 
     /// <summary>Screenshots and traces of failed tests, next to the run's reports. Git-ignored (FR-020).</summary>
-    public static string EvidenceDirectory { get; } = Path.GetFullPath("../../../../../TestResults/e2e", AppContext.BaseDirectory);
+    public static string EvidenceDirectory { get; } = Path.GetFullPath("../../../../../../TestResults/e2e", AppContext.BaseDirectory);
 
     public DistributedApplication App { get; private set; } = null!;
 
@@ -70,7 +70,7 @@ public class ShopFixture : IAsyncLifetime
 
         using var cts = new CancellationTokenSource(StartupTimeout);
         _originalWorkingDirectory = Directory.GetCurrentDirectory();
-        Directory.SetCurrentDirectory(Path.GetFullPath("../../../../../src/aspire/MicroCommerce.AppHost", AppContext.BaseDirectory));
+        Directory.SetCurrentDirectory(Path.GetFullPath("../../../../MicroCommerce.AppHost", AppContext.BaseDirectory));
 
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.MicroCommerce_AppHost>(
             [

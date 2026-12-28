@@ -11,7 +11,7 @@ public class KubernetesChartTests : IAsyncLifetime
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
 
-    private static readonly string Deploy = Path.GetFullPath("../../../../../deploy", AppContext.BaseDirectory);
+    private static readonly string Deploy = Path.GetFullPath("../../../../../../deploy", AppContext.BaseDirectory);
 
     // Aspire adds these for other hosts. Nothing here reads them.
     private static readonly string[] Unused =
@@ -28,7 +28,7 @@ public class KubernetesChartTests : IAsyncLifetime
         var ct = TestContext.Current.CancellationToken;
         // bin/<configuration>/<framework>, the same as this test project's.
         var bin = Path.GetRelativePath(Path.GetFullPath("../../..", AppContext.BaseDirectory), AppContext.BaseDirectory);
-        var appHost = Path.GetFullPath("../../../../../src/aspire/MicroCommerce.AppHost", AppContext.BaseDirectory);
+        var appHost = Path.GetFullPath("../../../../MicroCommerce.AppHost", AppContext.BaseDirectory);
         // Not `dotnet run`: that goes through the Aspire CLI, which only starts the AppHost locally.
         var executable = Path.Combine(appHost, bin, OperatingSystem.IsWindows() ? "MicroCommerce.AppHost.exe" : "MicroCommerce.AppHost");
         using var process = Process.Start(new ProcessStartInfo(executable,

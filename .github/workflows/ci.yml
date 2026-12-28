@@ -213,13 +213,13 @@ jobs:
           - suite: Inventory
             project: src/inventory/MicroCommerce.Inventory.Tests
           - suite: Tooling
-            project: tests/MicroCommerce.ToolingTests
+            project: src/aspire/MicroCommerce.ToolingTests
           # These two start the whole AppHost: the web app, the services in other languages and the Dapr sidecars too.
           - suite: Integration
-            project: tests/MicroCommerce.IntegrationTests
+            project: src/aspire/MicroCommerce.IntegrationTests
             marketplace: true
           - suite: Browser
-            project: tests/MicroCommerce.E2ETests
+            project: src/aspire/MicroCommerce.E2ETests
             marketplace: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

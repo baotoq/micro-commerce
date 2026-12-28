@@ -1,11 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <Import Project="..\Testing\Tests.props" />
+
   <ItemGroup>
     <PackageReference Include="Aspire.Hosting.Testing" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\aspire\MicroCommerce.AppHost\MicroCommerce.AppHost.csproj" />
+    <ProjectReference Include="..\MicroCommerce.AppHost\MicroCommerce.AppHost.csproj" />
   </ItemGroup>
 
   <ItemGroup>

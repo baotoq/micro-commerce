@@ -130,7 +130,7 @@ The approved stack. Changing an item here is a constitution amendment.
   errors. OpenAPI is browsable through Scalar.
 - **Services**: one language each. C# for Cart and Inventory, Go for Checkout and Notifications, Python with FastAPI and
   SQLAlchemy for Catalog, TypeScript with Fastify for Payment, Rust with axum for Media. Each has a folder in `src`, with its
-  contract and its tests in it, and a database of its own.
+  contract and its tests in it, and a database of its own. Tests of the whole shop are in `src/aspire`.
 - **C# services**: one project each, with its rules in the folder `Domain`. What every one of them needs, such as sign-in, gRPC
   between services, telemetry, health and migrations, is in `src/aspire/MicroCommerce.ServiceDefaults`. It knows nothing of the
   shop, just as `src/chassis` for Go.

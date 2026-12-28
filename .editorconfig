@@ -31,5 +31,5 @@ dotnet_diagnostic.S2365.severity = none
 dotnet_diagnostic.S125.severity = none
 dotnet_diagnostic.S3241.severity = none
 
-[tests/MicroCommerce.IntegrationTests/StartupTests.cs]
+[src/aspire/MicroCommerce.IntegrationTests/StartupTests.cs]
 dotnet_diagnostic.S2699.severity = none

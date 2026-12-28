@@ -38,7 +38,7 @@ public class AppHostFixture : IAsyncLifetime
     {
         using var cts = new CancellationTokenSource(StartupTimeout);
         _originalWorkingDirectory = Directory.GetCurrentDirectory();
-        Directory.SetCurrentDirectory(Path.GetFullPath("../../../../../src/aspire/MicroCommerce.AppHost", AppContext.BaseDirectory));
+        Directory.SetCurrentDirectory(Path.GetFullPath("../../../../MicroCommerce.AppHost", AppContext.BaseDirectory));
 
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.MicroCommerce_AppHost>(
             [

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <Import Project="..\..\..\tests\Shared\ServiceTests.props" />
+  <Import Project="..\..\aspire\Testing\ServiceTests.props" />
 
   <ItemGroup>
     <ProjectReference Include="..\MicroCommerce.Inventory\MicroCommerce.Inventory.csproj" />

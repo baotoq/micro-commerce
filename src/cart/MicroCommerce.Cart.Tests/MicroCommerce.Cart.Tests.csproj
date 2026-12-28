@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <Import Project="..\..\..\tests\Shared\ServiceTests.props" />
+  <Import Project="..\..\aspire\Testing\ServiceTests.props" />
 
   <PropertyGroup>
     <!-- As the service's: a namespace named Cart would hide the class. -->

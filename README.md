@@ -154,7 +154,11 @@ Directory.Packages.props             # every package version, pinned centrally
 src/
 ├── aspire/                              # starts everything locally; belongs to no service
 │   ├── MicroCommerce.AppHost/           # postgres, redis, temporal, keycloak, azurite, dapr pubsub, checkout, notifications and payment + sidecars, cart, inventory, catalog, media, mailpit, web
-│   └── MicroCommerce.ServiceDefaults/   # what every C# service needs: sign-in, HTTP, gRPC between services, telemetry, health, migrations
+│   ├── MicroCommerce.ServiceDefaults/   # what every C# service needs: sign-in, HTTP, gRPC between services, telemetry, health, migrations
+│   ├── MicroCommerce.IntegrationTests/  # whole AppHost, Aspire.Hosting.Testing
+│   ├── MicroCommerce.E2ETests/          # whole AppHost in a real browser, Playwright
+│   ├── MicroCommerce.ToolingTests/      # the Helm chart and the manifests; what the browser tests may keep
+│   └── Testing/                         # what the tests of the C# services share; each service has its own next to it
 ├── cart/                                # Cart, in C# with FastEndpoints: what each Buyer wants to buy (own database)
 │   ├── MicroCommerce.Cart/              # endpoints, gRPC calls and the clients of Catalog and Inventory; Domain/ holds the rules, Data/ EF Core
 │   ├── MicroCommerce.Cart.Tests/
@@ -190,12 +194,6 @@ deploy/
 ├── terraform/                       # the local cluster (kind), Argo CD and the Secrets
 ├── web.Dockerfile
 └── load.mjs                         # load generator
-
-tests/
-├── Shared/                          # what the tests of the C# services share, which are next to their service
-├── MicroCommerce.ToolingTests/      # the Helm chart and the manifests; what the browser tests may keep
-├── MicroCommerce.IntegrationTests/  # whole AppHost, Aspire.Hosting.Testing
-└── MicroCommerce.E2ETests/          # whole AppHost in a real browser, Playwright
 ```
 
 ## Migrations
@@ -289,9 +287,9 @@ doesn't support 7 yet.
 |-------|--------|-------|
 | `src/cart/MicroCommerce.Cart.Tests` | The rules of a Cart and of money. The whole service on a real PostgreSQL (FastEndpoints.Testing) with signed test tokens: every endpoint, what Checkout asks with gRPC, and a Catalog or Inventory that is away | A container runtime (Testcontainers: PostgreSQL) |
 | `src/inventory/MicroCommerce.Inventory.Tests` | The rules of stock and Reservations. The whole service in the same way: every endpoint, what Checkout and Cart ask with gRPC, 200 Orders racing for 10 units, and a start without a database | A container runtime (Testcontainers: PostgreSQL) |
-| `tests/MicroCommerce.ToolingTests` | The Helm chart that `aspire deploy` installs, and that `deploy/` keeps up with it. That no token stays in a browser trace | Nothing |
-| `tests/MicroCommerce.IntegrationTests` | The whole AppHost (Aspire.Hosting.Testing): every resource healthy, real Keycloak tokens against Cart and Inventory, a restart of Checkout while an Order waits, the Refund of a late payment, and the Notifications and email that follow | A container runtime, Go, Rust, uv, Node.js and the Dapr CLI (`dapr init --slim`) |
-| `tests/MicroCommerce.E2ETests` | What a person does in Chromium against the whole AppHost: sign-in and passkeys, a Buyer's browsing, Cart, Order and payment up to the email in Mailpit, and what an Admin does with Categories, Products and Orders | What the integration tests need, and port 5174 free. Chromium downloads itself on the first run |
+| `src/aspire/MicroCommerce.ToolingTests` | The Helm chart that `aspire deploy` installs, and that `deploy/` keeps up with it. That no token stays in a browser trace | Nothing |
+| `src/aspire/MicroCommerce.IntegrationTests` | The whole AppHost (Aspire.Hosting.Testing): every resource healthy, real Keycloak tokens against Cart and Inventory, a restart of Checkout while an Order waits, the Refund of a late payment, and the Notifications and email that follow | A container runtime, Go, Rust, uv, Node.js and the Dapr CLI (`dapr init --slim`) |
+| `src/aspire/MicroCommerce.E2ETests` | What a person does in Chromium against the whole AppHost: sign-in and passkeys, a Buyer's browsing, Cart, Order and payment up to the email in Mailpit, and what an Admin does with Categories, Products and Orders | What the integration tests need, and port 5174 free. Chromium downloads itself on the first run |
 | `src/checkout` (Go) | The rules of an address and a total, and the saga when others are away for minutes, on Temporal's test clock. The whole service on real systems, with the other services played over real gRPC: placing, races, payment, a window that closes, late money, who may see what | A container runtime (Testcontainers: PostgreSQL and Temporal). `-short` runs the unit tests only, without one |
 | `src/chassis` (Go) | Which access tokens count | Nothing |
 | `src/notifications` (Go) | Unit tests: which event says what, the configuration, and faults that a real system can't be made to have. The rest run the whole service, or its store, on real systems: tokens and verified addresses from Keycloak with the dev realm, emails in Mailpit, retries, an outage and a restart, the live stream and the daily deletion | A container runtime (Testcontainers: PostgreSQL, Temporal, Keycloak and Mailpit). `-short` runs the unit tests only, without one |
@@ -304,7 +302,7 @@ doesn't support 7 yet.
 dotnet test --solution MicroCommerce.slnx             # every .NET suite
 dotnet test --project src/cart/MicroCommerce.Cart.Tests             # Cart
 dotnet test --project src/inventory/MicroCommerce.Inventory.Tests   # Inventory
-dotnet test --project tests/MicroCommerce.E2ETests    # browser tests only
+dotnet test --project src/aspire/MicroCommerce.E2ETests    # browser tests only
 pnpm --dir src/web test                 # web app unit tests
 go -C src/notifications test -race ./... # notification service
 go -C src/checkout test -race ./...     # Checkout
@@ -348,8 +346,8 @@ They run next to your own `aspire run`, with their own throwaway containers. Run
 or `Admin`) or one test, and set `HEADED=1` to watch the browser:
 
 ```bash
-dotnet test --project tests/MicroCommerce.E2ETests -- --filter-trait "Journey=Admin"
-HEADED=1 dotnet test --project tests/MicroCommerce.E2ETests -- --filter-method "*An_admin_publishes_a_product*"
+dotnet test --project src/aspire/MicroCommerce.E2ETests -- --filter-trait "Journey=Admin"
+HEADED=1 dotnet test --project src/aspire/MicroCommerce.E2ETests -- --filter-method "*An_admin_publishes_a_product*"
 ```
 
 The HTML report is in `TestResults/`. A failed test also leaves a screenshot and a trace in `TestResults/e2e/`, which
@@ -368,5 +366,5 @@ dotnet test --project src/cart/MicroCommerce.Cart.Tests --explicit only
 The restart test also runs on its own for the 10-run reliability check:
 
 ```bash
-for i in $(seq 10); do dotnet test --project tests/MicroCommerce.IntegrationTests -- --filter-method "*After_a_restart*" || break; done
+for i in $(seq 10); do dotnet test --project src/aspire/MicroCommerce.IntegrationTests -- --filter-method "*After_a_restart*" || break; done
 ```

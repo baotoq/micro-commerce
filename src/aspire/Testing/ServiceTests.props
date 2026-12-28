@@ -1,6 +1,6 @@
 <Project>
 
-  <!-- The tests of a C# service, which are next to it in src. They run it in this process, on a PostgreSQL of their own. -->
+  <!-- The tests of a C# service, which are next to it. They run it in this process, on a PostgreSQL of their own. -->
   <Import Project="Tests.props" />
 
   <ItemGroup>

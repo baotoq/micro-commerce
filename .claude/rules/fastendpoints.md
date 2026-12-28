@@ -20,7 +20,7 @@ paths: ["**/*.cs"]
   (`IOperationProcessor`, Swagger JSON export) don't apply as written.
 - JWT uses ASP.NET Core `AddJwtBearer` to validate Keycloak tokens, not `FastEndpoints.Security`
   token issuing.
-- Tests use `FastEndpoints.Testing` in-process (`ServiceFixture<Program> : AppFixture<Program>` in `tests/Shared`, `TestBase<CartFixture>`,
+- Tests use `FastEndpoints.Testing` in-process (`ServiceFixture<Program> : AppFixture<Program>` in `src/aspire/Testing`, `TestBase<CartFixture>`,
   typed `GETAsync`/`POSTAsync`/`PUTAsync`/`DELETEAsync<TEndpoint, ...>` helpers), not `Factory.Create<TEndpoint>`
   unit tests.
 - Not used yet: the command/event bus, post-processors, response interceptors, API versioning,
