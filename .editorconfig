@@ -14,12 +14,6 @@ dotnet_diagnostic.S4581.severity = none
 
 # What Sonar already found when its rules joined the build. Fix the finding and delete its line; don't add any.
 
-[src/MicroCommerce.ApiService/Features/Buying/Payments/ReceiveConfirmation.cs]
-dotnet_diagnostic.S1994.severity = none
-
-[src/MicroCommerce.ApiService/Features/Buying/Payments/StartPaymentAttempt.cs]
-dotnet_diagnostic.S1994.severity = none
-
 [src/MicroCommerce.ApiService/Features/Catalog/Data/ProductConfiguration.cs]
 dotnet_diagnostic.S3878.severity = none
 
@@ -41,9 +35,6 @@ dotnet_diagnostic.S1075.severity = none
 dotnet_diagnostic.S8969.severity = none
 
 [src/MicroCommerce.Domain/Buying/Cart.cs]
-dotnet_diagnostic.S2365.severity = none
-
-[src/MicroCommerce.Domain/Buying/Order.cs]
 dotnet_diagnostic.S2365.severity = none
 
 [src/MicroCommerce.Domain/Catalog/Product.cs]

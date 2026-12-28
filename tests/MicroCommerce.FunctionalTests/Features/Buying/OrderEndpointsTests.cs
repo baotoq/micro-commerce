@@ -229,7 +229,7 @@ public class OrderEndpointsTests(ApiFixture app) : TestBase<ApiFixture>
 
         // What is left behind when the API stops right before it saves the Order.
         await app.Services.GetRequiredService<ITemporalClient>().ExecuteWorkflowAsync(
-            (OrderWorkflow wf) => wf.RunAsync(id.Value, DateTimeOffset.UtcNow.AddSeconds(1)),
+            (OrderWorkflow wf) => wf.RunAsync(new PlacedOrder(id.Value, Guid.NewGuid(), 1_000, DateTimeOffset.UtcNow.AddSeconds(1))),
             new WorkflowOptions(OrderWorkflow.WorkflowId(id), OrderWorkflow.TaskQueue));
 
         (await admin.AvailabilityAsync(product)).ShouldBe(3);

@@ -1,7 +1,7 @@
 <!--
 Sync Impact Report
-- Version: 1.16.1 → 1.17.0 (MINOR: rules for Rust services)
-- Why: Media (specs/039-media) is the first service in Rust.
+- Version: 1.17.0 → 1.18.0 (MINOR: rules for TypeScript services)
+- Why: Payment (specs/043-payment) is the first service in TypeScript.
 - Templates: none affected.
 -->
 # MicroCommerce Constitution
@@ -134,6 +134,8 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Go services**: Kratos v3, with APIs defined in protobuf. pgx on PostgreSQL with goose migrations, in a schema or database
   of the service's own.
 - **Rust services**: axum, with `tracing` sent over OTLP. Clippy's warnings count as errors.
+- **TypeScript services**: Fastify, on a Node version that runs TypeScript as it is, so there is no build. `pg` on PostgreSQL
+  with plain SQL migrations (node-pg-migrate). `tsc` in strict mode and ESLint with SonarJS, whose warnings count as errors.
 - **Email**: SMTP. Local runs send to Mailpit, which delivers nothing.
 - **Persistence**: EF Core on PostgreSQL. Schema changes go through migrations.
 - **Typed identifiers**: Vogen.
@@ -150,7 +152,8 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Telemetry**: OpenTelemetry, sent over OTLP to the Aspire dashboard. The browser sends its part through the
   web server.
 - **Testing**: xUnit v3, NSubstitute for test doubles, Shouldly for assertions and Testcontainers for
-  integration infrastructure. Go services use the standard `testing` package and Testcontainers. Browser end-to-end tests use Playwright for .NET.
+  integration infrastructure. Go services use the standard `testing` package and Testcontainers, TypeScript services
+  Vitest and Testcontainers. Browser end-to-end tests use Playwright for .NET.
 
 ## Development Workflow
 
@@ -177,4 +180,4 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Compliance**: `/speckit-plan` runs the Constitution Check gate. `/speckit-analyze` flags
   violations in spec, plan and tasks. Code review confirms them before merge.
 
-**Version**: 1.17.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-28
+**Version**: 1.18.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-28

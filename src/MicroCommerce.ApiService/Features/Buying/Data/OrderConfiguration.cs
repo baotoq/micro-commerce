@@ -23,11 +23,11 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(o => o.Version).HasColumnName("version").IsConcurrencyToken();
         builder.Property(o => o.PlacedAt).HasColumnName("placed_at");
         builder.Property(o => o.ExpiresAt).HasColumnName("expires_at");
+        builder.Property(o => o.PaidAt).HasColumnName("paid_at");
         builder.Property(o => o.DeliveredAt).HasColumnName("delivered_at");
         builder.Property(o => o.ItemsTotal).HasColumnName("items_total");
         builder.Property(o => o.ShippingFee).HasColumnName("shipping_fee");
         builder.Property(o => o.Total).HasColumnName("total");
-        builder.Ignore(o => o.PaidAt);
 
         builder.OwnsOne(o => o.DeliveryAddress, address =>
         {
@@ -49,36 +49,6 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
             line.Property(l => l.ProductName).HasColumnName("product_name").HasMaxLength(Product.MaxNameLength);
             line.Property(l => l.UnitPrice).HasColumnName("unit_price");
             line.Property(l => l.Quantity).HasColumnName("quantity");
-        });
-
-        builder.Navigation(o => o.Attempts).HasField("_attempts").UsePropertyAccessMode(PropertyAccessMode.Field);
-        builder.OwnsMany(o => o.Attempts, attempt =>
-        {
-            attempt.ToTable("payment_attempts");
-            attempt.WithOwner().HasForeignKey("order_id");
-            attempt.HasKey(a => a.Id);
-            attempt.Property(a => a.Id).HasColumnName("id").ValueGeneratedNever();
-            attempt.Property(a => a.StartedAt).HasColumnName("started_at");
-            attempt.Property(a => a.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20);
-            attempt.Property(a => a.ReceivedAmount).HasColumnName("received_amount");
-            attempt.Property(a => a.ReceivedAt).HasColumnName("received_at");
-        });
-
-        builder.Navigation(o => o.Refunds).HasField("_refunds").UsePropertyAccessMode(PropertyAccessMode.Field);
-        builder.OwnsMany(o => o.Refunds, refund =>
-        {
-            refund.ToTable("refunds");
-            refund.WithOwner().HasForeignKey("order_id");
-            refund.HasKey(r => r.Id);
-            refund.Property(r => r.Id).HasColumnName("id").ValueGeneratedNever();
-            refund.Property(r => r.AttemptId).HasColumnName("attempt_id");
-            refund.Property(r => r.Amount).HasColumnName("amount");
-            refund.Property(r => r.Cause).HasColumnName("cause").HasConversion<string>().HasMaxLength(20);
-            refund.Property(r => r.RequestedAt).HasColumnName("requested_at");
-            refund.Property(r => r.CompletedAt).HasColumnName("completed_at");
-            // The database's own guard against paying an attempt back twice.
-            refund.HasIndex(r => r.AttemptId).IsUnique().HasDatabaseName("ix_refunds_attempt_id");
-            refund.HasIndex(r => r.RequestedAt).IsDescending().HasDatabaseName("ix_refunds_requested_at");
         });
 
         // One Order awaiting payment per Account, whatever races.

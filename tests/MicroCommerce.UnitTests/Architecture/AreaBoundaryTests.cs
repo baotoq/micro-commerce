@@ -23,13 +23,6 @@ public class AreaBoundaryTests
     public void Buying_shares_no_context_with_another_area(string area, Type context) =>
         Offenders($"MicroCommerce.ApiService.Features.{area}", context).ShouldBeEmpty();
 
-    /// <summary>It stands in for another company, so it knows only the payment contract (009).</summary>
-    [Theory]
-    [InlineData(typeof(BuyingDbContext))]
-    [InlineData(typeof(CatalogDbContext))]
-    public void The_simulated_payment_provider_never_uses_the_shops_data(Type context) =>
-        Offenders("MicroCommerce.ApiService.Features.SimulatedProvider", context).ShouldBeEmpty();
-
     private static List<string> Offenders(string area, Type forbidden)
     {
         const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;

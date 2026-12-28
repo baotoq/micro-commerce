@@ -41,94 +41,27 @@ public class OrderTests
     }
 
     [Fact]
-    public void The_right_amount_in_time_pays_the_order_once()
+    public void The_first_payment_counts_and_the_order_stays_paid()
     {
         var order = PlaceOne();
-        var attempt = order.StartAttempt(PaymentAttemptId.New(), Now);
 
-        order.ConfirmAttempt(attempt.Id, order.Total, Now.AddMinutes(1));
-        order.ConfirmAttempt(attempt.Id, order.Total, Now.AddMinutes(2));
-        order.FailAttempt(attempt.Id);
+        order.Pay(Now.AddMinutes(1)).ShouldBeTrue();
+        var version = order.Version;
+        order.Pay(Now.AddMinutes(2)).ShouldBeTrue();
         order.Cancel();
 
-        order.Status.ShouldBe(OrderStatus.Paid);
-        order.PaidAt.ShouldBe(Now.AddMinutes(1));
-        attempt.Status.ShouldBe(PaymentAttemptStatus.Succeeded);
-        order.Refunds.ShouldBeEmpty();
-        order.CanBePaid(Now.AddMinutes(3)).ShouldBeFalse();
-        Should.Throw<DomainRuleViolation>(() => order.StartAttempt(PaymentAttemptId.New(), Now.AddMinutes(3)));
+        (order.Status, order.PaidAt, order.Version).ShouldBe((OrderStatus.Paid, Now.AddMinutes(1), version));
     }
 
     [Fact]
-    public void A_failed_attempt_can_be_repeated_until_the_window_closes()
+    public void A_cancelled_order_refuses_the_money()
     {
         var order = PlaceOne();
-        var first = order.StartAttempt(PaymentAttemptId.New(), Now);
-        order.FailAttempt(first.Id);
-        var second = order.StartAttempt(PaymentAttemptId.New(), Now.AddMinutes(1));
-        order.StartAttempt(PaymentAttemptId.New(), Now.AddMinutes(2));
+        order.Cancel();
 
-        order.Attempts.Select(a => a.Status)
-            .ShouldBe([PaymentAttemptStatus.Failed, PaymentAttemptStatus.Abandoned, PaymentAttemptStatus.InProgress]);
-        order.FailAttempt(second.Id);
-        second.Status.ShouldBe(PaymentAttemptStatus.Abandoned);
-        order.Status.ShouldBe(OrderStatus.AwaitingPayment);
-        order.ExpiresAt.ShouldBe(Now.AddMinutes(15));
-        Should.Throw<DomainRuleViolation>(() => order.StartAttempt(PaymentAttemptId.New(), order.ExpiresAt));
-    }
+        order.Pay(Now.AddMinutes(1)).ShouldBeFalse();
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void The_first_confirmed_attempt_counts_even_if_it_was_abandoned_or_reported_as_failed(bool failed)
-    {
-        var order = PlaceOne();
-        var first = order.StartAttempt(PaymentAttemptId.New(), Now);
-        if (failed) order.FailAttempt(first.Id);
-        var second = order.StartAttempt(PaymentAttemptId.New(), Now.AddMinutes(1));
-
-        order.ConfirmAttempt(first.Id, order.Total, Now.AddMinutes(2));
-        order.ConfirmAttempt(second.Id, order.Total, Now.AddMinutes(3));
-
-        (first.Status, second.Status).ShouldBe((PaymentAttemptStatus.Succeeded, PaymentAttemptStatus.Abandoned));
-        var refund = order.Refunds.ShouldHaveSingleItem();
-        (refund.AttemptId, refund.Amount, refund.Cause).ShouldBe((second.Id, order.Total, RefundCause.AlreadyPaid));
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void Money_after_the_window_is_refunded_once_whether_or_not_the_cancellation_ran(bool cancelled)
-    {
-        var order = PlaceOne();
-        var attempt = order.StartAttempt(PaymentAttemptId.New(), Now);
-        if (cancelled) order.Cancel();
-
-        order.ConfirmAttempt(attempt.Id, order.Total, order.ExpiresAt);
-        order.ConfirmAttempt(attempt.Id, order.Total, order.ExpiresAt.AddMinutes(1));
-
-        order.Status.ShouldBe(OrderStatus.Cancelled);
-        order.PaidAt.ShouldBeNull();
-        var refund = order.Refunds.ShouldHaveSingleItem();
-        (refund.Amount, refund.Cause, refund.CompletedAt).ShouldBe((order.Total, RefundCause.OrderCancelled, null));
-
-        order.CompleteRefund(refund.Id, Now.AddHours(1));
-        order.CompleteRefund(refund.Id, Now.AddHours(2));
-        refund.CompletedAt.ShouldBe(Now.AddHours(1));
-    }
-
-    [Fact]
-    public void A_wrong_amount_is_refunded_and_pays_nothing()
-    {
-        var order = PlaceOne();
-        var attempt = order.StartAttempt(PaymentAttemptId.New(), Now);
-
-        order.ConfirmAttempt(attempt.Id, Money.From(5), Now.AddMinutes(1));
-
-        attempt.Status.ShouldBe(PaymentAttemptStatus.Failed);
-        order.CanBePaid(Now.AddMinutes(1)).ShouldBeTrue();
-        var refund = order.Refunds.ShouldHaveSingleItem();
-        (refund.Amount.Value, refund.Cause).ShouldBe((5, RefundCause.WrongAmount));
+        (order.Status, order.PaidAt).ShouldBe((OrderStatus.Cancelled, null));
     }
 
     [Fact]
@@ -136,12 +69,12 @@ public class OrderTests
     {
         var order = PlaceOne();
         Should.Throw<DomainRuleViolation>(() => order.Deliver(Now));
-        var attempt = order.StartAttempt(PaymentAttemptId.New(), Now);
-        order.ConfirmAttempt(attempt.Id, order.Total, Now.AddMinutes(1));
+        order.Pay(Now.AddMinutes(1));
 
         order.Deliver(Now.AddDays(1));
         var version = order.Version;
         order.Deliver(Now.AddDays(2));
+        order.Pay(Now.AddDays(2)).ShouldBeTrue();
         order.Cancel();
 
         (order.Status, order.DeliveredAt, order.Version).ShouldBe((OrderStatus.Delivered, Now.AddDays(1), version));
@@ -155,21 +88,6 @@ public class OrderTests
 
         Should.Throw<DomainRuleViolation>(() => order.Deliver(Now));
         order.Status.ShouldBe(OrderStatus.Cancelled);
-    }
-
-    [Fact]
-    public void A_second_payment_after_the_delivery_is_refunded()
-    {
-        var order = PlaceOne();
-        var first = order.StartAttempt(PaymentAttemptId.New(), Now);
-        var second = order.StartAttempt(PaymentAttemptId.New(), Now);
-        order.ConfirmAttempt(second.Id, order.Total, Now.AddMinutes(1));
-        order.Deliver(Now.AddMinutes(2));
-
-        order.ConfirmAttempt(first.Id, order.Total, Now.AddMinutes(3));
-
-        order.Status.ShouldBe(OrderStatus.Delivered);
-        order.Refunds.ShouldHaveSingleItem().Cause.ShouldBe(RefundCause.AlreadyPaid);
     }
 
     private static Order PlaceOne() => Place(Line(1_000, 1));

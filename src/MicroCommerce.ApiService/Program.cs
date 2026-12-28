@@ -8,13 +8,15 @@ using MicroCommerce.ApiService.Features.Buying.Data;
 using MicroCommerce.ApiService.Features.Buying.Payments;
 using MicroCommerce.ApiService.Features.Catalog;
 using MicroCommerce.ApiService.Features.Catalog.Data;
-using MicroCommerce.ApiService.Features.SimulatedProvider;
 using MicroCommerce.ApiService.Infrastructure;
 using MicroCommerce.ApiService.Infrastructure.Data;
 using MicroCommerce.ApiService.Infrastructure.Messaging;
 using MicroCommerce.ApiService.Infrastructure.OpenApi;
+using MicroCommerce.Contracts.Payment.V1;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Scalar.AspNetCore;
 using Temporalio.Extensions.Hosting;
 using Temporalio.Extensions.OpenTelemetry;
@@ -51,13 +53,19 @@ builder.Services.AddSingleton(TimeProvider.System);
 
 // Keycloak access tokens. Authority, audience and RequireHttpsMetadata are bound from
 // Authentication:Schemes:Bearer (the AppHost sets the Authority to the dev realm).
+// JwtBearer stays the default scheme: the Dapr scheme is only for the sidecar's /dapr/* calls.
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(o =>
     {
         o.MapInboundClaims = false;
         o.TokenValidationParameters.NameClaimType = "name";
         o.TokenValidationParameters.RoleClaimType = "roles";
-    });
+    })
+    // Checks the dapr-api-token header against APP_API_TOKEN, which the AppHost generates. Without one,
+    // a random token nobody knows keeps /dapr/* closed instead of open (Principle IV).
+    .AddDapr(o => o.Token = builder.Configuration["APP_API_TOKEN"] is { Length: > 0 } token
+        ? token
+        : Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
 
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(AuthPolicies.Admin, p => p.RequireRole(AuthPolicies.AdminRole));
@@ -76,10 +84,16 @@ builder.Services.AddOptions<BuyingOptions>().BindConfiguration(BuyingOptions.Sec
     .Validate(o => o.IsValid, "Buying: PaymentWindow and ShippingFee must be above 0, and ReservationGrace 0 or more.")
     .ValidateOnStart();
 
-builder.Services.AddOptions<PaymentsOptions>().BindConfiguration(PaymentsOptions.Section).PostConfigure(o =>
-{
-    if (o.ConfirmationKey.Length == 0) o.ConfirmationKey = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-});
+// Payment is a service of its own (043). gRPC sends the token over plain HTTP too, as it stays inside the cluster.
+builder.Services.AddOptions<PaymentOptions>().BindConfiguration(PaymentOptions.Section);
+builder.Services.AddGrpcClient<PaymentService.PaymentServiceClient>((sp, o) => o.Address = new Uri(sp.GetRequiredService<IOptions<PaymentOptions>>().Value.Address))
+    .ConfigureChannel(o => o.UnsafeUseInsecureChannelCallCredentials = true)
+    .AddCallCredentials((_, metadata, sp) =>
+    {
+        metadata.Add("Authorization", $"Bearer {sp.GetRequiredService<IOptions<PaymentOptions>>().Value.Token}");
+        return Task.CompletedTask;
+    });
+builder.Services.AddScoped<IPaymentClient, GrpcPaymentClient>();
 
 // Messaging through the Dapr sidecar.
 builder.Services.AddDaprClient();
@@ -95,29 +109,9 @@ builder.Services.AddTemporalClient(options =>
 });
 builder.Services.AddHostedTemporalWorker(OrderWorkflow.TaskQueue)
     .AddScopedActivities<OrderActivities>()
-    .AddScopedActivities<RefundActivities>()
     .AddScopedActivities<DeliverOrderActivities>()
     .AddWorkflow<OrderWorkflow>()
-    .AddWorkflow<RefundWorkflow>()
     .AddWorkflow<DeliverOrderWorkflow>();
-
-// Development, tests and the local cluster (031) pay with a simulated provider. Everywhere else its routes and
-// its worker don't exist, and nothing can be paid until a real one is chosen.
-var simulatedProvider = builder.Configuration.GetValue($"{SimulatedProviderOptions.Section}:Enabled", builder.Environment.IsDevelopment());
-if (simulatedProvider)
-{
-    builder.Services.AddOptions<SimulatedProviderOptions>().BindConfiguration(SimulatedProviderOptions.Section);
-    builder.Services.AddHttpClient(SimulatedProviderActivities.HttpClientName);
-    builder.Services.AddScoped<IPaymentProvider, SimulatedPaymentProvider>();
-    builder.Services.AddHostedTemporalWorker(SimulatedPaymentProvider.TaskQueue)
-        .AddScopedActivities<SimulatedProviderActivities>()
-        .AddWorkflow<SimulatedPaymentWorkflow>()
-        .AddWorkflow<SimulatedRefundWorkflow>();
-}
-else
-{
-    builder.Services.AddScoped<IPaymentProvider, NoPaymentProvider>();
-}
 
 builder.Services
     .AddFastEndpoints()
@@ -136,9 +130,8 @@ app.UseAuthorization();
 app.UseFastEndpoints(c =>
 {
     c.Endpoints.RoutePrefix = "api";
-    c.Endpoints.Filter = ep => simulatedProvider || ep.EndpointTags?.Contains(SimulatedProviderGroup.Tag) is not true;
     c.Errors.UseProblemDetails();
-    // RFC 9457 validation problems with one entry per field, e.g. errors.delaySeconds.
+    // RFC 9457 validation problems with one entry per field, e.g. errors.quantity.
     c.Errors.ProducesMetadataType = typeof(HttpValidationProblemDetails);
     c.Errors.ResponseBuilder = (failures, _, statusCode) => new HttpValidationProblemDetails(
         failures

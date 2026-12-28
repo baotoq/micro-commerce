@@ -66,7 +66,7 @@ The money a Buyer pays for one Order, collected once.
 _Avoid_: Charge, transaction
 
 **Payment provider**:
-The outside company that collects a Payment from the Buyer and pays Refunds. Only its confirmation makes an Order Paid, and card and bank details stay with it. In development it is simulated.
+The outside company that collects a Payment from the Buyer and pays Refunds. Only its confirmation counts as paying, and card and bank details stay with it. In development it is simulated.
 _Avoid_: Gateway, processor, bank
 
 **Payment Attempt**:
@@ -88,7 +88,7 @@ _Avoid_: Delivery fee, postage
 ### Lifecycle
 
 **Payment window**:
-How long a placed Order may stay Awaiting Payment before it is Cancelled.
+How long a placed Order may stay Awaiting Payment before it is Cancelled. When it closes, Payment decides for good whether the money came in time.
 
 **Order status**:
 _Awaiting Payment_ → _Paid_ → _Delivered_, or _Cancelled_ if no Payment Attempt succeeds within the payment window. An Admin marks a Paid Order as Delivered. A Cancelled Order is never revived.
@@ -108,5 +108,5 @@ _Avoid_: Subscription, opt-in
 All amounts are in one currency, and shown prices are final (tax is not modelled).
 
 **Refund**:
-Money returned to a Buyer in full because it can't count as the Payment: it arrived after the Order was Cancelled, came on top of a Payment, or wasn't the exact total.
+Money returned to a Buyer in full because it can't count as the Payment: it arrived after the payment window closed, came on top of a Payment, or wasn't the exact total, or because the Order was Cancelled although it was paid.
 _Avoid_: Chargeback, reversal

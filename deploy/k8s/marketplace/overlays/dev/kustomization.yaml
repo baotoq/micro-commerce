@@ -19,9 +19,6 @@ images:
     newTag: f3478f76cabd98ae504694cb8d63c9e3d8cf2cbd
 
 configMapGenerator:
-  - name: api-config
-    behavior: merge
-    envs: [api.env]
   - name: notifications-config
     behavior: merge
     envs: [notifications.env]

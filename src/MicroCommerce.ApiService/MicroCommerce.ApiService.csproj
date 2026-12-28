@@ -10,6 +10,9 @@
     <PackageReference Include="Dapr.AspNetCore" />
     <PackageReference Include="FastEndpoints" />
     <PackageReference Include="FastEndpoints.OpenApi" />
+    <PackageReference Include="Google.Protobuf" />
+    <PackageReference Include="Grpc.Net.ClientFactory" />
+    <PackageReference Include="Grpc.Tools" PrivateAssets="all" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <PrivateAssets>all</PrivateAssets>
@@ -22,6 +25,11 @@
     <PackageReference Include="Temporalio.Extensions.Hosting" />
     <PackageReference Include="Temporalio.Extensions.OpenTelemetry" />
     <PackageReference Include="Vogen" />
+  </ItemGroup>
+
+  <!-- The contracts of the services that it calls. Each lives in the service that owns it. -->
+  <ItemGroup>
+    <Protobuf Include="..\MicroCommerce.Payment\proto\payment\v1\payment.proto" ProtoRoot="..\MicroCommerce.Payment\proto" GrpcServices="Client" />
   </ItemGroup>
 
 </Project>

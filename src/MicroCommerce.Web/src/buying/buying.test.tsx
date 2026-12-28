@@ -100,7 +100,7 @@ describe('buying pages', () => {
     const order: Order = {
       id: 'o1', status: 'AwaitingPayment', placedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
       deliveryAddress: { recipientName: 'Bea', phone: '0901234567', street: '12 Lê Lợi', ward: 'Bến Thành', province: 'Hà Nội' },
-      itemsTotal: 240_000, shippingFee: 30_000, total: 270_000, lines: [], paidAt: null, deliveredAt: null, attempts: [], refunds: [],
+      itemsTotal: 240_000, shippingFee: 30_000, total: 270_000, lines: [], paidAt: null, deliveredAt: null,
     }
     const calls = serve({
       ...me,
@@ -121,7 +121,7 @@ describe('buying pages', () => {
   })
 
   it('keeps the typed Delivery Address while the Buyer looks at the Cart, until the Order is placed', async () => {
-    const placed = { id: 'o1', status: 'Cancelled', lines: [], deliveryAddress: {}, attempts: [], refunds: [] }
+    const placed = { id: 'o1', status: 'Cancelled', lines: [], deliveryAddress: {} }
     serve({
       ...me,
       'GET /health': () => ({ body: {} }),
@@ -173,7 +173,7 @@ describe('buying pages', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     let status = 'AwaitingPayment'
     const expiresAt = new Date(Date.now() + 60_000).toISOString()
-    const calls = serve({ ...me, 'GET /api/orders/o1': () => ({ body: { id: 'o1', status, expiresAt, lines: [], deliveryAddress: {}, attempts: [], refunds: [] } }) })
+    const calls = serve({ ...me, 'GET /api/orders/o1': () => ({ body: { id: 'o1', status, expiresAt, lines: [], deliveryAddress: {} } }) })
     const reads = () => calls.filter((c) => c.key === 'GET /api/orders/o1').length
     open('/orders/o1')
     await screen.findByText('Awaiting Payment')
@@ -192,14 +192,16 @@ describe('buying pages', () => {
   describe('paying', () => {
     const awaiting = {
       id: 'o1', status: 'AwaitingPayment', expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(), paidAt: null, total: 270_000,
-      lines: [], deliveryAddress: {}, attempts: [] as unknown[], refunds: [] as unknown[],
+      lines: [], deliveryAddress: {},
     }
+    const unpaid = { paidAt: null, attempts: [] as unknown[], refunds: [] as unknown[] }
 
     it('sends the Buyer to the payment provider', async () => {
       const calls = serve({
         ...me,
         'GET /api/orders/o1': () => ({ body: awaiting }),
-        'POST /api/orders/o1/payment-attempts': () => ({ status: 201, body: { attemptId: 'a1', redirectUrl: '/simulated-provider/a1' } }),
+        'GET /api/payments/o1': () => ({ body: unpaid }),
+        'POST /api/payments/o1/attempts': () => ({ status: 201, body: { attemptId: 'a1', redirectUrl: '/simulated-provider/a1' } }),
       })
       open('/orders/o1')
 
@@ -210,7 +212,11 @@ describe('buying pages', () => {
     })
 
     it('says that the last payment failed and offers another try', async () => {
-      serve({ ...me, 'GET /api/orders/o1': () => ({ body: { ...awaiting, attempts: [{ id: 'a1', status: 'Failed' }] } }) })
+      serve({
+        ...me,
+        'GET /api/orders/o1': () => ({ body: awaiting }),
+        'GET /api/payments/o1': () => ({ body: { ...unpaid, attempts: [{ id: 'a1', status: 'Failed' }] } }),
+      })
       open('/orders/o1')
 
       expect((await screen.findByRole('alert')).textContent).toContain("didn't go through")
@@ -221,7 +227,8 @@ describe('buying pages', () => {
       serve({
         ...me,
         'GET /api/orders/o1': () => ({ body: awaiting }),
-        'POST /api/orders/o1/payment-attempts': () => ({ status: 503, body: { type: 'payment-unavailable', title: "Payment isn't available right now." } }),
+        'GET /api/payments/o1': () => ({ body: unpaid }),
+        'POST /api/payments/o1/attempts': () => ({ status: 503, body: { type: 'payment-unavailable', title: "Payment isn't available right now." } }),
       })
       open('/orders/o1')
 
@@ -231,28 +238,54 @@ describe('buying pages', () => {
       expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Pay 270,000' }).disabled).toBe(false)
     })
 
+    it('waits until Payment knows the Order', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      let reply: Reply = { status: 404, body: {} }
+      serve({ ...me, 'GET /api/orders/o1': () => ({ body: awaiting }), 'GET /api/payments/o1': () => reply })
+      open('/orders/o1')
+      expect(await screen.findByText('Getting the payment ready.')).toBeTruthy()
+      const pay = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Pay 270,000' })
+      expect(pay().disabled).toBe(true)
+
+      reply = { body: unpaid }
+      await act(() => vi.advanceTimersByTimeAsync(1500))
+
+      expect(pay().disabled).toBe(false)
+    })
+
     it('waits for the confirmation, then shows that it is Paid', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
-      let body: object = { ...awaiting, attempts: [{ id: 'a1', status: 'InProgress' }] }
-      serve({ ...me, 'GET /api/orders/o1': () => ({ body }) })
+      let order: object = awaiting
+      let payment: object = { ...unpaid, attempts: [{ id: 'a1', status: 'InProgress' }] }
+      serve({ ...me, 'GET /api/orders/o1': () => ({ body: order }), 'GET /api/payments/o1': () => ({ body: payment }) })
       open('/orders/o1')
       expect(await screen.findByText(/Waiting for the payment provider/)).toBeTruthy()
 
-      body = { ...awaiting, status: 'Paid', paidAt: new Date().toISOString(), attempts: [{ id: 'a1', status: 'Succeeded' }] }
+      // Payment knows it a moment before the Order does.
+      const paidAt = new Date().toISOString()
+      payment = { ...unpaid, paidAt, attempts: [{ id: 'a1', status: 'Succeeded' }] }
       await act(() => vi.advanceTimersByTimeAsync(2500))
+      expect(screen.getByText(/The Order is being updated/)).toBeTruthy()
+      expect(screen.queryByRole('button', { name: /Pay/ })).toBeNull()
+
+      order = { ...awaiting, status: 'Paid', paidAt }
+      await act(() => vi.advanceTimersByTimeAsync(1500))
 
       expect(screen.getByText('Paid')).toBeTruthy()
       expect(screen.getByText(/Your payment arrived on/)).toBeTruthy()
-      expect(screen.queryByRole('button', { name: /Pay/ })).toBeNull()
     })
 
     it('shows a Refund until it is complete', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
-      const refund = { id: 'r1', amount: 270_000, cause: 'OrderCancelled', completedAt: null as string | null }
-      serve({ ...me, 'GET /api/orders/o1': () => ({ body: { ...awaiting, status: 'Cancelled', attempts: [{ id: 'a1', status: 'Abandoned' }], refunds: [refund] } }) })
+      const refund = { id: 'r1', amount: 270_000, cause: 'TooLate', completedAt: null as string | null }
+      serve({
+        ...me,
+        'GET /api/orders/o1': () => ({ body: { ...awaiting, status: 'Cancelled' } }),
+        'GET /api/payments/o1': () => ({ body: { ...unpaid, attempts: [{ id: 'a1', status: 'Abandoned' }], refunds: [refund] } }),
+      })
       open('/orders/o1')
       expect(await screen.findByText('Refund in progress')).toBeTruthy()
-      expect(screen.getByText(/after the Order was cancelled/)).toBeTruthy()
+      expect(screen.getByText(/after its time was up/)).toBeTruthy()
 
       refund.completedAt = new Date().toISOString()
       await act(() => vi.advanceTimersByTimeAsync(2500))
@@ -265,7 +298,8 @@ describe('buying pages', () => {
         ...me,
         'GET /api/simulated-provider/payments/a1': () => ({ body: { attemptId: 'a1', amount: 270_000, returnPath: '/orders/o1', status: 'Open' } }),
         'POST /api/simulated-provider/payments/a1/decision': () => ({ body: {} }),
-        'GET /api/orders/o1': () => ({ body: { ...awaiting, attempts: [{ id: 'a1', status: 'InProgress' }] } }),
+        'GET /api/orders/o1': () => ({ body: awaiting }),
+        'GET /api/payments/o1': () => ({ body: { ...unpaid, attempts: [{ id: 'a1', status: 'InProgress' }] } }),
       })
       open('/simulated-provider/a1')
 

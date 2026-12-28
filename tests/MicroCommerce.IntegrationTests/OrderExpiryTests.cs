@@ -7,9 +7,8 @@ namespace MicroCommerce.IntegrationTests;
 
 /// <summary>
 /// An Order through the real AppHost is cancelled by its own Temporal timer and gives its stock back, even
-/// when the API restarts while it waits (008 User Story 3, SC-004). A payment confirmed after that is refunded,
-/// although its confirmation too was still on its way when the API stopped (009 User Story 3, FR-009). The Buyer is told of both, once each
-/// (019). The fixture shortens the payment window to a few seconds.
+/// when the API restarts while it waits (008 User Story 3, SC-004). A payment confirmed after that is refunded by
+/// Payment, which the workflow told to close it (043). The Buyer is told of both, once each (019). The fixture shortens the payment window to a few seconds.
 /// </summary>
 public class OrderExpiryTests(AppHostFixture fixture)
 {
@@ -19,9 +18,11 @@ public class OrderExpiryTests(AppHostFixture fixture)
 
     private sealed record Cart(long Total);
 
-    private sealed record Refund(long Amount, DateTimeOffset? CompletedAt);
+    private sealed record Refund(long Amount, string Cause, DateTimeOffset? CompletedAt);
 
-    private sealed record Order(Guid Id, string Status, long Total, DateTimeOffset ExpiresAt, List<Refund> Refunds);
+    private sealed record Order(Guid Id, string Status, long Total, DateTimeOffset ExpiresAt);
+
+    private sealed record Payment(DateTimeOffset? PaidAt, List<Refund> Refunds);
 
     private sealed record Attempt(Guid AttemptId);
 
@@ -62,8 +63,13 @@ public class OrderExpiryTests(AppHostFixture fixture)
         (await AvailabilityAsync()).ShouldBe(0);
 
         // Approved in time, but confirmed only after the payment window.
-        var attempt = await SendAsync<Attempt>(HttpMethod.Post, $"/api/orders/{order.Id}/payment-attempts", buyer, null, HttpStatusCode.Created);
-        var decided = await api.PostAsJsonAsync($"/api/simulated-provider/payments/{attempt.AttemptId}/decision",
+        using var payments = fixture.App.CreateHttpClient("payment", "http");
+        await PaymentAsync();
+        using var start = Request(HttpMethod.Post, $"/api/payments/{order.Id}/attempts", buyer);
+        var started = await payments.SendAsync(start, ct);
+        started.StatusCode.ShouldBe(HttpStatusCode.Created, await started.Content.ReadAsStringAsync(ct));
+        var attempt = (await started.Content.ReadFromJsonAsync<Attempt>(JsonSerializerOptions.Web, ct))!;
+        var decided = await payments.PostAsJsonAsync($"/api/simulated-provider/payments/{attempt.AttemptId}/decision",
             new { approve = true, delaySeconds = 2 * (int)AppHostFixture.PaymentWindow.TotalSeconds, times = 2 }, ct);
         decided.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
@@ -84,15 +90,19 @@ public class OrderExpiryTests(AppHostFixture fixture)
         (await AvailabilityAsync()).ShouldBe(1);
 
         var refundedBy = DateTimeOffset.UtcNow.AddSeconds(60);
-        while (order.Refunds.All(r => r.CompletedAt is null))
+        var payment = await PaymentAsync();
+        while (payment.Refunds.All(r => r.CompletedAt is null))
         {
             DateTimeOffset.UtcNow.ShouldBeLessThan(refundedBy, "The late payment should be refunded.");
             await Task.Delay(250, ct);
-            order = await SendAsync<Order>(HttpMethod.Get, $"/api/orders/{order.Id}", buyer, null, HttpStatusCode.OK);
+            payment = await PaymentAsync();
         }
 
+        payment.PaidAt.ShouldBeNull();
+        var refund = payment.Refunds.ShouldHaveSingleItem();
+        (refund.Amount, refund.Cause).ShouldBe((order.Total, "TooLate"));
+        order = await SendAsync<Order>(HttpMethod.Get, $"/api/orders/{order.Id}", buyer, null, HttpStatusCode.OK);
         order.Status.ShouldBe("Cancelled");
-        order.Refunds.ShouldHaveSingleItem().Amount.ShouldBe(order.Total);
 
         // The Go service learns of both through the real Dapr sidecars, and finds the address in the real Keycloak.
         await fixture.App.ResourceNotifications.WaitForResourceHealthyAsync("notifications", ct);
@@ -103,8 +113,7 @@ public class OrderExpiryTests(AppHostFixture fixture)
         List<Email> emails;
         while (true)
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, "/api/notifications?pageSize=100");
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", buyer);
+            using var request = Request(HttpMethod.Get, "/api/notifications?pageSize=100", buyer);
             var response = await notifications.SendAsync(request, ct);
             response.StatusCode.ShouldBe(HttpStatusCode.OK);
             var page = (await response.Content.ReadFromJsonAsync<NotificationPage>(JsonSerializerOptions.Web, ct))!;
@@ -122,11 +131,31 @@ public class OrderExpiryTests(AppHostFixture fixture)
         async Task<int> AvailabilityAsync() =>
             (await api.GetFromJsonAsync<Product>($"/api/shop/products/{product.Id}", ct))!.Availability;
 
+        // The workflow tells Payment of the Order a moment after it was placed.
+        async Task<Payment> PaymentAsync()
+        {
+            while (true)
+            {
+                using var request = Request(HttpMethod.Get, $"/api/payments/{order.Id}", buyer);
+                var response = await payments.SendAsync(request, ct);
+                if (response.StatusCode == HttpStatusCode.OK) return (await response.Content.ReadFromJsonAsync<Payment>(JsonSerializerOptions.Web, ct))!;
+                response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+                DateTimeOffset.UtcNow.ShouldBeLessThan(order.ExpiresAt, "Payment never heard of the Order.");
+                await Task.Delay(100, ct);
+            }
+        }
+
+        static HttpRequestMessage Request(HttpMethod method, string url, string token)
+        {
+            var request = new HttpRequestMessage(method, url);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            return request;
+        }
+
         async Task<T> SendAsync<T>(HttpMethod method, string url, string token, object? body, HttpStatusCode expected)
         {
-            using var request = new HttpRequestMessage(method, url);
+            using var request = Request(method, url, token);
             if (body is not null) request.Content = JsonContent.Create(body, options: JsonSerializerOptions.Web);
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             var response = await api.SendAsync(request, ct);
             response.StatusCode.ShouldBe(expected, await response.Content.ReadAsStringAsync(ct));
             return (await response.Content.ReadFromJsonAsync<T>(JsonSerializerOptions.Web, ct))!;

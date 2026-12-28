@@ -27,10 +27,7 @@ public class BuyingDbContext(DbContextOptions<BuyingDbContext> options) : DbCont
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
         configurationBuilder.RegisterAllInVogenEfCoreConverters();
 
-    /// <summary>
-    /// Keeps the migration history in this area's schema. Split queries, because an Order has three
-    /// collections, and one joined query would return every combination of their rows.
-    /// </summary>
+    /// <summary>Keeps the migration history in this area's schema.</summary>
     public static void ConfigureNpgsql(Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure.NpgsqlDbContextOptionsBuilder npgsql) =>
-        npgsql.MigrationsHistoryTable("__EFMigrationsHistory", Schema).UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
+        npgsql.MigrationsHistoryTable("__EFMigrationsHistory", Schema);
 }

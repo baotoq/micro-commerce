@@ -31,7 +31,7 @@ public sealed class StockHold(
         try
         {
             await temporal.StartWorkflowAsync(
-                (OrderWorkflow wf) => wf.RunAsync(order.Id.Value, order.ExpiresAt),
+                (OrderWorkflow wf) => wf.RunAsync(PlacedOrder.Of(order)),
                 new WorkflowOptions(OrderWorkflow.WorkflowId(order.Id), OrderWorkflow.TaskQueue)
                 {
                     Rpc = new RpcOptions { CancellationToken = ct, Timeout = CleanupTimeout },

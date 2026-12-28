@@ -42,52 +42,17 @@ public sealed class BuyingMetricsTests : IDisposable
     {
         var order = Place();
         _metrics.Placed();
-        var attempt = PaymentAttemptId.New();
 
-        Change(order, c => c.StartAttempt(attempt, Now));
-        Change(order, c => c.ConfirmAttempt(attempt, c.Total, Now));
-        Change(order, c => c.ConfirmAttempt(attempt, c.Total, Now));
+        Change(order, o => o.Pay(Now));
+        Change(order, o => o.Pay(Now));
+        Change(order, o => o.Cancel());
 
-        _counted.ShouldBe(
-            ["orders 1 AwaitingPayment", "payment_attempts 1 InProgress", "orders 1 Paid", "payment_attempts 1 Succeeded"]);
-    }
-
-    [Fact]
-    public void A_declined_payment_counts_once()
-    {
-        var order = Place();
-        var attempt = PaymentAttemptId.New();
-        order.StartAttempt(attempt, Now);
-
-        Change(order, c => c.FailAttempt(attempt));
-        Change(order, c => c.FailAttempt(attempt));
-
-        _counted.ShouldBe(["payment_attempts 1 Failed"]);
-    }
-
-    [Fact]
-    public void Money_that_arrives_too_late_counts_as_a_refund_when_requested_and_when_completed()
-    {
-        var order = Place();
-        var attempt = PaymentAttemptId.New();
-        order.StartAttempt(attempt, Now);
-
-        Change(order, c => c.ConfirmAttempt(attempt, c.Total, c.ExpiresAt));
-        var refund = order.Refunds.Single().Id;
-        Change(order, c => c.CompleteRefund(refund, Now));
-        Change(order, c => c.CompleteRefund(refund, Now));
-        Change(order, c => c.Cancel());
-
-        _counted.ShouldBe(
-        [
-            "orders 1 Cancelled", "payment_attempts 1 Abandoned",
-            "refunds 1 Requested OrderCancelled", "refunds 1 Completed OrderCancelled",
-        ]);
+        _counted.ShouldBe(["orders 1 AwaitingPayment", "orders 1 Paid"]);
     }
 
     private void Change(Order order, Action<Order> change)
     {
-        var before = OrderProgress.Of(order);
+        var before = order.Status;
         change(order);
         _metrics.Changed(before, order);
     }

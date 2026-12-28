@@ -1,4 +1,5 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CreditCardIcon, LoaderCircleIcon } from 'lucide-react'
 import { ErrorAlert } from '@/components/page'
 import { Button } from '@/components/ui/button'
@@ -8,48 +9,65 @@ import { errorMessage } from '../lib/forms'
 import { leaveTo } from '../lib/leave'
 import { formatPrice } from '../lib/price'
 import { useSession } from '../session'
-import { orderQuery } from './queries'
-import type { Order, RefundCause } from './types'
+import { orderQuery, paymentQuery } from './queries'
+import type { Order, Payment, RefundCause } from './types'
 
-/** Sends the Buyer to the payment provider, and says how the last Payment Attempt went (009). */
+/** Sends the Buyer to the payment provider, and says how the last Payment Attempt went (043). */
 export function Pay({ order }: Readonly<{ order: Order }>) {
   const { token } = useSession()
   const queryClient = useQueryClient()
+  const { data: payment } = useQuery(paymentQuery(order.id, token, order.status))
   const start = useMutation({
-    mutationFn: () => sendJson<{ redirectUrl: string }>(`/api/orders/${order.id}/payment-attempts`, { token }),
+    mutationFn: () => sendJson<{ redirectUrl: string }>(`/api/payments/${order.id}/attempts`, { token }),
     onSuccess: ({ redirectUrl }) => leaveTo(redirectUrl),
-    // It may be Paid or Cancelled by now.
-    onError: () => queryClient.invalidateQueries({ queryKey: orderQuery(order.id, token).queryKey }),
+    // It may be paid or closed by now.
+    onError: () =>
+      Promise.all([orderQuery(order.id, token), paymentQuery(order.id, token)].map(({ queryKey }) => queryClient.invalidateQueries({ queryKey }))),
   })
-  const last = order.attempts.at(-1)?.status
+  const last = payment?.attempts.at(-1)?.status
   const waiting = last === 'InProgress'
+
+  if (payment?.paidAt) return <Paid orderId={order.id} />
 
   return (
     <div className="flex flex-col gap-3">
       {start.error && <ErrorAlert>{errorMessage(start.error)}</ErrorAlert>}
       {last === 'Failed' && !start.error && <ErrorAlert>The last payment didn't go through. You can try again while there is time left.</ErrorAlert>}
-      {waiting && (
-        <p role="status" className="flex gap-2 text-sm text-muted-foreground">
-          <LoaderCircleIcon className="mt-0.5 size-4 shrink-0 animate-spin" />
-          Waiting for the payment provider to confirm. This page updates by itself.
-        </p>
-      )}
+      {waiting && <InProgress>Waiting for the payment provider to confirm. This page updates by itself.</InProgress>}
+      {payment === null && <InProgress>Getting the payment ready.</InProgress>}
       {/* Stays disabled after a success: the browser is on its way to the provider. */}
-      <Button size="lg" variant={waiting ? 'outline' : 'default'} disabled={start.isPending || start.isSuccess} onClick={() => start.mutate()}>
+      <Button size="lg" variant={waiting ? 'outline' : 'default'} disabled={payment === null || start.isPending || start.isSuccess} onClick={() => start.mutate()}>
         <CreditCardIcon /> {waiting ? 'Start the payment again' : `Pay ${formatPrice(order.total)}`}
       </Button>
     </div>
   )
 }
 
+/** Payment has the money, and the Order learns of it a moment later. */
+function Paid({ orderId }: Readonly<{ orderId: string }>) {
+  const { token } = useSession()
+  useQuery({ ...orderQuery(orderId, token), refetchInterval: 1000 })
+  return <InProgress>Your payment arrived. The Order is being updated.</InProgress>
+}
+
+function InProgress({ children }: Readonly<{ children: ReactNode }>) {
+  return (
+    <p role="status" className="flex gap-2 text-sm text-muted-foreground">
+      <LoaderCircleIcon className="mt-0.5 size-4 shrink-0 animate-spin" />
+      {children}
+    </p>
+  )
+}
+
 export const refundCauses: Record<RefundCause, string> = {
-  OrderCancelled: 'The payment arrived after the Order was cancelled.',
+  TooLate: 'The payment arrived after its time was up.',
+  OrderCancelled: 'The Order was cancelled.',
   AlreadyPaid: 'The Order was already Paid by another payment.',
   WrongAmount: "The payment wasn't for the exact total.",
 }
 
 /** Money on its way back to the Buyer, or already there. */
-export function Refunds({ refunds }: Readonly<{ refunds: Order['refunds'] }>) {
+export function Refunds({ refunds }: Readonly<{ refunds: Payment['refunds'] }>) {
   if (refunds.length === 0) return null
   return (
     <Card>

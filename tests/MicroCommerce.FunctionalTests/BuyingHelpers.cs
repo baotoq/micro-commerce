@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using MicroCommerce.ApiService.Features.Buying.Payments;
 
 namespace MicroCommerce.FunctionalTests;
 
@@ -14,13 +13,9 @@ public sealed record DeliveryDto(string RecipientName, string Phone, string Stre
 
 public sealed record OrderLineDto(Guid ProductId, string ProductName, long UnitPrice, int Quantity);
 
-public sealed record PaymentAttemptDto(Guid Id, string Status, DateTimeOffset StartedAt);
-
-public sealed record RefundDto(Guid Id, long Amount, string Cause, DateTimeOffset RequestedAt, DateTimeOffset? CompletedAt);
-
 public sealed record OrderDto(
     Guid Id, string Status, DateTimeOffset PlacedAt, DateTimeOffset ExpiresAt, DateTimeOffset? PaidAt, DateTimeOffset? DeliveredAt, DeliveryDto DeliveryAddress,
-    long ItemsTotal, long ShippingFee, long Total, List<OrderLineDto> Lines, List<PaymentAttemptDto> Attempts, List<RefundDto> Refunds);
+    long ItemsTotal, long ShippingFee, long Total, List<OrderLineDto> Lines);
 
 public sealed record LineProblemDto(Guid ProductId, string Reason, int? Availability);
 
@@ -67,17 +62,6 @@ public static class BuyingHelpers
 
     public static async Task<int> AvailabilityAsync(this HttpClient client, AdminProductDto product) =>
         (await client.GetFromJsonAsync<ProductDetailDto>($"/api/shop/products/{product.Id}", Ct))!.Availability;
-
-    /// <summary>What the payment provider sends, signed with its key unless the test gives another.</summary>
-    public static Task<HttpResponseMessage> ConfirmAsync(this ApiFixture app, PaymentConfirmation confirmation, string? key = null) =>
-        app.ConfirmAsync(JsonSerializer.Serialize(confirmation, JsonSerializerOptions.Web), key);
-
-    public static Task<HttpResponseMessage> ConfirmAsync(this ApiFixture app, string body, string? key = null)
-    {
-        var request = new HttpRequestMessage(HttpMethod.Post, "/api/payments/confirmations") { Content = new StringContent(body) };
-        request.Headers.Add(ConfirmationSignature.Header, ConfirmationSignature.Sign(body, key ?? ApiFixture.PaymentConfirmationKey));
-        return app.Client.SendAsync(request, Ct);
-    }
 
     public static async Task<List<LineProblemDto>> LineProblemsAsync(this HttpResponseMessage response)
     {

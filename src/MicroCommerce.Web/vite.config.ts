@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 const apiUrl = process.env.services__apiservice__https__0 ?? process.env.services__apiservice__http__0
 const notificationsUrl = process.env.services__notifications__http__0
 const mediaUrl = process.env.services__media__http__0
+const paymentUrl = process.env.services__payment__http__0
 
 // Aspire also passes its dashboard's OTLP address and key. Browsers send their telemetry to /otlp and the proxy adds
 // the key, so it never reaches the page (035). Browsers can't speak gRPC, so only an HTTP endpoint will do.
@@ -46,6 +47,9 @@ export default defineConfig(({ command }) => ({
       // Before /api: the first match wins.
       ...(notificationsUrl && { '/api/notifications': { target: notificationsUrl, changeOrigin: true } }),
       ...(mediaUrl && { '/api/images': { target: mediaUrl, changeOrigin: true } }),
+      ...(paymentUrl && Object.fromEntries(
+        ['/api/payments', '/api/refunds', '/api/simulated-provider'].map((path) => [path, { target: paymentUrl, changeOrigin: true }]),
+      )),
       ...(apiUrl && {
         '/api': { target: apiUrl, changeOrigin: true, secure: false },
         '/health': { target: apiUrl, changeOrigin: true, secure: false },

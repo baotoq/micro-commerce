@@ -10,7 +10,7 @@ The shop is being rebuilt as small services. [037](037-shop/spec.md) is the whol
 | [040](040-cart/spec.md) | Cart | C# | Inside `MicroCommerce.ApiService` |
 | [041](041-inventory/spec.md) | Inventory | C# | Inside `MicroCommerce.ApiService` |
 | [042](042-checkout/spec.md) | Checkout | Go | Inside `MicroCommerce.ApiService`, in C# |
-| [043](043-payment/spec.md) | Payment | TypeScript | Inside `MicroCommerce.ApiService`, in C# |
+| [043](043-payment/spec.md) | Payment | TypeScript | `MicroCommerce.Payment` |
 | [044](044-notifications/spec.md) | Notifications | Go | `MicroCommerce.Notifications` |
 
 These specs use the words of the finished shop, such as Order and Admin. [CONTEXT.md](../CONTEXT.md) describes the code as it

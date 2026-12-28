@@ -16,7 +16,7 @@ partial class BuyingDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228014712_OneShop";
+    public override string LastMigrationId => "20261228032714_PaymentsInPayment";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -65,6 +65,10 @@ partial class BuyingDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("ItemsTotal")
                     .HasColumnType("bigint")
                     .HasColumnName("items_total");
+
+                b.Property<DateTimeOffset?>("PaidAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("paid_at");
 
                 b.Property<DateTimeOffset>("PlacedAt")
                     .HasColumnType("timestamp with time zone")
@@ -213,100 +217,10 @@ partial class BuyingDbContextModelSnapshot : ModelSnapshot
                             .HasForeignKey("order_id");
                     });
 
-                b.OwnsMany("MicroCommerce.Domain.Buying.PaymentAttempt", "Attempts", b1 =>
-                    {
-                        b1.Property<Guid>("Id")
-                            .HasColumnType("uuid")
-                            .HasColumnName("id");
-
-                        b1.Property<long?>("ReceivedAmount")
-                            .HasColumnType("bigint")
-                            .HasColumnName("received_amount");
-
-                        b1.Property<DateTimeOffset?>("ReceivedAt")
-                            .HasColumnType("timestamp with time zone")
-                            .HasColumnName("received_at");
-
-                        b1.Property<DateTimeOffset>("StartedAt")
-                            .HasColumnType("timestamp with time zone")
-                            .HasColumnName("started_at");
-
-                        b1.Property<string>("Status")
-                            .IsRequired()
-                            .HasMaxLength(20)
-                            .HasColumnType("character varying(20)")
-                            .HasColumnName("status");
-
-                        b1.Property<Guid>("order_id")
-                            .HasColumnType("uuid");
-
-                        b1.HasKey("Id");
-
-                        b1.HasIndex("order_id");
-
-                        b1.ToTable("payment_attempts", "buying");
-
-                        b1.WithOwner()
-                            .HasForeignKey("order_id");
-                    });
-
-                b.OwnsMany("MicroCommerce.Domain.Buying.Refund", "Refunds", b1 =>
-                    {
-                        b1.Property<Guid>("Id")
-                            .HasColumnType("uuid")
-                            .HasColumnName("id");
-
-                        b1.Property<long>("Amount")
-                            .HasColumnType("bigint")
-                            .HasColumnName("amount");
-
-                        b1.Property<Guid>("AttemptId")
-                            .HasColumnType("uuid")
-                            .HasColumnName("attempt_id");
-
-                        b1.Property<string>("Cause")
-                            .IsRequired()
-                            .HasMaxLength(20)
-                            .HasColumnType("character varying(20)")
-                            .HasColumnName("cause");
-
-                        b1.Property<DateTimeOffset?>("CompletedAt")
-                            .HasColumnType("timestamp with time zone")
-                            .HasColumnName("completed_at");
-
-                        b1.Property<DateTimeOffset>("RequestedAt")
-                            .HasColumnType("timestamp with time zone")
-                            .HasColumnName("requested_at");
-
-                        b1.Property<Guid>("order_id")
-                            .HasColumnType("uuid");
-
-                        b1.HasKey("Id");
-
-                        b1.HasIndex("AttemptId")
-                            .IsUnique()
-                            .HasDatabaseName("ix_refunds_attempt_id");
-
-                        b1.HasIndex("RequestedAt")
-                            .IsDescending()
-                            .HasDatabaseName("ix_refunds_requested_at");
-
-                        b1.HasIndex("order_id");
-
-                        b1.ToTable("refunds", "buying");
-
-                        b1.WithOwner()
-                            .HasForeignKey("order_id");
-                    });
-
-                b.Navigation("Attempts");
-
                 b.Navigation("DeliveryAddress")
                     .IsRequired();
 
                 b.Navigation("Lines");
-
-                b.Navigation("Refunds");
             });
 #pragma warning restore 612, 618
     }

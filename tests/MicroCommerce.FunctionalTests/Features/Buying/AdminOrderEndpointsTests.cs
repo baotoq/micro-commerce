@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using MicroCommerce.ApiService.Features.Buying;
-using MicroCommerce.ApiService.Features.Buying.Payments;
 using MicroCommerce.Domain.SharedKernel;
 using Microsoft.Extensions.DependencyInjection;
 using Temporalio.Client;
@@ -12,8 +11,6 @@ namespace MicroCommerce.FunctionalTests.Features.Buying;
 public class AdminOrderEndpointsTests(ApiFixture app) : TestBase<ApiFixture>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-
-    private sealed record Started(Guid AttemptId);
 
     [Fact]
     public async Task A_paid_order_is_delivered_once_and_the_buyer_sees_it()
@@ -97,9 +94,7 @@ public class AdminOrderEndpointsTests(ApiFixture app) : TestBase<ApiFixture>
     private async Task<(HttpClient Buyer, OrderDto Order)> PaidAsync()
     {
         var (buyer, order) = await PlacedAsync();
-        var started = await buyer.PostAsync($"/api/orders/{order.Id}/payment-attempts", null, Ct);
-        var attempt = (await started.Content.ReadFromJsonAsync<Started>(Ct))!.AttemptId;
-        (await app.ConfirmAsync(new PaymentConfirmation(attempt, PaymentResult.Approved, order.Total))).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        await app.PayAsync(order.Id);
         return (buyer, order);
     }
 

@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using System.Net;
-using System.Net.Http.Json;
 using MicroCommerce.ApiService.Features.Buying;
 using MicroCommerce.Domain.SharedKernel;
 using Microsoft.Extensions.DependencyInjection;
@@ -36,23 +34,20 @@ public class TelemetryTests(ApiFixture app) : TestBase<ApiFixture>
     {
         const string placed = "shop.orders{status=AwaitingPayment}";
         const string cancelled = "shop.orders{status=Cancelled}";
-        const string started = "shop.payment_attempts{status=InProgress}";
         var meters = app.Services.GetRequiredService<MeterProvider>();
         meters.ForceFlush();
-        var before = (Placed: app.Counters[placed], Cancelled: app.Counters[cancelled], Started: app.Counters[started]);
+        var before = (Placed: app.Counters[placed], Cancelled: app.Counters[cancelled]);
         var admin = app.NewAdmin();
         var product = await admin.PublishedAsync();
         var buyer = app.ClientFor(TestActor.Buyer());
         await buyer.AddedToCartAsync(product.Id);
 
         var order = await buyer.PlacedAsync();
-        (await buyer.PostAsync($"/api/orders/{order.Id}/payment-attempts", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.Created);
         await ExpireAsync(order.Id);
         meters.ForceFlush();
 
         app.Counters[placed].ShouldBeGreaterThan(before.Placed);
         app.Counters[cancelled].ShouldBeGreaterThan(before.Cancelled);
-        app.Counters[started].ShouldBeGreaterThan(before.Started);
     }
 
     /// <summary>Makes the client's requests part of one new trace, as the browser does.</summary>

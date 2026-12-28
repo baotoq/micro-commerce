@@ -2,7 +2,6 @@ using System.Diagnostics.Metrics;
 using System.Net;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
-using MicroCommerce.ApiService.Features.Buying.Payments;
 using MicroCommerce.ApiService.Features.Catalog.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -52,19 +51,6 @@ public class ClusterStartupTests : IAsyncLifetime
         using var client = copy.CreateClient();
 
         (await client.GetAsync("/health", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
-    }
-
-    // 009 FR-013: a payment that moves no money must not be on offer where money is real.
-    [Fact]
-    public async Task Production_has_no_simulated_payment_provider()
-    {
-        await using var copy = Copy(clusterSettings: false);
-        using var client = copy.CreateClient();
-
-        (await client.GetAsync($"/api/simulated-provider/payments/{Guid.NewGuid()}", TestContext.Current.CancellationToken))
-            .StatusCode.ShouldBe(HttpStatusCode.NotFound);
-        await using var scope = copy.Services.CreateAsyncScope();
-        scope.ServiceProvider.GetRequiredService<IPaymentProvider>().ShouldBeOfType<NoPaymentProvider>();
     }
 
     public async ValueTask DisposeAsync()
