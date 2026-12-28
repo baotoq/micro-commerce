@@ -44,7 +44,7 @@ jobs:
       # Each names its commit in the label org.opencontainers.image.revision; for the API, PublishRepositoryUrl adds it.
       - name: Build and push the API
         run: >
-          dotnet publish src/MicroCommerce.ApiService --configuration Release -t:PublishContainer
+          dotnet publish src/dotnet/MicroCommerce.ApiService --configuration Release -t:PublishContainer
           '-p:RuntimeIdentifiers="linux-x64;linux-arm64"'
           -p:ContainerRegistry=ghcr.io
           -p:ContainerRepository="${IMAGES#ghcr.io/}/apiservice"

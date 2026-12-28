@@ -29,7 +29,7 @@
 
   <!-- The contracts of the services that it calls. Each lives in the service that owns it. -->
   <ItemGroup>
-    <Protobuf Include="..\MicroCommerce.Payment\proto\payment\v1\payment.proto" ProtoRoot="..\MicroCommerce.Payment\proto" GrpcServices="Client" />
+    <Protobuf Include="..\..\MicroCommerce.Payment\proto\payment\v1\payment.proto" ProtoRoot="..\..\MicroCommerce.Payment\proto" GrpcServices="Client" />
   </ItemGroup>
 
 </Project>

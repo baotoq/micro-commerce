@@ -62,7 +62,9 @@ Then:
 
 Dev runs keep their containers and data volumes between runs. Keycloak imports the realm only when
 it doesn't have it yet, so after editing `deploy/k8s/infra/keycloak/realms/micro-commerce-realm.json`,
-delete the Keycloak container and its volume. **Coming from when there were Merchants?** Delete them once: the realm now
+delete the Keycloak container and its volume. **Coming from when the C# projects were directly in `src`?** Aspire names containers
+and volumes after the AppHost's path, so the shop starts empty once. Before you start it, delete the old containers, which still hold
+the ports, and the `temporal-data` volume, which would be shared. **Coming from when there were Merchants?** Delete them once: the realm now
 has the `admin` Account and role. The database converts itself, and drops the sample Carts, Orders and Notifications. **Coming from when it had a Traffic Overview?** ClickHouse is gone: delete
 its container and the `clickhouse-data` volume.
 
@@ -131,15 +133,16 @@ Directory.Build.props                # nullable, warnings as errors, Sonar's ana
 Directory.Packages.props             # every package version, pinned centrally
 
 src/
-├── MicroCommerce.AppHost/           # Aspire: postgres, redis, temporal, keycloak, azurite, dapr pubsub, apiservice, notifications and payment + sidecars, media, mailpit, web
-├── MicroCommerce.ServiceDefaults/   # OpenTelemetry, health checks, service discovery, resilience
-├── MicroCommerce.Domain/            # aggregates, value objects and typed IDs; references only Vogen
-├── MicroCommerce.ApiService/
-│   ├── Features/                    # vertical slices: endpoints, validators, workflows, handlers
-│   │   ├── Accounts/                # the signed-in Account, and who is an Admin
-│   │   ├── Buying/                  # Carts and Orders, and what they need of Payment (own DbContext, schema buying)
-│   │   └── Catalog/                 # Categories, Products and their image IDs, Reservations (own DbContext, schema catalog)
-│   └── Infrastructure/              # Data (EF Core), Messaging (Dapr), Mapping (Mapperly), OpenApi
+├── dotnet/                              # everything in C#
+│   ├── MicroCommerce.AppHost/           # Aspire: postgres, redis, temporal, keycloak, azurite, dapr pubsub, apiservice, notifications and payment + sidecars, media, mailpit, web
+│   ├── MicroCommerce.ServiceDefaults/   # OpenTelemetry, health checks, service discovery, resilience
+│   ├── MicroCommerce.Domain/            # aggregates, value objects and typed IDs; references only Vogen
+│   └── MicroCommerce.ApiService/
+│       ├── Features/                    # vertical slices: endpoints, validators, workflows, handlers
+│       │   ├── Accounts/                # the signed-in Account, and who is an Admin
+│       │   ├── Buying/                  # Carts and Orders, and what they need of Payment (own DbContext, schema buying)
+│       │   └── Catalog/                 # Categories, Products and their image IDs, Reservations (own DbContext, schema catalog)
+│       └── Infrastructure/              # Data (EF Core), Messaging (Dapr), Mapping (Mapperly), OpenApi
 ├── MicroCommerce.Media/             # Rust and axum: takes image files in, and gives them out in three sizes (own blob container)
 ├── MicroCommerce.Notifications/     # Go and Kratos v3: Notifications and emails (own schema notifications)
 │   ├── api/                         # its API in protobuf, and the code generated from it
@@ -173,7 +176,7 @@ Migrations are applied at startup in Development. Each area has its own DbContex
 migrations. To add one:
 
 ```bash
-cd src/MicroCommerce.ApiService
+cd src/dotnet/MicroCommerce.ApiService
 dotnet ef migrations add <Name> --context AccountsDbContext -o Features/Accounts/Data/Migrations
 dotnet ef migrations add <Name> --context BuyingDbContext   -o Features/Buying/Data/Migrations
 dotnet ef migrations add <Name> --context CatalogDbContext  -o Features/Catalog/Data/Migrations

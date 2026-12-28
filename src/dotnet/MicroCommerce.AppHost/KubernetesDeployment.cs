@@ -118,7 +118,7 @@ internal static class KubernetesDeployment
         .PublishAsKubernetesService(k =>
         {
             AddConfigMap(k, "keycloak-realms", "realms", "/opt/keycloak/data/import", Directory
-                .GetFiles(Path.Combine(appHostDirectory, "../../deploy/k8s/infra/keycloak/realms"), "*.json")
+                .GetFiles(Path.Combine(appHostDirectory, "../../../deploy/k8s/infra/keycloak/realms"), "*.json")
                 .ToDictionary(f => Path.GetFileName(f), File.ReadAllText));
             Container(k).ReadinessProbe = HttpProbe("/health/ready", 9000);
             ExposeOnNode(k, KeycloakNodePort);

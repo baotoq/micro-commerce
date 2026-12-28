@@ -1,5 +1,5 @@
 {
   "appHost": {
-    "path": "src/MicroCommerce.AppHost/MicroCommerce.AppHost.csproj"
+    "path": "src/dotnet/MicroCommerce.AppHost/MicroCommerce.AppHost.csproj"
   }
 }

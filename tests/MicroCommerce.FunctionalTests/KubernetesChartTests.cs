@@ -30,7 +30,7 @@ public class KubernetesChartTests : IAsyncLifetime
         var ct = TestContext.Current.CancellationToken;
         // bin/<configuration>/<framework>, the same as this test project's.
         var bin = Path.GetRelativePath(Path.GetFullPath("../../..", AppContext.BaseDirectory), AppContext.BaseDirectory);
-        var appHost = Path.GetFullPath("../../../../../src/MicroCommerce.AppHost", AppContext.BaseDirectory);
+        var appHost = Path.GetFullPath("../../../../../src/dotnet/MicroCommerce.AppHost", AppContext.BaseDirectory);
         // Not `dotnet run`: that goes through the Aspire CLI, which only starts the AppHost locally.
         var executable = Path.Combine(appHost, bin, OperatingSystem.IsWindows() ? "MicroCommerce.AppHost.exe" : "MicroCommerce.AppHost");
         using var process = Process.Start(new ProcessStartInfo(executable,
