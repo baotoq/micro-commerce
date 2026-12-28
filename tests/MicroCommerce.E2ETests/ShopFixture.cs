@@ -19,7 +19,7 @@ public class ShopFixture : IAsyncLifetime
     public const int WebPort = 5174;
 
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromMinutes(5);
-    private static readonly string[] Resources = ["apiservice", "catalog", "checkout", "keycloak", "temporal", "web", "notifications", "media", "payment", "mailpit"];
+    private static readonly string[] Resources = ["inventory", "cart", "catalog", "checkout", "keycloak", "temporal", "web", "notifications", "media", "payment", "mailpit"];
 
     private string? _originalWorkingDirectory;
     private IPlaywright? _playwright;
@@ -31,7 +31,9 @@ public class ShopFixture : IAsyncLifetime
 
     public IBrowser Browser { get; private set; } = null!;
 
-    public HttpClient ApiClient { get; private set; } = null!;
+    public HttpClient CartClient { get; private set; } = null!;
+
+    public HttpClient InventoryClient { get; private set; } = null!;
 
     public HttpClient CatalogClient { get; private set; } = null!;
 
@@ -98,7 +100,8 @@ public class ShopFixture : IAsyncLifetime
         web.Port.ShouldBe(WebPort, "The web app must be on the port the dev realm registers for the e2e suite.");
         KeycloakUrl = App.GetEndpoint("keycloak", "http").GetLeftPart(UriPartial.Authority);
 
-        ApiClient = App.CreateHttpClient("apiservice", "http");
+        CartClient = App.CreateHttpClient("cart", "http");
+        InventoryClient = App.CreateHttpClient("inventory", "http");
         CatalogClient = App.CreateHttpClient("catalog", "http");
         CheckoutClient = App.CreateHttpClient("checkout", "http");
         MediaClient = App.CreateHttpClient("media", "http");
@@ -123,7 +126,8 @@ public class ShopFixture : IAsyncLifetime
         {
             if (Browser is not null) await Browser.DisposeAsync();
             _playwright?.Dispose();
-            ApiClient?.Dispose();
+            CartClient?.Dispose();
+            InventoryClient?.Dispose();
             CatalogClient?.Dispose();
             CheckoutClient?.Dispose();
             MediaClient?.Dispose();

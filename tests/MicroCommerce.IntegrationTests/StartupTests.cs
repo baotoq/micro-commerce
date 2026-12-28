@@ -7,19 +7,22 @@ public class StartupTests(AppHostFixture fixture)
 {
     [Theory]
     [InlineData("postgres")]
-    [InlineData("micro-commerce-db")]
     [InlineData("redis")]
     [InlineData("temporal")]
     [InlineData("keycloak")]
     [InlineData("storage")]
     [InlineData("blobs")]
-    [InlineData("apiservice")]
     [InlineData("web")]
     [InlineData("mailpit")]
+    [InlineData("notifications-db")]
     [InlineData("notifications")]
     [InlineData("media")]
     [InlineData("catalog-db")]
     [InlineData("catalog")]
+    [InlineData("inventory-db")]
+    [InlineData("inventory")]
+    [InlineData("cart-db")]
+    [InlineData("cart")]
     [InlineData("payment-db")]
     [InlineData("payment")]
     [InlineData("checkout-db")]
@@ -31,14 +34,6 @@ public class StartupTests(AppHostFixture fixture)
 
         // A resource without a health check counts as healthy once it is running.
         await fixture.App.ResourceNotifications.WaitForResourceHealthyAsync(resource, cts.Token);
-    }
-
-    [Fact]
-    public async Task Api_health_endpoint_is_ok()
-    {
-        var response = await fixture.ApiClient.GetAsync("/health", TestContext.Current.CancellationToken);
-
-        response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]

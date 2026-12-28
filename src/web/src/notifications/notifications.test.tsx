@@ -3,6 +3,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { useAuth } from 'react-oidc-context'
 import { MemoryRouter } from 'react-router'
 import { renderWithQueries } from '../test/render'
+import { tokenOf } from '../test/token'
 import { Bell } from './Bell'
 import { NotificationsPage } from './NotificationsPage'
 import type { EmailPreference, Notification } from './queries'
@@ -61,7 +62,7 @@ describe('Notifications', () => {
     ]
     streams = []
     live = () => new Response(new ReadableStream({ start: (stream) => void streams.push(stream) }))
-    vi.mocked(useAuth).mockReturnValue({ isAuthenticated: true, user: { access_token: 'token-123' } } as unknown as ReturnType<typeof useAuth>)
+    vi.mocked(useAuth).mockReturnValue({ isAuthenticated: true, user: { access_token: tokenOf() } } as unknown as ReturnType<typeof useAuth>)
     vi.stubGlobal('fetch', vi.fn((input: string, init?: RequestInit) => Promise.resolve(answer(input, init))))
   })
   afterEach(() => {
@@ -86,7 +87,7 @@ describe('Notifications', () => {
     show('bell')
     await screen.findByRole('button', { name: 'Notifications' })
     const token = calls('/api/notifications/live')[0]![1]!.headers
-    expect(token).toEqual({ Authorization: 'Bearer token-123' })
+    expect(token).toEqual({ Authorization: `Bearer ${tokenOf()}` })
 
     items = [paid]
     act(() => {

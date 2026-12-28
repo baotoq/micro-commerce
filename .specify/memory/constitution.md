@@ -1,7 +1,8 @@
 <!--
 Sync Impact Report
-- Version: 1.19.0 → 1.20.0 (MINOR: a chassis for the Go services)
-- Why: Checkout (specs/042-checkout) is the second service in Go, and needs the same sign-in, telemetry and start-up as the first.
+- Version: 1.20.0 → 1.21.0 (MINOR: a chassis for the C# services, and no Mapperly)
+- Why: The last of the .NET API became two services, Cart (specs/040-cart) and Inventory (specs/041-inventory). They need the same
+  sign-in, telemetry and start-up. Their answers are too small for a mapper.
 - Templates: none affected.
 -->
 # MicroCommerce Constitution
@@ -128,8 +129,11 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Backend operations**: FastEndpoints, with validators in the endpoint's file and ProblemDetails
   errors. OpenAPI is browsable through Scalar.
 - **Services**: one language each. C# for Cart and Inventory, Go for Checkout and Notifications, Python with FastAPI and
-  SQLAlchemy for Catalog, TypeScript with Fastify for Payment, Rust with axum for Media. Until a service exists, its part
-  lives in the .NET API.
+  SQLAlchemy for Catalog, TypeScript with Fastify for Payment, Rust with axum for Media. Each has a folder in `src`, with its
+  contract and its tests in it, and a database of its own.
+- **C# services**: one project each, with its rules in the folder `Domain`. What every one of them needs, such as sign-in, gRPC
+  between services, telemetry, health and migrations, is in `src/aspire/MicroCommerce.ServiceDefaults`. It knows nothing of the
+  shop, just as `src/chassis` for Go.
 - **Calls between services**: gRPC, defined in protobuf.
 - **Go services**: Kratos v3, with APIs defined in protobuf. pgx on PostgreSQL with goose migrations, in a schema or database
   of the service's own. What every one of them needs, such as sign-in, telemetry, health and migrations, is in the module
@@ -143,7 +147,6 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Email**: SMTP. Local runs send to Mailpit, which delivers nothing.
 - **Persistence**: EF Core on PostgreSQL. Schema changes go through migrations.
 - **Typed identifiers**: Vogen.
-- **Mapping**: Mapperly (`Riok.Mapperly`), a source generator.
 - **Durable workflows**: Temporal.
 - **Asynchronous messaging**: Dapr (pub/sub).
 - **Caching**: Redis, only where a spec justifies it.
@@ -184,4 +187,4 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Compliance**: `/speckit-plan` runs the Constitution Check gate. `/speckit-analyze` flags
   violations in spec, plan and tasks. Code review confirms them before merge.
 
-**Version**: 1.20.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-28
+**Version**: 1.21.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-28

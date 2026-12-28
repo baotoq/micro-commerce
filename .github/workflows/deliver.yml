@@ -41,13 +41,13 @@ jobs:
           password: ${{ github.token }}
 
       # The images are built for x64 and Arm, so they also run on an Apple silicon Mac.
-      # Each names its commit in the label org.opencontainers.image.revision; for the API, PublishRepositoryUrl adds it.
-      - name: Build and push the API
+      # Each names its commit in the label org.opencontainers.image.revision; for Inventory, PublishRepositoryUrl adds it.
+      - name: Build and push Inventory
         run: >
-          dotnet publish src/shop/MicroCommerce.ApiService --configuration Release -t:PublishContainer
+          dotnet publish src/inventory/MicroCommerce.Inventory --configuration Release -t:PublishContainer
           '-p:RuntimeIdentifiers="linux-x64;linux-arm64"'
           -p:ContainerRegistry=ghcr.io
-          -p:ContainerRepository="${IMAGES#ghcr.io/}/apiservice"
+          -p:ContainerRepository="${IMAGES#ghcr.io/}/inventory"
           -p:ContainerImageTag="$TAG"
           -p:PublishRepositoryUrl=true
 
@@ -67,7 +67,7 @@ jobs:
 
       - name: Check that a cluster can pull the images
         run: |
-          for image in apiservice notifications web; do
+          for image in inventory notifications web; do
             repository=${IMAGES#ghcr.io/}/$image
             token=$(curl -s "https://ghcr.io/token?scope=repository:$repository:pull" | jq -r '.token // empty')
             curl -sf -o /dev/null -H "Authorization: Bearer $token" \

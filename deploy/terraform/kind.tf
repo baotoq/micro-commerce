@@ -42,7 +42,7 @@ resource "kind_cluster" "marketplace" {
       }
     }
 
-    # Two workers, so that the copies of the API and the web app land on different nodes.
+    # Two workers, so that the copies of Inventory and the web app land on different nodes.
     dynamic "node" {
       for_each = range(2)
       content {

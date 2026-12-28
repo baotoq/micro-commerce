@@ -1,11 +1,3 @@
-/** The signed-in Account, as GET /api/me returns it. */
-export type Me = {
-  accountId: string
-  displayName: string
-  email: string | null
-  isAdmin: boolean
-}
-
 /** A failed API call, with the ProblemDetails `type` and per-field validation errors when present. */
 export class ApiError extends Error {
   readonly status: number
@@ -60,10 +52,4 @@ export function sendJson<T>(path: string, { token, method = 'POST', body }: Requ
 /** POST one file as the whole body. */
 export function sendFile<T>(path: string, file: File, token?: string): Promise<T> {
   return send<T>(path, { method: 'POST', headers: authHeaders(token), body: file })
-}
-
-export async function getMe(token: string): Promise<Me> {
-  const response = await fetch('/api/me', { headers: { Authorization: `Bearer ${token}` } })
-  if (!response.ok) throw new Error(`GET /api/me failed with ${response.status}`)
-  return (await response.json()) as Me
 }

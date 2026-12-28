@@ -12,15 +12,15 @@ paths: ["**/*.cs"]
 
 - Validation is a FastEndpoints `Validator<TRequest>` (FluentValidation) in the endpoint's file,
   so the cookbook's validation recipes apply.
-- Endpoint groups (`Group<T>()`): `StorefrontGroup` (`/shop`, no sign-in needed) and `AdminGroup` (`/admin`,
-  Admins only). Put cross-cutting checks for a route group there, not in each endpoint.
+- Cart and Inventory (C#) use it. What they share is in `src/aspire/MicroCommerce.ServiceDefaults`.
+- Endpoint groups (`Group<T>()`): `AdminGroup` (`/admin`, Admins only). Put cross-cutting checks for a route group there, not in each endpoint.
 - Replies go through `Send.*Async`, and errors through ProblemDetails (`c.Errors.UseProblemDetails()`).
 - OpenAPI comes from `FastEndpoints.OpenApi` (`OpenApiDocument(...)` + `MapOpenApi()`), served with
   Scalar. It isn't NSwag/`FastEndpoints.Swagger`, so the cookbook's Swagger recipes
   (`IOperationProcessor`, Swagger JSON export) don't apply as written.
 - JWT uses ASP.NET Core `AddJwtBearer` to validate Keycloak tokens, not `FastEndpoints.Security`
   token issuing.
-- Tests use `FastEndpoints.Testing` in-process (`ApiFixture : AppFixture<Program>`, `TestBase<ApiFixture>`,
+- Tests use `FastEndpoints.Testing` in-process (`ServiceFixture<Program> : AppFixture<Program>` in `tests/Shared`, `TestBase<CartFixture>`,
   typed `GETAsync`/`POSTAsync`/`PUTAsync`/`DELETEAsync<TEndpoint, ...>` helpers), not `Factory.Create<TEndpoint>`
   unit tests.
 - Not used yet: the command/event bus, post-processors, response interceptors, API versioning,

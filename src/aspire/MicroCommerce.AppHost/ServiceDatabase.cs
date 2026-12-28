@@ -1,0 +1,65 @@
+using Npgsql;
+
+namespace MicroCommerce.AppHost;
+
+/// <summary>A service's own database, and the two ways to say where it is and how to sign in there.</summary>
+internal sealed record ServiceDatabase(
+    IResourceBuilder<PostgresDatabaseResource> Database, ReferenceExpression Uri, ReferenceExpression ConnectionString);
+
+/// <summary>Database per service: each has a login of its own too, so that no other service's login can read it (037 SR-001).</summary>
+internal static class ServiceDatabases
+{
+    /// <summary>
+    /// Adds "{service}-db", owned by the login "{service}". The cluster's PostgreSQL has only its first login so far, so
+    /// there every service signs in with that one.
+    /// </summary>
+    public static ServiceDatabase AddServiceDatabase(this IResourceBuilder<PostgresServerResource> postgres, string service)
+    {
+        var database = postgres.AddDatabase($"{service}-db");
+        if (postgres.ApplicationBuilder.ExecutionContext.IsPublishMode)
+            return new(database, database.Resource.UriExpression, database.Resource.ConnectionStringExpression);
+
+        var password = postgres.ApplicationBuilder.AddGeneratedSecret($"{service}-db-password").Resource;
+        var server = postgres.Resource.PrimaryEndpoint;
+        var (host, port) = (server.Property(EndpointProperty.Host), server.Property(EndpointProperty.Port));
+        return new(
+            database.WithOwner(service, password),
+            ReferenceExpression.Create($"postgresql://{service}:{password}@{host}:{port}/{database.Resource.DatabaseName}"),
+            ReferenceExpression.Create($"Host={host};Port={port};Username={service};Password={password};Database={database.Resource.DatabaseName}"));
+    }
+
+    /// <summary>A secret that is made up once and then kept in the user secrets.</summary>
+    public static IResourceBuilder<ParameterResource> AddGeneratedSecret(this IDistributedApplicationBuilder builder, string name) =>
+        builder.AddParameter(name, new GenerateParameterDefault { MinLength = 24, Special = false }, secret: true, persist: true);
+
+    /// <summary>Whatever waits for the database also waits for this. It runs at every start, so a changed password counts.</summary>
+    private static IResourceBuilder<PostgresDatabaseResource> WithOwner(
+        this IResourceBuilder<PostgresDatabaseResource> database, string login, ParameterResource password) =>
+        database.OnResourceReady(async (resource, _, ct) =>
+        {
+            await using var connection = new NpgsqlConnection(await resource.ConnectionStringExpression.GetValueAsync(ct));
+            await connection.OpenAsync(ct);
+            // These statements take no parameters, so PostgreSQL itself quotes the names and the password.
+            await using var quote = new NpgsqlCommand(
+                """
+                SELECT format('CREATE ROLE %I LOGIN', $1) WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = $1)
+                UNION ALL SELECT format('ALTER ROLE %I PASSWORD %L', $1, $2)
+                UNION ALL SELECT format('ALTER DATABASE %I OWNER TO %I', $3, $1)
+                UNION ALL SELECT format('REVOKE CONNECT ON DATABASE %I FROM PUBLIC', $3)
+                """, connection);
+            quote.Parameters.Add(new() { Value = login });
+            quote.Parameters.Add(new() { Value = await password.GetValueAsync(ct) });
+            quote.Parameters.Add(new() { Value = resource.DatabaseName });
+            var statements = new List<string>();
+            await using (var reader = await quote.ExecuteReaderAsync(ct))
+            {
+                while (await reader.ReadAsync(ct)) statements.Add(reader.GetString(0));
+            }
+
+            foreach (var statement in statements)
+            {
+                await using var command = new NpgsqlCommand(statement, connection);
+                await command.ExecuteNonQueryAsync(ct);
+            }
+        });
+}

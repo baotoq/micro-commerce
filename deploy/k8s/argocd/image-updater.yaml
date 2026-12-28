@@ -13,9 +13,9 @@ spec:
     - namePattern: marketplace-dev
       images:
         # The Deliver workflow tags each image 1.0.<run number>. kustomize.name is the image's name in base/.
-        - alias: api
-          imageName: ghcr.io/baotoq/micro-commerce/apiservice:1.x
-          manifestTargets: { kustomize: { name: api } }
+        - alias: inventory
+          imageName: ghcr.io/baotoq/micro-commerce/inventory:1.x
+          manifestTargets: { kustomize: { name: inventory } }
         - alias: notifications
           imageName: ghcr.io/baotoq/micro-commerce/notifications:1.x
           manifestTargets: { kustomize: { name: notifications } }

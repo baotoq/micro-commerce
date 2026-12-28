@@ -19,17 +19,18 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	InventoryService_Reserve_FullMethodName = "/microcommerce.inventory.v1.InventoryService/Reserve"
-	InventoryService_Release_FullMethodName = "/microcommerce.inventory.v1.InventoryService/Release"
-	InventoryService_Consume_FullMethodName = "/microcommerce.inventory.v1.InventoryService/Consume"
+	InventoryService_Reserve_FullMethodName         = "/microcommerce.inventory.v1.InventoryService/Reserve"
+	InventoryService_Release_FullMethodName         = "/microcommerce.inventory.v1.InventoryService/Release"
+	InventoryService_Consume_FullMethodName         = "/microcommerce.inventory.v1.InventoryService/Consume"
+	InventoryService_GetAvailability_FullMethodName = "/microcommerce.inventory.v1.InventoryService/GetAvailability"
 )
 
 // InventoryServiceClient is the client API for InventoryService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// What Checkout asks of Inventory. Each call can be repeated per Order: the second one changes nothing more. A caller proves
-// who it is with the header "authorization: Bearer <the token that the services share>".
+// What Checkout and Cart ask of Inventory. Each change can be repeated per Order: the second one changes nothing more. A caller
+// proves who it is with the header "authorization: Bearer <the token that the services share>".
 type InventoryServiceClient interface {
 	// Holds the stock for every line of an Order, or for none.
 	Reserve(ctx context.Context, in *ReserveRequest, opts ...grpc.CallOption) (*ReserveResponse, error)
@@ -37,6 +38,8 @@ type InventoryServiceClient interface {
 	Release(ctx context.Context, in *ReleaseRequest, opts ...grpc.CallOption) (*ReleaseResponse, error)
 	// The Order was paid: takes what it holds out of stock. What was released before stays released.
 	Consume(ctx context.Context, in *ConsumeRequest, opts ...grpc.CallOption) (*ConsumeResponse, error)
+	// How many of each Product can still be bought. One that Inventory never heard of has none.
+	GetAvailability(ctx context.Context, in *GetAvailabilityRequest, opts ...grpc.CallOption) (*GetAvailabilityResponse, error)
 }
 
 type inventoryServiceClient struct {
@@ -77,12 +80,22 @@ func (c *inventoryServiceClient) Consume(ctx context.Context, in *ConsumeRequest
 	return out, nil
 }
 
+func (c *inventoryServiceClient) GetAvailability(ctx context.Context, in *GetAvailabilityRequest, opts ...grpc.CallOption) (*GetAvailabilityResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetAvailabilityResponse)
+	err := c.cc.Invoke(ctx, InventoryService_GetAvailability_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // InventoryServiceServer is the server API for InventoryService service.
 // All implementations must embed UnimplementedInventoryServiceServer
 // for forward compatibility.
 //
-// What Checkout asks of Inventory. Each call can be repeated per Order: the second one changes nothing more. A caller proves
-// who it is with the header "authorization: Bearer <the token that the services share>".
+// What Checkout and Cart ask of Inventory. Each change can be repeated per Order: the second one changes nothing more. A caller
+// proves who it is with the header "authorization: Bearer <the token that the services share>".
 type InventoryServiceServer interface {
 	// Holds the stock for every line of an Order, or for none.
 	Reserve(context.Context, *ReserveRequest) (*ReserveResponse, error)
@@ -90,6 +103,8 @@ type InventoryServiceServer interface {
 	Release(context.Context, *ReleaseRequest) (*ReleaseResponse, error)
 	// The Order was paid: takes what it holds out of stock. What was released before stays released.
 	Consume(context.Context, *ConsumeRequest) (*ConsumeResponse, error)
+	// How many of each Product can still be bought. One that Inventory never heard of has none.
+	GetAvailability(context.Context, *GetAvailabilityRequest) (*GetAvailabilityResponse, error)
 	mustEmbedUnimplementedInventoryServiceServer()
 }
 
@@ -108,6 +123,9 @@ func (UnimplementedInventoryServiceServer) Release(context.Context, *ReleaseRequ
 }
 func (UnimplementedInventoryServiceServer) Consume(context.Context, *ConsumeRequest) (*ConsumeResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Consume not implemented")
+}
+func (UnimplementedInventoryServiceServer) GetAvailability(context.Context, *GetAvailabilityRequest) (*GetAvailabilityResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetAvailability not implemented")
 }
 func (UnimplementedInventoryServiceServer) mustEmbedUnimplementedInventoryServiceServer() {}
 func (UnimplementedInventoryServiceServer) testEmbeddedByValue()                          {}
@@ -184,6 +202,24 @@ func _InventoryService_Consume_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _InventoryService_GetAvailability_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetAvailabilityRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(InventoryServiceServer).GetAvailability(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: InventoryService_GetAvailability_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(InventoryServiceServer).GetAvailability(ctx, req.(*GetAvailabilityRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // InventoryService_ServiceDesc is the grpc.ServiceDesc for InventoryService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -202,6 +238,10 @@ var InventoryService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Consume",
 			Handler:    _InventoryService_Consume_Handler,
+		},
+		{
+			MethodName: "GetAvailability",
+			Handler:    _InventoryService_GetAvailability_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router'
 import type { Order } from '../buying/types'
 import { AppRoutes } from '../router'
 import { renderWithQueries } from '../test/render'
+import { tokenOf } from '../test/token'
 
 vi.mock('react-oidc-context', () => ({ useAuth: vi.fn() }))
 
@@ -17,10 +18,11 @@ const paid: Order = {
 const calls: string[] = []
 
 function open(path: string, isAdmin: boolean, reply: (method: string, url: string) => Response) {
+  const user = { access_token: tokenOf({ name: 'Ada', roles: isAdmin ? ['admin'] : [] }) }
+  vi.mocked(useAuth).mockReturnValue({ isAuthenticated: true, user } as unknown as ReturnType<typeof useAuth>)
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string, init?: RequestInit) => {
-      if (url === '/api/me') return Promise.resolve(Response.json({ accountId: 'a1', displayName: 'Ada', email: null, isAdmin }))
       const method = init?.method ?? 'GET'
       calls.push(`${method} ${url}`)
       return Promise.resolve(reply(method, url))
@@ -38,7 +40,6 @@ const page = (items: Order[]) => Response.json({ items, page: 1, pageSize: 20, t
 describe('AdminArea', () => {
   beforeEach(() => {
     calls.length = 0
-    vi.mocked(useAuth).mockReturnValue({ isAuthenticated: true, user: { access_token: 'token' } } as unknown as ReturnType<typeof useAuth>)
   })
   afterEach(() => vi.unstubAllGlobals())
 

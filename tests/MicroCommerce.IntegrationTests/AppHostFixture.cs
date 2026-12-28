@@ -23,7 +23,9 @@ public class AppHostFixture : IAsyncLifetime
 
     public string AdminPassword { get; } = NewSecret();
 
-    public HttpClient ApiClient { get; private set; } = null!;
+    public HttpClient CartClient { get; private set; } = null!;
+
+    public HttpClient InventoryClient { get; private set; } = null!;
 
     /// <summary>A client for where Checkout listens now: a restart moves it to another port.</summary>
     public HttpClient CheckoutClient => App.CreateHttpClient("checkout", "http");
@@ -61,21 +63,24 @@ public class AppHostFixture : IAsyncLifetime
         App = await builder.BuildAsync(cts.Token);
         await App.StartAsync(cts.Token);
         await Task.WhenAll(
-            App.ResourceNotifications.WaitForResourceHealthyAsync("apiservice", cts.Token),
+            App.ResourceNotifications.WaitForResourceHealthyAsync("cart", cts.Token),
+            App.ResourceNotifications.WaitForResourceHealthyAsync("inventory", cts.Token),
             App.ResourceNotifications.WaitForResourceHealthyAsync("catalog", cts.Token),
             App.ResourceNotifications.WaitForResourceHealthyAsync("payment", cts.Token),
             App.ResourceNotifications.WaitForResourceHealthyAsync("checkout", cts.Token),
             App.ResourceNotifications.WaitForResourceHealthyAsync("keycloak", cts.Token),
             App.ResourceNotifications.WaitForResourceHealthyAsync("temporal", cts.Token));
 
-        ApiClient = App.CreateHttpClient("apiservice", "http");
+        CartClient = App.CreateHttpClient("cart", "http");
+        InventoryClient = App.CreateHttpClient("inventory", "http");
         CatalogClient = App.CreateHttpClient("catalog", "http");
         KeycloakClient = App.CreateHttpClient("keycloak", "http");
     }
 
     public async ValueTask DisposeAsync()
     {
-        ApiClient?.Dispose();
+        CartClient?.Dispose();
+        InventoryClient?.Dispose();
         CatalogClient?.Dispose();
         KeycloakClient?.Dispose();
         try

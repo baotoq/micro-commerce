@@ -65,7 +65,7 @@ After each step a Buyer can still buy. A new service is written from scratch, an
 4. Payment. From here on the purchase crosses services.
 5. Catalog.
 6. Checkout.
-7. What is left of `MicroCommerce.ApiService` becomes Cart and Inventory.
+7. What is left of the first, single .NET service becomes Cart and Inventory. All seven services exist now.
 
 The local data is sample data: it is created again, not converted. The Kubernetes manifests follow later.
 

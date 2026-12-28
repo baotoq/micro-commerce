@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- KubernetesChartTests runs it as a process, so only the build order matters. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\aspire\MicroCommerce.AppHost\MicroCommerce.AppHost.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <!-- Linked, not referenced: the e2e project starts the whole shop for any test in it. -->
+  <ItemGroup>
+    <Compile Include="..\MicroCommerce.E2ETests\TraceRedactor.cs" Link="TraceRedactor.cs" />
+  </ItemGroup>
+
+</Project>

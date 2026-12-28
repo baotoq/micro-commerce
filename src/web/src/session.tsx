@@ -1,25 +1,32 @@
-import { queryOptions, useQuery } from '@tanstack/react-query'
 import { useAuth } from 'react-oidc-context'
-import { getMe, type Me } from './api'
+
+export type Me = { accountId: string; displayName: string; isAdmin: boolean }
 
 type Session = {
   /** The access token while signed in. */
   token: string | undefined
-  /** The signed-in Account from GET /api/me, once loaded. */
+  /** The signed-in Account. */
   me: Me | null
-  meError: string | null
 }
 
-/**
- * The signed-in Account. No query key names the Account or its token: signing in and out both leave the page
- * for Keycloak, so the cache never outlives one Account.
- */
-export const meQuery = (token: string | undefined) =>
-  queryOptions({ queryKey: ['me'], queryFn: () => getMe(token!), enabled: token !== undefined })
+/** What the page needs of Keycloak's access token. Each service checks the token itself, so changing it here opens nothing. */
+type AccessToken = { sub: string; name?: string; preferred_username?: string; roles?: string[] }
 
+function claimsOf(token: string): AccessToken {
+  // The middle part is base64url, of UTF-8.
+  const base64 = token.split('.')[1]!.replaceAll('-', '+').replaceAll('_', '/')
+  const bytes = Uint8Array.from(atob(base64), (c) => c.codePointAt(0)!)
+  return JSON.parse(new TextDecoder().decode(bytes)) as AccessToken
+}
+
+function readMe(token: string): Me {
+  const { sub, name, preferred_username, roles } = claimsOf(token)
+  return { accountId: sub, displayName: name ?? preferred_username ?? 'Account', isAdmin: roles?.includes('admin') ?? false }
+}
+
+/** The signed-in Account. Its token says who it is, so no service has to be asked. */
 export function useSession(): Session {
   const auth = useAuth()
   const token = auth.isAuthenticated ? auth.user?.access_token : undefined
-  const { data, error } = useQuery(meQuery(token))
-  return { token, me: (token && data) || null, meError: (token && error?.message) || null }
+  return { token, me: token ? readMe(token) : null }
 }

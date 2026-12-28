@@ -24,12 +24,12 @@ locals {
       }
     }
     dev = {
-      api-secrets = {
-        ConnectionStrings__micro_commerce_db = "Host=postgres.infra;Port=5432;Username=postgres;Password=${local.password.postgres};Database=micro-commerce-db"
+      inventory-secrets = {
+        ConnectionStrings__database = "Host=postgres.infra;Port=5432;Username=postgres;Password=${local.password.postgres};Database=inventory-db"
       }
       notifications-secrets = {
         APP_API_TOKEN          = local.password.dapr
-        DATABASE_URL           = "postgresql://postgres:${local.password.postgres}@postgres.infra:5432/micro-commerce-db"
+        DATABASE_URL           = "postgresql://postgres:${local.password.postgres}@postgres.infra:5432/notifications-db"
         KEYCLOAK_CLIENT_SECRET = local.password.notifications
       }
       dapr-secrets = {

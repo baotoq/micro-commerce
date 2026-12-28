@@ -2,7 +2,8 @@ version: v2
 # The configuration of this service, and the contracts of those that it calls. Each contract lives in the service that owns it.
 inputs:
   - directory: .
-  - directory: ../shop/proto
+  - directory: ../cart/proto
+  - directory: ../inventory/proto
   - directory: ../catalog/proto
   - directory: ../payment/proto
 managed:

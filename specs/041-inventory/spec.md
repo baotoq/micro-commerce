@@ -24,4 +24,5 @@ It is apart from Cart because the two share nothing: a Cart is a wish, and a Res
 - **FR-007**: Only an Admin MAY change stock, and only against the version they read, so a sale in between isn't undone. Checkout reserves, releases and consumes with gRPC.
 - **FR-008**: 200 Buyers racing for 10 units MUST end with exactly 10 sold.
 - **FR-009**: Anyone MUST be able to read the Availability of up to 100 Products in one request. A Product that nobody counted
-  yet, or that Inventory never heard of, has none: Inventory doesn't ask Catalog whether it exists.
+  yet, or that Inventory never heard of, has none: Inventory doesn't ask Catalog whether it exists. Cart
+  asks the same with gRPC.

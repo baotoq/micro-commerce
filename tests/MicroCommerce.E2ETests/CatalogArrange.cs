@@ -125,7 +125,8 @@ public static class CatalogArrange
     private static HttpClient ServiceOf(this ShopFixture fixture, string url)
     {
         if (CatalogPaths.Any(StartsUrl)) return fixture.CatalogClient;
-        return CheckoutPaths.Any(StartsUrl) ? fixture.CheckoutClient : fixture.ApiClient;
+        if (CheckoutPaths.Any(StartsUrl)) return fixture.CheckoutClient;
+        return StartsUrl("/api/cart") ? fixture.CartClient : fixture.InventoryClient;
 
         bool StartsUrl(string path) => url.StartsWith(path, StringComparison.Ordinal);
     }

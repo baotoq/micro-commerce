@@ -33,7 +33,6 @@
     <PackageVersion Include="Grpc.AspNetCore" Version="2.85.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.1" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1" />
-    <PackageVersion Include="Riok.Mapperly" Version="4.3.1" />
     <PackageVersion Include="Scalar.AspNetCore" Version="3.6.0" />
     <PackageVersion Include="Vogen" Version="8.0.7" />
   </ItemGroup>
@@ -60,7 +59,7 @@
   <ItemGroup Label="Transitive pins">
     <!-- JwtBearer brings in 10.0.2, flagged by GHSA-jhxf-6qff-p2jg. -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
-    <!-- Keeps the test projects on the ApiService's EF Core version; Npgsql alone brings in 11.0.0. -->
+    <!-- Keeps the test projects on the services' EF Core version; Npgsql alone brings in 11.0.0. -->
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.1" />
     <!-- Aspire hosting brings in 18.1.0, flagged by GHSA-r5w3-c3gf-w53h. -->
     <PackageVersion Include="YamlDotNet" Version="18.1.2" />

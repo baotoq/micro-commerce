@@ -208,10 +208,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - suite: Unit
-            project: tests/MicroCommerce.UnitTests
-          - suite: Functional
-            project: tests/MicroCommerce.FunctionalTests
+          - suite: Cart
+            project: src/cart/MicroCommerce.Cart.Tests
+          - suite: Inventory
+            project: src/inventory/MicroCommerce.Inventory.Tests
+          - suite: Tooling
+            project: tests/MicroCommerce.ToolingTests
           # These two start the whole AppHost: the web app, the services in other languages and the Dapr sidecars too.
           - suite: Integration
             project: tests/MicroCommerce.IntegrationTests

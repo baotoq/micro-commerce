@@ -1,0 +1,21 @@
+<Project>
+
+  <!-- The tests of a C# service, which are next to it in src. They run it in this process, on a PostgreSQL of their own. -->
+  <Import Project="Tests.props" />
+
+  <ItemGroup>
+    <PackageReference Include="FastEndpoints.Testing" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+  </ItemGroup>
+
+  <!-- Linked, because a library can't use xUnit's test runner. -->
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)*.cs" Link="Shared\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="FastEndpoints.Testing" />
+    <Using Include="MicroCommerce.Testing" />
+  </ItemGroup>
+
+</Project>

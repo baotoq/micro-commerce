@@ -7,11 +7,11 @@ labels:
   - pairs: { app.kubernetes.io/part-of: marketplace }
 
 resources:
-  - api
+  - inventory
   - notifications
   - web
 
-# The API and the notification service talk through it.
+# The services tell each other what happened through it.
 configMapGenerator:
   - name: dapr-components
     files: [pubsub.yaml]

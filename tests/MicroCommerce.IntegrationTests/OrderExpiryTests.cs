@@ -129,7 +129,7 @@ public class OrderExpiryTests(AppHostFixture fixture)
         emails.Count(e => e.Subject.Contains("Refund", StringComparison.OrdinalIgnoreCase)).ShouldBe(1);
 
         async Task<int> AvailabilityAsync() =>
-            (await fixture.ApiClient.GetFromJsonAsync<List<Stock>>($"/api/availability?productIds={product.Id}", ct))!.Single().Availability;
+            (await fixture.InventoryClient.GetFromJsonAsync<List<Stock>>($"/api/availability?productIds={product.Id}", ct))!.Single().Availability;
 
         // The workflow tells Payment of the Order a moment after it was placed.
         async Task<Payment> PaymentAsync()
@@ -165,6 +165,7 @@ public class OrderExpiryTests(AppHostFixture fixture)
     private HttpClient ServiceOf(string url)
     {
         if (url.StartsWith("/api/admin/products", StringComparison.Ordinal)) return fixture.CatalogClient;
-        return url.StartsWith("/api/orders", StringComparison.Ordinal) ? fixture.CheckoutClient : fixture.ApiClient;
+        if (url.StartsWith("/api/admin/stock", StringComparison.Ordinal)) return fixture.InventoryClient;
+        return url.StartsWith("/api/orders", StringComparison.Ordinal) ? fixture.CheckoutClient : fixture.CartClient;
     }
 }

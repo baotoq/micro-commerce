@@ -71,14 +71,14 @@ internal static class KubernetesDeployment
 
     public static void AddMarketplaceKubernetes(
         this IDistributedApplicationBuilder builder,
-        IResourceBuilder<DotnetProjectResource> api,
+        IResourceBuilder<DotnetProjectResource> inventory,
         IResourceBuilder<GoAppResource> notifications,
         IResourceBuilder<ViteAppResource> web,
         IResourceBuilder<PostgresServerResource> postgres,
         IResourceBuilder<RedisResource> redis,
         IResourceBuilder<ContainerResource> temporal,
         IResourceBuilder<KeycloakResource> keycloak,
-        string databaseName)
+        string notificationsDatabase)
     {
         var k8s = builder.AddKubernetesEnvironment("k8s")
             .WithHelm(helm => helm.WithNamespace("marketplace").WithReleaseName("marketplace").WithChartName("marketplace"));
@@ -89,13 +89,14 @@ internal static class KubernetesDeployment
         // deploys deploy/k8s with images from GHCR (036).
 #pragma warning disable ASPIRECOMPUTE003 // Container registries are experimental
         var registry = builder.AddContainerRegistry("registry", "localhost:5001");
-        api.WithContainerRegistry(registry);
+        inventory.WithContainerRegistry(registry);
         notifications.WithContainerRegistry(registry);
         web.WithContainerRegistry(registry);
 #pragma warning restore ASPIRECOMPUTE003
 
         postgres.WithPersistentVolume(k8s.AddPersistentVolume("postgres-data").WithCapacity("2Gi"))
-            .WithEnvironment("POSTGRES_DB", databaseName)
+            // The C# services make their own database when they migrate it.
+            .WithEnvironment("POSTGRES_DB", notificationsDatabase)
             .PublishAsKubernetesService(k => Container(k).ReadinessProbe = Probe(p => p.Exec = new() { Command = { "pg_isready", "-U", "postgres" } }));
         redis.WithPersistentVolume(k8s.AddPersistentVolume("redis-data").WithCapacity("1Gi"))
             .PublishAsKubernetesService(k => Container(k).ReadinessProbe = TcpProbe(6379));
@@ -105,13 +106,13 @@ internal static class KubernetesDeployment
         storage.WithPersistentVolume(k8s.AddPersistentVolume("storage-data").WithCapacity("2Gi"), "/data");
 
         ConfigureKeycloak(keycloak.WithPersistentVolume(k8s.AddPersistentVolume("keycloak-data").WithCapacity("1Gi")), builder.AppHostDirectory);
-        ConfigureApi(api);
+        ConfigureInventory(inventory);
         ConfigureNotifications(notifications);
-        ConfigureWeb(web, api, notifications, telemetry!);
+        ConfigureWeb(web, inventory, notifications, telemetry!);
     }
 
     private static void ConfigureKeycloak(IResourceBuilder<KeycloakResource> keycloak, string appHostDirectory) => keycloak
-        // Tokens always carry the browser's address as issuer; the API fetches the keys over the cluster address.
+        // Tokens always carry the browser's address as issuer; a service fetches the keys over the cluster address.
         .WithEnvironment("KC_HOSTNAME", KeycloakPublicUrl)
         .WithEnvironment("KC_HOSTNAME_BACKCHANNEL_DYNAMIC", "true")
         .WithEnvironment("KC_HTTP_ENABLED", "true")
@@ -124,8 +125,8 @@ internal static class KubernetesDeployment
             ExposeOnNode(k, KeycloakNodePort);
         });
 
-    private static void ConfigureApi(IResourceBuilder<DotnetProjectResource> api) => api
-        // The cluster runs the API in Production, so what Development turns on by itself is named here.
+    private static void ConfigureInventory(IResourceBuilder<DotnetProjectResource> inventory) => inventory
+        // The cluster runs it in Production, so what Development turns on by itself is named here.
         .WithEnvironment("Database__MigrateOnStartup", "true")
         .WithEnvironment("HealthEndpoints__Enabled", "true")
         .WithEnvironment("Authentication__Schemes__Bearer__RequireHttpsMetadata", "false")
@@ -169,16 +170,18 @@ internal static class KubernetesDeployment
         });
 
     private static void ConfigureWeb(
-        IResourceBuilder<ViteAppResource> web, IResourceBuilder<DotnetProjectResource> api,
+        IResourceBuilder<ViteAppResource> web, IResourceBuilder<DotnetProjectResource> inventory,
         IResourceBuilder<GoAppResource> notifications, EndpointReference telemetry) => web
-        .PublishAsStaticWebsite("/api", api)
-        // More specific than /api, so it wins.
+        .PublishAsStaticWebsite()
+        // One address for the browser, whichever service answers (an API gateway).
+        .WithEnvironment("REVERSEPROXY__ROUTES__availability__CLUSTERID", "inventory")
+        .WithEnvironment("REVERSEPROXY__ROUTES__availability__MATCH__PATH", "/api/availability/{**catch-all}")
+        .WithEnvironment("REVERSEPROXY__ROUTES__stock__CLUSTERID", "inventory")
+        .WithEnvironment("REVERSEPROXY__ROUTES__stock__MATCH__PATH", "/api/admin/stock/{**catch-all}")
+        .WithEnvironment("REVERSEPROXY__CLUSTERS__inventory__DESTINATIONS__destination1__ADDRESS", inventory.GetEndpoint("http"))
         .WithEnvironment("REVERSEPROXY__ROUTES__notifications__CLUSTERID", "notifications")
         .WithEnvironment("REVERSEPROXY__ROUTES__notifications__MATCH__PATH", "/api/notifications/{**catch-all}")
         .WithEnvironment("REVERSEPROXY__CLUSTERS__notifications__DESTINATIONS__destination1__ADDRESS", notifications.GetEndpoint("http"))
-        // The home page shows whether the API is up. Vite's dev server proxies this path too.
-        .WithEnvironment("REVERSEPROXY__ROUTES__health__CLUSTERID", "api")
-        .WithEnvironment("REVERSEPROXY__ROUTES__health__MATCH__PATH", "/health")
         // The browser's telemetry (035). The dashboard takes it over plain HTTP inside the cluster.
         .WithEnvironment("REVERSEPROXY__ROUTES__otlp__CLUSTERID", "otlp")
         .WithEnvironment("REVERSEPROXY__ROUTES__otlp__MATCH__PATH", "/otlp/{**path}")

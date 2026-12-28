@@ -1,8 +1,18 @@
 # MicroCommerce
 
-A simple online shop built on .NET 11, Aspire, FastEndpoints, EF Core with PostgreSQL, Temporal,
-Dapr, Keycloak and a React + Vite web app, with a checkout and a notification service in Go on Kratos, a payment service in TypeScript on Fastify, a catalog in Python on FastAPI, and an image service in Rust on axum. It is being rebuilt as a simple
-shop of seven small services: see [the specs](specs/README.md). The domain vocabulary is in [CONTEXT.md](CONTEXT.md) and the
+A simple online shop of seven small services in five languages, each with its own database: see [the specs](specs/README.md).
+
+| Service | Does | Written in |
+|---------|------|------------|
+| Catalog | Products, Categories, search, recommendations | Python, FastAPI |
+| Cart | What a Buyer wants to buy | C#, FastEndpoints |
+| Inventory | Stock, and the units held for Orders | C#, FastEndpoints |
+| Checkout | Orders, and the saga that sees each through | Go, Kratos |
+| Payment | Payment Attempts and Refunds, simulated | TypeScript, Fastify |
+| Notifications | The bell and the emails | Go, Kratos |
+| Media | Product images | Rust, axum |
+
+Around them are a React web app, PostgreSQL, Temporal, Dapr on Redis, and Keycloak. Aspire starts everything. The domain vocabulary is in [CONTEXT.md](CONTEXT.md) and the
 engineering rules are in [the constitution](.specify/memory/constitution.md).
 
 ## Prerequisites
@@ -42,7 +52,7 @@ aspire run
 ```
 
 This starts PostgreSQL, Redis, Temporal, Keycloak (with the `micro-commerce` realm imported), Azure
-Blob Storage as the Azurite emulator (`storage` and `blobs`, for images), the ApiService,
+Blob Storage as the Azurite emulator (`storage` and `blobs`, for images), Cart, Inventory,
 Catalog, Media, Mailpit, the web app, and Checkout, Payment and the notification service with a Dapr sidecar each. The first start compiles Media,
 which takes a few minutes; until then only the images are missing. In Development Catalog starts with a few Categories.
 Then:
@@ -52,8 +62,8 @@ Then:
   the Temporal workflows. **Metrics** has the shop's own figures under `checkout` › `MicroCommerce.Checkout`,
   such as Orders by status, and under `payment` › `MicroCommerce.Payment`, such as failed Payment Attempts.
 - **Web app**: <http://localhost:5173>.
-- **API reference (Scalar)**: `<apiservice-url>/scalar/v1`, in Development only. The OpenAPI
-  document is at `<apiservice-url>/openapi/v1.json`. Catalog's own is at `<catalog-url>/openapi.json`.
+- **API reference (Scalar)**: `/scalar/v1` on Cart's and Inventory's addresses, in Development only. The OpenAPI
+  document is at `/openapi/v1.json`. Catalog's own is at `<catalog-url>/openapi.json`.
 - **Emails**: the `mailpit` resource shows every email the shop sends. None leaves your machine.
 - **Temporal UI**: the `ui` endpoint of the `temporal` resource.
 - **Dev sign-in**: the seeded Accounts are `buyer` and `admin`, who runs the shop under **Admin**. Their passwords are generated on the
@@ -65,10 +75,12 @@ Dev runs keep their containers and data volumes between runs. Keycloak imports t
 it doesn't have it yet, so after editing `deploy/k8s/infra/keycloak/realms/micro-commerce-realm.json`,
 delete the Keycloak container and its volume. **Coming from when the C# projects were directly in `src`?** Aspire names containers
 and volumes after the AppHost's path, so the shop starts empty once. Before you start it, delete the old containers, which still hold
-the ports, and the `temporal-data` volume, which would be shared. **Coming from when the API had the Orders?** They were in its database, which drops them:
-Checkout has a database of its own and starts empty. **Coming from when the API had the Products?** They were in its database, which drops them: Catalog has a database
+the ports, and the `temporal-data` volume, which would be shared. **Coming from when Cart and Inventory were one
+API?** They were in `micro-commerce-db`, as was Notifications. Each has a database of its own now and starts empty, so set the stock of your
+Products again. You can drop the old database. **Coming from when the API had the Orders?** They were in its database:
+Checkout has a database of its own and starts empty. **Coming from when the API had the Products?** They were in its database: Catalog has a database
 of its own and starts empty, with a few Categories. **Coming from when there were Merchants?** Delete them once: the realm now
-has the `admin` Account and role. The database converts itself, and drops the sample Carts, Orders and Notifications. **Coming from when it had a Traffic Overview?** ClickHouse is gone: delete
+has the `admin` Account and role. **Coming from when it had a Traffic Overview?** ClickHouse is gone: delete
 its container and the `clickhouse-data` volume.
 
 A new Product is a Draft with nothing in stock. An Admin sets its stock under **Admin › Products** and publishes it.
@@ -80,7 +92,7 @@ workflow, `order-{id}`, then cancels it and releases the stock, unless the Buyer
 confirm late or several times, to see what the shop makes of it. Approve after the 15 minutes, or pay
 twice, and the money comes back as a Refund, which Admins see under **Admin ›
 Refunds**. An Admin marks a Paid Order as Delivered under **Admin › Orders**. The provider's page
-exists in development only. Catalog, Checkout and Payment don't run on the local cluster yet: there are no Products there, and nothing can be bought.
+exists in development only. Only Inventory, Notifications and the web app run on the local cluster so far: there are no Products there, and nothing can be bought.
 
 These settings change it. The AppHost sets those without a default:
 
@@ -89,16 +101,16 @@ These settings change it. The AppHost sets those without a default:
 | Checkout | `PAYMENT_WINDOW` | `900s` | How long an Order can await payment |
 | Checkout | `SHIPPING_FEE` | `30000` | The flat Shipping Fee per Order |
 | Checkout | `CART_`, `CATALOG_`, `INVENTORY_` and `PAYMENT_`, each with `ADDRESS` and `TOKEN` | | Where the service's gRPC is, and what proves that Checkout calls |
-| ApiService | `Buying:ShippingFee` | `30000` | The Shipping Fee that the Cart shows: the same as Checkout's |
-| ApiService | `Catalog:Address`, `Catalog:Token` | | Where Catalog's gRPC is, and what proves that the ApiService calls |
-| ApiService | `Grpc:Port`, `Grpc:Token` | | Where Checkout calls it, and what a caller proves itself with |
+| Cart | `Cart:ShippingFee` | `30000` | The Shipping Fee that the Cart shows: the same as Checkout's |
+| Cart | `Catalog:` and `Inventory:`, each with `Address` and `Token` | | Where the service's gRPC is, and what proves that Cart calls |
+| Cart, Inventory | `Grpc:Port`, `Grpc:Token` | | Where other services call it, and what a caller proves itself with |
 
 The bell tells an Account what happened to its Orders, at once and without a reload. Under **See all and choose
 your emails** it turns off the emails that aren't about money.
 
 ## Run on Kubernetes
 
-The shop also runs on a local [kind](https://kind.sigs.k8s.io/) cluster, where the API scales from 2 to 6 copies
+The shop also runs on a local [kind](https://kind.sigs.k8s.io/) cluster, where Inventory scales from 2 to 6 copies
 with load. Its own services are in the namespace `dev`, and what they need, such as PostgreSQL and Keycloak, in `infra`.
 
 Git decides what runs there. [deploy/k8s](deploy/k8s) describes it with [Kustomize](https://kustomize.io/). After a merge
@@ -141,8 +153,12 @@ Directory.Packages.props             # every package version, pinned centrally
 
 src/
 ├── aspire/                              # starts everything locally; belongs to no service
-│   ├── MicroCommerce.AppHost/           # postgres, redis, temporal, keycloak, azurite, dapr pubsub, checkout, notifications and payment + sidecars, apiservice, catalog, media, mailpit, web
-│   └── MicroCommerce.ServiceDefaults/   # OpenTelemetry, health checks, service discovery, resilience for C# services
+│   ├── MicroCommerce.AppHost/           # postgres, redis, temporal, keycloak, azurite, dapr pubsub, checkout, notifications and payment + sidecars, cart, inventory, catalog, media, mailpit, web
+│   └── MicroCommerce.ServiceDefaults/   # what every C# service needs: sign-in, HTTP, gRPC between services, telemetry, health, migrations
+├── cart/                                # Cart, in C# with FastEndpoints: what each Buyer wants to buy (own database)
+│   ├── MicroCommerce.Cart/              # endpoints, gRPC calls and the clients of Catalog and Inventory; Domain/ holds the rules, Data/ EF Core
+│   ├── MicroCommerce.Cart.Tests/
+│   └── proto/                           # its gRPC contract, which its callers generate their client from
 ├── catalog/                             # Catalog, in Python with FastAPI: Categories, Products, search and recommendations (own database)
 │   ├── catalog/                         # domain.py holds the rules; http.py and grpc_api.py let others in; migrations/ with Alembic
 │   ├── proto/                           # its gRPC contract, which its callers generate their client from
@@ -151,8 +167,12 @@ src/
 ├── checkout/                            # Checkout, in Go with Kratos v3: Orders, and the saga that sees each through (own database)
 │   ├── cmd/server/                      # starts it; the tests of the whole service
 │   └── internal/                        # biz (rules), saga (Temporal), data (PostgreSQL, the other services, Dapr), service, server, contracts (generated)
+├── inventory/                           # Inventory, in C# with FastEndpoints: stock, Availability and Reservations (own database)
+│   ├── MicroCommerce.Inventory/         # laid out as Cart
+│   ├── MicroCommerce.Inventory.Tests/
+│   └── proto/
 ├── media/                               # Media, in Rust with axum: takes image files in, and gives them out in three sizes (own blob container)
-├── notifications/                       # Notifications, in Go with Kratos v3: Notifications and emails (own schema notifications)
+├── notifications/                       # Notifications, in Go with Kratos v3: Notifications and emails (own database)
 │   ├── api/                             # its API in protobuf, and the code generated from it
 │   ├── cmd/server/                      # starts it
 │   └── internal/                        # biz (rules), data (PostgreSQL, Keycloak, SMTP), jobs (Temporal), service, server, conf
@@ -160,42 +180,31 @@ src/
 │   ├── migrations/                      # plain SQL, run at the start
 │   ├── proto/                           # its gRPC contract, which its callers generate their client from
 │   └── src/                             # payment.ts holds the rules; Node runs the files as they are, without a build
-├── shop/                                # what isn't a service of its own yet, in C#: Cart and Inventory
-│   ├── proto/                           # their gRPC contracts
-│   ├── MicroCommerce.Domain/            # aggregates, value objects and typed IDs; references only Vogen
-│   └── MicroCommerce.ApiService/
-│       ├── Features/                    # vertical slices: endpoints, validators, gRPC calls, handlers
-│       │   ├── Accounts/                # the signed-in Account, and who is an Admin
-│       │   ├── Buying/                  # Carts, and what they need of Catalog (own DbContext, schema buying)
-│       │   └── Inventory/               # stock, Availability and Reservations (own DbContext, schema inventory)
-│       └── Infrastructure/              # Data (EF Core), gRPC between services, Mapping (Mapperly), OpenApi
 └── web/                                 # the web app: React, Vite and TypeScript (pnpm), Tailwind CSS
     └── src/components/                  # shared components; ui/ holds shadcn/ui's
 
 deploy/
 ├── k8s/                             # what Argo CD deploys, with Kustomize
 │   ├── infra/                       # namespace infra: PostgreSQL, Redis, Temporal, Keycloak and its realm, storage, Mailpit, dashboard
-│   └── marketplace/                 # base/ with the API, the notification service and the web app; overlays/dev/ for namespace dev
+│   └── marketplace/                 # base/ with Inventory, the notification service and the web app; overlays/dev/ for namespace dev
 ├── terraform/                       # the local cluster (kind), Argo CD and the Secrets
 ├── web.Dockerfile
 └── load.mjs                         # load generator
 
 tests/
-├── MicroCommerce.UnitTests/         # no infrastructure
-├── MicroCommerce.FunctionalTests/   # API in process, Testcontainers
+├── Shared/                          # what the tests of the C# services share, which are next to their service
+├── MicroCommerce.ToolingTests/      # the Helm chart and the manifests; what the browser tests may keep
 ├── MicroCommerce.IntegrationTests/  # whole AppHost, Aspire.Hosting.Testing
 └── MicroCommerce.E2ETests/          # whole AppHost in a real browser, Playwright
 ```
 
 ## Migrations
 
-Migrations are applied at startup in Development. Each area has its own DbContext, schema and
-migrations. To add one:
+Migrations are applied at startup in Development. To add one to a C# service:
 
 ```bash
-cd src/shop/MicroCommerce.ApiService
-dotnet ef migrations add <Name> --context BuyingDbContext    -o Features/Buying/Data/Migrations
-dotnet ef migrations add <Name> --context InventoryDbContext -o Features/Inventory/Data/Migrations
+dotnet ef migrations add <Name> --project src/cart/MicroCommerce.Cart -o Data/Migrations
+dotnet ef migrations add <Name> --project src/inventory/MicroCommerce.Inventory -o Data/Migrations
 ```
 
 The other services apply their own at startup: Catalog from `src/catalog/catalog/migrations/versions`, Payment from `src/payment/migrations`,
@@ -219,7 +228,7 @@ src/catalog/generate.sh
 cd src/checkout && go generate ./...
 ```
 
-The second line also follows a change to the contracts in `src/shop/proto` and `src/payment/proto`. .NET generates its code when it builds.
+The second line also follows a change to the contracts of Cart, Inventory and Payment. .NET generates its code when it builds.
 
 ## Web app components
 
@@ -278,9 +287,10 @@ doesn't support 7 yet.
 
 | Suite | Covers | Needs |
 |-------|--------|-------|
-| `tests/MicroCommerce.UnitTests` | Domain rules, validators, the Mapperly response mappings, request context, and exception handling | No database, container or running service |
-| `tests/MicroCommerce.FunctionalTests` | Every endpoint in process (FastEndpoints.Testing) with signed test tokens: success, validation, 401 and 403. What Checkout asks with gRPC, also 200 Orders racing for 10 units. Also the Helm chart that `aspire deploy` installs | A container runtime (Testcontainers: PostgreSQL) |
-| `tests/MicroCommerce.IntegrationTests` | The whole AppHost (Aspire.Hosting.Testing): every resource healthy, real Keycloak tokens against `/api/me`, a restart of Checkout while an Order waits, the Refund of a late payment, and the Notifications and email that follow | A container runtime, Go, Rust, uv, Node.js and the Dapr CLI (`dapr init --slim`) |
+| `src/cart/MicroCommerce.Cart.Tests` | The rules of a Cart and of money. The whole service on a real PostgreSQL (FastEndpoints.Testing) with signed test tokens: every endpoint, what Checkout asks with gRPC, and a Catalog or Inventory that is away | A container runtime (Testcontainers: PostgreSQL) |
+| `src/inventory/MicroCommerce.Inventory.Tests` | The rules of stock and Reservations. The whole service in the same way: every endpoint, what Checkout and Cart ask with gRPC, 200 Orders racing for 10 units, and a start without a database | A container runtime (Testcontainers: PostgreSQL) |
+| `tests/MicroCommerce.ToolingTests` | The Helm chart that `aspire deploy` installs, and that `deploy/` keeps up with it. That no token stays in a browser trace | Nothing |
+| `tests/MicroCommerce.IntegrationTests` | The whole AppHost (Aspire.Hosting.Testing): every resource healthy, real Keycloak tokens against Cart and Inventory, a restart of Checkout while an Order waits, the Refund of a late payment, and the Notifications and email that follow | A container runtime, Go, Rust, uv, Node.js and the Dapr CLI (`dapr init --slim`) |
 | `tests/MicroCommerce.E2ETests` | What a person does in Chromium against the whole AppHost: sign-in and passkeys, a Buyer's browsing, Cart, Order and payment up to the email in Mailpit, and what an Admin does with Categories, Products and Orders | What the integration tests need, and port 5174 free. Chromium downloads itself on the first run |
 | `src/checkout` (Go) | The rules of an address and a total, and the saga when others are away for minutes, on Temporal's test clock. The whole service on real systems, with the other services played over real gRPC: placing, races, payment, a window that closes, late money, who may see what | A container runtime (Testcontainers: PostgreSQL and Temporal). `-short` runs the unit tests only, without one |
 | `src/chassis` (Go) | Which access tokens count | Nothing |
@@ -288,11 +298,12 @@ doesn't support 7 yet.
 | `src/media` (Rust) | What becomes of a file: sizes, formats, turned photos, hidden data, files that are huge once unpacked. The whole service on real systems: who may upload and delete, what is refused and why, several uploads at once | A container runtime (Testcontainers: Azurite and Keycloak). `--test resize` runs without one |
 | `src/payment` (Vitest) | The rules: what counts, what is refunded and why. The whole service on a real PostgreSQL: gRPC and HTTP, forged and repeated confirmations, two payments at once, events that survive a broker or a process that is away | A container runtime (Testcontainers: PostgreSQL). `pnpm exec vitest run test/payment.test.ts` runs without one |
 | `src/catalog` (pytest) | The rules of a Product and a Category. The whole service on a real PostgreSQL: what visitors find and what only Admins may change, edits at the same time, and the gRPC contract | A container runtime (Testcontainers: PostgreSQL). `uv run pytest -m 'not integration and not performance'` runs without one |
-| `src/web` (Vitest) | The home page signed out, signed in, and with the API unreachable; the theme and the Category dialogs; the admin area, price, image order and uploads | Nothing |
+| `src/web` (Vitest) | The home page signed out and signed in; the theme and the Category dialogs; the admin area, price, image order and uploads | Nothing |
 
 ```bash
 dotnet test --solution MicroCommerce.slnx             # every .NET suite
-dotnet test --project tests/MicroCommerce.UnitTests   # unit tests only
+dotnet test --project src/cart/MicroCommerce.Cart.Tests             # Cart
+dotnet test --project src/inventory/MicroCommerce.Inventory.Tests   # Inventory
 dotnet test --project tests/MicroCommerce.E2ETests    # browser tests only
 pnpm --dir src/web test                 # web app unit tests
 go -C src/notifications test -race ./... # notification service
@@ -310,7 +321,7 @@ The [CI workflow](.github/workflows/ci.yml) runs all of these on GitHub for each
 | Check | Runs |
 |-------|------|
 | `Build and format` | `dotnet build MicroCommerce.slnx`, then `dotnet format MicroCommerce.slnx --verify-no-changes` |
-| `Unit tests`, `Functional tests`, `Integration tests`, `Browser tests` | The four .NET suites above, each on its own machine |
+| `Cart tests`, `Inventory tests`, `Tooling tests`, `Integration tests`, `Browser tests` | The five .NET suites above, each on its own machine |
 | `Web app` | The web app's `lint`, `build` and tests |
 | `Notification service`, `Checkout service`, `Go chassis` | `gofmt`, `go mod tidy`, `go generate`, `golangci-lint` and the Go tests, each on its own machine |
 | `Media service` | `cargo fmt`, `clippy` and the Rust tests |
@@ -350,7 +361,7 @@ contains a password.
 The performance checks only run when asked for: a Cart with 50 lines, and the shop with 10,000 Products.
 
 ```bash
-dotnet test --project tests/MicroCommerce.FunctionalTests --explicit only
+dotnet test --project src/cart/MicroCommerce.Cart.Tests --explicit only
 (cd src/catalog && uv run pytest -m performance)
 ```
 
