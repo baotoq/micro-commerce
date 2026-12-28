@@ -45,6 +45,29 @@ export DOCKER_HOST="unix://$(podman machine inspect --format '{{.ConnectionInfo.
 export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 ```
 
+### Claude Code in the cloud
+
+[`.claude/hooks/session-start.sh`](.claude/hooks/session-start.sh) prepares a cloud session: it installs whatever of
+the above the image lacks and the packages of every service, and starts Docker. It takes under a minute the first time and a few seconds after that. On your own machine
+it does nothing.
+
+- **A session on this repository** runs it by itself, as a SessionStart hook.
+- **A thread of a claude.ai project** [doesn't run a repository's hooks](https://code.claude.com/docs/en/cloud-environments#install-dependencies-with-a-sessionstart-hook).
+  Set this once as the **Setup script** of its cloud environment. The result is cached, so later threads start with everything installed:
+
+  ```bash
+  #!/bin/bash
+  set -e
+  script=micro-commerce/.claude/hooks/session-start.sh
+  [ -f "$script" ] || exit 0
+  CLAUDE_CODE_REMOTE=true "$script" --without-docker
+  # The cache keeps files only, so each session still has to start Docker.
+  mkdir -p ~/.claude
+  echo 'Before the first build or test in micro-commerce, run its .claude/hooks/session-start.sh: it starts Docker.' >~/.claude/CLAUDE.md
+  ```
+
+A new tool or service must be added to the script too. It reads the versions from the files that already pin them.
+
 ## Run
 
 ```bash

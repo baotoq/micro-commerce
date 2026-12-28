@@ -3,6 +3,9 @@
 The engineering rules are in [the constitution](.specify/memory/constitution.md), the domain vocabulary
 is in [CONTEXT.md](CONTEXT.md), and how to run and test the app is in [README.md](README.md).
 
+In a cloud session, run `.claude/hooks/session-start.sh` before the first build or test: it installs what is missing and starts Docker.
+Run it again when a lockfile changed or Docker stopped. Don't install tools by hand; add a missing one to the script.
+
 ## Pull requests
 
 A pull request stays a draft until it needs nothing but a review.
