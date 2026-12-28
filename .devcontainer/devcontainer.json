@@ -1,0 +1,54 @@
+// A container with every tool of README.md, for VS Code and other editors that support https://containers.dev.
+{
+  "name": "MicroCommerce",
+  "image": "mcr.microsoft.com/devcontainers/base:3-ubuntu24.04",
+  "features": {
+    // A Docker of its own, so that what Aspire starts is on this container's localhost.
+    "ghcr.io/devcontainers/features/docker-in-docker:4": {},
+    // Go gets the exact version from go.mod, and pnpm from package.json. install.sh installs the rest, with the
+    // versions that the repository already pins.
+    "ghcr.io/devcontainers/features/go:1": { "version": "1.27", "installGoTools": false },
+    "ghcr.io/devcontainers/features/node:2": { "version": "24" }
+  },
+  "remoteUser": "vscode",
+  "containerEnv": {
+    "DOTNET_ROOT": "/home/vscode/.dotnet",
+    // Keycloak over plain HTTP. Your browser doesn't trust the development certificate made in here, so signing in would fail.
+    "ASPIRE_DEVELOPER_CERTIFICATE_DEFAULT_HTTPS_TERMINATION": "false",
+    // Otherwise pnpm puts its store in the repository, because node_modules is another volume than the home folder.
+    "npm_config_store_dir": "/home/vscode/.local/share/pnpm/store"
+  },
+  "remoteEnv": { "PATH": "/home/vscode/.local/bin:/home/vscode/.cargo/bin:${containerEnv:PATH}" },
+  "mounts": [
+    // The generated passwords. The databases outlive a rebuild of the container, so their passwords have to as well.
+    "source=micro-commerce-secrets-${devcontainerId},target=/home/vscode/.aspire/secrets,type=volume",
+    // Compiled for Linux, so kept apart from what the computer itself has in these folders. Also much faster on a Mac.
+    "source=micro-commerce-web-${devcontainerId},target=${containerWorkspaceFolder}/src/web/node_modules,type=volume",
+    "source=micro-commerce-payment-${devcontainerId},target=${containerWorkspaceFolder}/src/payment/node_modules,type=volume",
+    "source=micro-commerce-catalog-${devcontainerId},target=${containerWorkspaceFolder}/src/catalog/.venv,type=volume",
+    "source=micro-commerce-media-${devcontainerId},target=${containerWorkspaceFolder}/src/media/target,type=volume"
+  ],
+  "postCreateCommand": ".devcontainer/post-create.sh",
+  "forwardPorts": [5173, 8080],
+  "portsAttributes": {
+    // The sign-in only accepts these two ports.
+    "5173": { "label": "Web app", "requireLocalPort": true, "onAutoForward": "silent" },
+    "8080": { "label": "Keycloak", "requireLocalPort": true, "onAutoForward": "silent" },
+    "17257": { "label": "Aspire dashboard", "protocol": "https", "onAutoForward": "silent" }
+  },
+  "otherPortsAttributes": { "onAutoForward": "silent" },
+  "customizations": {
+    "vscode": {
+      // The features add those for Go, ESLint and containers.
+      "extensions": [
+        "bradlc.vscode-tailwindcss",
+        "charliermarsh.ruff",
+        "editorconfig.editorconfig",
+        "microsoft-aspire.aspire-vscode",
+        "ms-dotnettools.csdevkit",
+        "ms-python.python",
+        "rust-lang.rust-analyzer"
+      ]
+    }
+  }
+}

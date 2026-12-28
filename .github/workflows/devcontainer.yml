@@ -1,0 +1,40 @@
+# Creates the dev container on Arm, as on a Mac with Apple silicon, and runs the whole shop in it. Only when something that
+# decides what is in the container changes, because it takes long and ci.yml covers the code.
+name: Dev container
+
+on:
+  pull_request:
+    paths:
+      - .devcontainer/**
+      - .github/workflows/devcontainer.yml
+      # What install.sh reads the versions from.
+      - .github/workflows/ci.yml
+      - Directory.Packages.props
+      - global.json
+      - src/*/package.json
+      - src/*/go.mod
+      - src/catalog/.python-version
+      - src/media/rust-toolchain.toml
+  workflow_dispatch:
+
+concurrency:
+  group: devcontainer-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  arm:
+    name: Dev container on Arm
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npx --yes @devcontainers/cli@0.93.0 up --workspace-folder .
+      - name: Integration tests
+        run: >-
+          npx --yes @devcontainers/cli@0.93.0 exec --workspace-folder .
+          dotnet test --project src/aspire/MicroCommerce.IntegrationTests
