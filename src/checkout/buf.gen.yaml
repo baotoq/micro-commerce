@@ -1,0 +1,22 @@
+version: v2
+# The configuration of this service, and the contracts of those that it calls. Each contract lives in the service that owns it.
+inputs:
+  - directory: .
+  - directory: ../shop/proto
+  - directory: ../catalog/proto
+  - directory: ../payment/proto
+managed:
+  enabled: true
+  disable:
+    - file_option: go_package
+      path: conf
+  override:
+    - file_option: go_package_prefix
+      value: github.com/baotoq/micro-commerce/checkout/internal/contracts
+plugins:
+  - local: ["go", "run", "google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.11"]
+    out: .
+    opt: module=github.com/baotoq/micro-commerce/checkout
+  - local: ["go", "run", "google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.2"]
+    out: .
+    opt: module=github.com/baotoq/micro-commerce/checkout

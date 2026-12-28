@@ -13,9 +13,7 @@ public class StockEndpointsTests(ApiFixture app) : TestBase<ApiFixture>
     {
         var admin = app.NewAdmin();
         var (mug, bowl, uncounted) = (await admin.PublishedAsync(stock: 5), await admin.PublishedAsync(stock: 1), Guid.NewGuid());
-        var buyer = app.ClientFor(TestActor.Buyer());
-        await buyer.AddedToCartAsync(bowl.Id);
-        await buyer.PlacedAsync();
+        await app.ReservedAsync(Guid.NewGuid(), (bowl, 1));
 
         // The same Product twice is no reason to fail.
         var found = await app.Client.GetFromJsonAsync<List<AvailabilityDto>>(

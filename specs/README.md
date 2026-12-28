@@ -9,7 +9,7 @@ The shop is being rebuilt as small services. [037](037-shop/spec.md) is the whol
 | [039](039-media/spec.md) | Media | Rust | `src/media` |
 | [040](040-cart/spec.md) | Cart | C# | Inside `MicroCommerce.ApiService` |
 | [041](041-inventory/spec.md) | Inventory | C# | Inside `MicroCommerce.ApiService` |
-| [042](042-checkout/spec.md) | Checkout | Go | Inside `MicroCommerce.ApiService`, in C# |
+| [042](042-checkout/spec.md) | Checkout | Go | `src/checkout` |
 | [043](043-payment/spec.md) | Payment | TypeScript | `src/payment` |
 | [044](044-notifications/spec.md) | Notifications | Go | `src/notifications` |
 

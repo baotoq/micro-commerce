@@ -1,11 +1,7 @@
-using System.Diagnostics.Metrics;
 using System.Net;
-using DotNet.Testcontainers.Builders;
-using DotNet.Testcontainers.Containers;
 using MicroCommerce.ApiService.Features.Inventory.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.PostgreSql;
@@ -19,13 +15,8 @@ namespace MicroCommerce.FunctionalTests;
 public class ClusterStartupTests : IAsyncLifetime
 {
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18-alpine").Build();
-    private readonly IContainer _temporal = new ContainerBuilder("temporalio/temporal:1.11.0")
-        .WithCommand(["server", "start-dev", "--ip", "0.0.0.0"])
-        .WithPortBinding(7233, true)
-        .WithWaitStrategy(Wait.ForUnixContainer().UntilExternalTcpPortIsAvailable(7233))
-        .Build();
 
-    public async ValueTask InitializeAsync() => await Task.WhenAll(_postgres.StartAsync(), _temporal.StartAsync());
+    public async ValueTask InitializeAsync() => await _postgres.StartAsync();
 
     // US2 #3
     [Fact]
@@ -55,15 +46,12 @@ public class ClusterStartupTests : IAsyncLifetime
     public async ValueTask DisposeAsync()
     {
         await _postgres.DisposeAsync();
-        await _temporal.DisposeAsync();
     }
 
     private WebApplicationFactory<Program> Copy(bool clusterSettings) => new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
     {
         b.UseEnvironment("Production");
-        b.ConfigureTestServices(s => s.AddSingleton<IMeterFactory, OwnMeters>());
         b.UseSetting("ConnectionStrings:micro-commerce-db", _postgres.GetConnectionString());
-        b.UseSetting("Temporal:Address", $"127.0.0.1:{_temporal.GetMappedPublicPort(7233)}");
         if (clusterSettings)
         {
             b.UseSetting("Database:MigrateOnStartup", "true");

@@ -7,11 +7,9 @@ spec:
   minReplicas: 2
   maxReplicas: 6
   metrics:
-    # Only the API's container: the Dapr sidecar's CPU says nothing about load.
-    - type: ContainerResource
-      containerResource:
+    - type: Resource
+      resource:
         name: cpu
-        container: api
         target: { type: Utilization, averageUtilization: 70 }
   behavior:
     # The default of 5 minutes makes scaling down hard to watch.

@@ -16,7 +16,7 @@ partial class BuyingDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228032714_PaymentsInPayment";
+    public override string LastMigrationId => "20261228122108_OrdersInCheckout";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,17 @@ partial class BuyingDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("MicroCommerce.ApiService.Features.Buying.Data.Purchase", b =>
+            {
+                b.Property<Guid>("OrderId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("order_id");
+
+                b.HasKey("OrderId");
+
+                b.ToTable("purchases", "buying");
+            });
 
         modelBuilder.Entity("MicroCommerce.Domain.Buying.Cart", b =>
             {
@@ -42,73 +53,6 @@ partial class BuyingDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("carts", "buying");
-            });
-
-        modelBuilder.Entity("MicroCommerce.Domain.Buying.Order", b =>
-            {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uuid")
-                    .HasColumnName("id");
-
-                b.Property<Guid>("AccountId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("account_id");
-
-                b.Property<DateTimeOffset?>("DeliveredAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("delivered_at");
-
-                b.Property<DateTimeOffset>("ExpiresAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("expires_at");
-
-                b.Property<long>("ItemsTotal")
-                    .HasColumnType("bigint")
-                    .HasColumnName("items_total");
-
-                b.Property<DateTimeOffset?>("PaidAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("paid_at");
-
-                b.Property<DateTimeOffset>("PlacedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("placed_at");
-
-                b.Property<long>("ShippingFee")
-                    .HasColumnType("bigint")
-                    .HasColumnName("shipping_fee");
-
-                b.Property<string>("Status")
-                    .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)")
-                    .HasColumnName("status");
-
-                b.Property<long>("Total")
-                    .HasColumnType("bigint")
-                    .HasColumnName("total");
-
-                b.Property<int>("Version")
-                    .IsConcurrencyToken()
-                    .HasColumnType("integer")
-                    .HasColumnName("version");
-
-                b.HasKey("Id");
-
-                b.HasIndex("AccountId")
-                    .IsUnique()
-                    .HasDatabaseName("ix_orders_account_id_open")
-                    .HasFilter("status = 'AwaitingPayment'");
-
-                b.HasIndex("PlacedAt")
-                    .IsDescending()
-                    .HasDatabaseName("ix_orders_placed_at");
-
-                b.HasIndex("AccountId", "PlacedAt")
-                    .IsDescending(false, true)
-                    .HasDatabaseName("ix_orders_account_id_placed_at");
-
-                b.ToTable("orders", "buying");
             });
 
         modelBuilder.Entity("MicroCommerce.Domain.Buying.Cart", b =>
@@ -137,88 +81,6 @@ partial class BuyingDbContextModelSnapshot : ModelSnapshot
                         b1.WithOwner()
                             .HasForeignKey("account_id");
                     });
-
-                b.Navigation("Lines");
-            });
-
-        modelBuilder.Entity("MicroCommerce.Domain.Buying.Order", b =>
-            {
-                b.OwnsOne("MicroCommerce.Domain.Buying.DeliveryAddress", "DeliveryAddress", b1 =>
-                    {
-                        b1.Property<Guid>("OrderId")
-                            .HasColumnType("uuid");
-
-                        b1.Property<string>("Phone")
-                            .IsRequired()
-                            .HasMaxLength(20)
-                            .HasColumnType("character varying(20)")
-                            .HasColumnName("delivery_phone");
-
-                        b1.Property<string>("Province")
-                            .IsRequired()
-                            .HasMaxLength(50)
-                            .HasColumnType("character varying(50)")
-                            .HasColumnName("delivery_province");
-
-                        b1.Property<string>("RecipientName")
-                            .IsRequired()
-                            .HasMaxLength(100)
-                            .HasColumnType("character varying(100)")
-                            .HasColumnName("delivery_recipient_name");
-
-                        b1.Property<string>("Street")
-                            .IsRequired()
-                            .HasMaxLength(200)
-                            .HasColumnType("character varying(200)")
-                            .HasColumnName("delivery_street");
-
-                        b1.Property<string>("Ward")
-                            .IsRequired()
-                            .HasMaxLength(100)
-                            .HasColumnType("character varying(100)")
-                            .HasColumnName("delivery_ward");
-
-                        b1.HasKey("OrderId");
-
-                        b1.ToTable("orders", "buying");
-
-                        b1.WithOwner()
-                            .HasForeignKey("OrderId");
-                    });
-
-                b.OwnsMany("MicroCommerce.Domain.Buying.OrderLine", "Lines", b1 =>
-                    {
-                        b1.Property<Guid>("order_id")
-                            .HasColumnType("uuid");
-
-                        b1.Property<Guid>("ProductId")
-                            .HasColumnType("uuid")
-                            .HasColumnName("product_id");
-
-                        b1.Property<string>("ProductName")
-                            .IsRequired()
-                            .HasMaxLength(200)
-                            .HasColumnType("character varying(200)")
-                            .HasColumnName("product_name");
-
-                        b1.Property<int>("Quantity")
-                            .HasColumnType("integer")
-                            .HasColumnName("quantity");
-
-                        b1.Property<long>("UnitPrice")
-                            .HasColumnType("bigint")
-                            .HasColumnName("unit_price");
-
-                        b1.HasKey("order_id", "ProductId");
-
-                        b1.ToTable("order_lines", "buying");
-
-                        b1.WithOwner()
-                            .HasForeignKey("order_id");
-                    });
-
-                b.Navigation("DeliveryAddress")
-                    .IsRequired();
 
                 b.Navigation("Lines");
             });

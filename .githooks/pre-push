@@ -40,14 +40,17 @@ lint_dotnet() {
 lint_web() { pnpm --dir src/web lint; }
 lint_payment() { pnpm --dir src/payment lint; }
 lint_catalog() { cd src/catalog && uv run ruff format --check && uv run ruff check && uv run mypy; }
-lint_go() { cd src/notifications && golangci-lint run; }
+lint_go() { cd "$1" && golangci-lint run; }
 lint_rust() { cd src/media && cargo clippy --all-targets -- -D warnings; }
 
 if changed '\.(cs|csproj|props|slnx)$|^(\.editorconfig|\.globalconfig|global\.json)$'; then check dotnet dotnet lint_dotnet; fi
 if changed '^src/web/'; then check web pnpm lint_web; fi
 if changed '^src/payment/'; then check payment pnpm lint_payment; fi
 if changed '^src/catalog/'; then check catalog uv lint_catalog; fi
-if changed '^src/notifications/'; then check go golangci-lint lint_go; fi
+if changed '^src/chassis/'; then check chassis golangci-lint lint_go src/chassis; fi
+# The chassis is a part of both services, so a change to it can break them.
+if changed '^src/(notifications|chassis)/'; then check notifications golangci-lint lint_go src/notifications; fi
+if changed '^src/(checkout|chassis)/|^src/[a-z]+/proto/'; then check checkout golangci-lint lint_go src/checkout; fi
 if changed '^src/media/'; then check rust cargo lint_rust; fi
 wait
 

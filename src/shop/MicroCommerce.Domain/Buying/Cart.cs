@@ -59,10 +59,16 @@ public sealed class Cart : AggregateRoot<AccountId>
         return true;
     }
 
-    /// <summary>A placed Order empties the Cart.</summary>
-    public void Empty()
+    /// <summary>An Order bought these. What the Buyer added since then stays (040 FR-005).</summary>
+    public void RemovePurchase(IEnumerable<(ProductId ProductId, int Quantity)> bought)
     {
-        _lines.Clear();
+        foreach (var (productId, quantity) in bought)
+        {
+            if (Find(productId) is not { } line) continue;
+            if (line.Quantity > quantity) line.Quantity -= quantity;
+            else _lines.Remove(line);
+        }
+
         Version++;
     }
 

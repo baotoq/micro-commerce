@@ -23,8 +23,10 @@ public class AppHostFixture : IAsyncLifetime
 
     public string AdminPassword { get; } = NewSecret();
 
-    /// <summary>A client for where the API listens now: a restart moves it to another port.</summary>
-    public HttpClient ApiClient => App.CreateHttpClient("apiservice", "http");
+    public HttpClient ApiClient { get; private set; } = null!;
+
+    /// <summary>A client for where Checkout listens now: a restart moves it to another port.</summary>
+    public HttpClient CheckoutClient => App.CreateHttpClient("checkout", "http");
 
     public HttpClient CatalogClient { get; private set; } = null!;
 
@@ -46,8 +48,8 @@ public class AppHostFixture : IAsyncLifetime
             cts.Token);
 
         // Short enough to watch an Order expire on its own timer (OrderExpiryTests).
-        builder.CreateResourceBuilder((IResourceWithEnvironment)builder.Resources.Single(r => r.Name == "apiservice"))
-            .WithEnvironment("Buying__PaymentWindow", PaymentWindow.ToString("c"));
+        builder.CreateResourceBuilder((IResourceWithEnvironment)builder.Resources.Single(r => r.Name == "checkout"))
+            .WithEnvironment("PAYMENT_WINDOW", PaymentWindow.TotalSeconds + "s");
 
         builder.Services.AddLogging(logging =>
         {
@@ -62,15 +64,18 @@ public class AppHostFixture : IAsyncLifetime
             App.ResourceNotifications.WaitForResourceHealthyAsync("apiservice", cts.Token),
             App.ResourceNotifications.WaitForResourceHealthyAsync("catalog", cts.Token),
             App.ResourceNotifications.WaitForResourceHealthyAsync("payment", cts.Token),
+            App.ResourceNotifications.WaitForResourceHealthyAsync("checkout", cts.Token),
             App.ResourceNotifications.WaitForResourceHealthyAsync("keycloak", cts.Token),
             App.ResourceNotifications.WaitForResourceHealthyAsync("temporal", cts.Token));
 
+        ApiClient = App.CreateHttpClient("apiservice", "http");
         CatalogClient = App.CreateHttpClient("catalog", "http");
         KeycloakClient = App.CreateHttpClient("keycloak", "http");
     }
 
     public async ValueTask DisposeAsync()
     {
+        ApiClient?.Dispose();
         CatalogClient?.Dispose();
         KeycloakClient?.Dispose();
         try

@@ -7,7 +7,7 @@ namespace MicroCommerce.IntegrationTests;
 
 /// <summary>
 /// An Order through the real AppHost is cancelled by its own Temporal timer and gives its stock back, even
-/// when the API restarts while it waits (008 User Story 3, SC-004). A payment confirmed after that is refunded by
+/// when Checkout restarts while it waits (008 User Story 3, SC-004). A payment confirmed after that is refunded by
 /// Payment, which the workflow told to close it (043). The Buyer is told of both, once each (019). The fixture shortens the payment window to a few seconds.
 /// </summary>
 public class OrderExpiryTests(AppHostFixture fixture)
@@ -39,10 +39,9 @@ public class OrderExpiryTests(AppHostFixture fixture)
     private sealed record Inbox(List<Email> Messages);
 
     [Fact]
-    public async Task After_an_api_restart_an_unpaid_order_is_cancelled_its_stock_returns_and_late_money_is_refunded()
+    public async Task After_a_restart_an_unpaid_order_is_cancelled_its_stock_returns_and_late_money_is_refunded()
     {
         var ct = TestContext.Current.CancellationToken;
-        var api = fixture.ApiClient;
         var admin = await fixture.AdminTokenAsync(ct);
         var buyer = await fixture.BuyerTokenAsync(ct);
         var tree = (await fixture.CatalogClient.GetFromJsonAsync<List<Node>>("/api/shop/categories", ct))!;
@@ -75,10 +74,9 @@ public class OrderExpiryTests(AppHostFixture fixture)
             new { approve = true, delaySeconds = 2 * (int)AppHostFixture.PaymentWindow.TotalSeconds, times = 2 }, ct);
         decided.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
-        var restart = await fixture.App.ResourceCommands.ExecuteCommandAsync("apiservice", KnownResourceCommands.RestartCommand, ct);
+        var restart = await fixture.App.ResourceCommands.ExecuteCommandAsync("checkout", KnownResourceCommands.RestartCommand, ct);
         restart.Success.ShouldBeTrue(restart.Message);
-        await fixture.App.ResourceNotifications.WaitForResourceHealthyAsync("apiservice", ct);
-        api = fixture.ApiClient;
+        await fixture.App.ResourceNotifications.WaitForResourceHealthyAsync("checkout", ct);
 
         var deadline = order.ExpiresAt + TimeSpan.FromSeconds(30);
         while (order.Status == "AwaitingPayment" || await AvailabilityAsync() == 0)
@@ -131,7 +129,7 @@ public class OrderExpiryTests(AppHostFixture fixture)
         emails.Count(e => e.Subject.Contains("Refund", StringComparison.OrdinalIgnoreCase)).ShouldBe(1);
 
         async Task<int> AvailabilityAsync() =>
-            (await api.GetFromJsonAsync<List<Stock>>($"/api/availability?productIds={product.Id}", ct))!.Single().Availability;
+            (await fixture.ApiClient.GetFromJsonAsync<List<Stock>>($"/api/availability?productIds={product.Id}", ct))!.Single().Availability;
 
         // The workflow tells Payment of the Order a moment after it was placed.
         async Task<Payment> PaymentAsync()
@@ -164,6 +162,9 @@ public class OrderExpiryTests(AppHostFixture fixture)
         }
     }
 
-    private HttpClient ServiceOf(string url) =>
-        url.StartsWith("/api/admin/products", StringComparison.Ordinal) ? fixture.CatalogClient : fixture.ApiClient;
+    private HttpClient ServiceOf(string url)
+    {
+        if (url.StartsWith("/api/admin/products", StringComparison.Ordinal)) return fixture.CatalogClient;
+        return url.StartsWith("/api/orders", StringComparison.Ordinal) ? fixture.CheckoutClient : fixture.ApiClient;
+    }
 }

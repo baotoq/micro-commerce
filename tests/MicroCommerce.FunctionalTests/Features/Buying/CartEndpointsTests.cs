@@ -110,7 +110,7 @@ public class CartEndpointsTests(ApiFixture app) : TestBase<ApiFixture>
     {
         var product = await app.NewAdmin().PublishedAsync();
         var buyer = NewBuyer();
-        var cart = await buyer.AddedToCartAsync(product.Id);
+        await buyer.AddedToCartAsync(product.Id);
         ApiFixture.Catalog.GoAwayFor(product.Id);
 
         HttpResponseMessage[] responses =
@@ -118,7 +118,6 @@ public class CartEndpointsTests(ApiFixture app) : TestBase<ApiFixture>
             await buyer.GetAsync("/api/cart", Ct),
             await buyer.AddToCartAsync(product.Id),
             await buyer.PutAsJsonAsync($"/api/cart/lines/{product.Id}", new { quantity = 7 }, Ct),
-            await buyer.PlaceAsync(cart.Total),
         ];
 
         foreach (var response in responses)
@@ -129,7 +128,6 @@ public class CartEndpointsTests(ApiFixture app) : TestBase<ApiFixture>
 
         ApiFixture.Catalog.ComeBackFor(product.Id);
         (await buyer.CartAsync()).Lines.ShouldHaveSingleItem().Quantity.ShouldBe(1);
-        (await buyer.AvailabilityAsync(product)).ShouldBe(product.Stock);
     }
 
     [Fact]

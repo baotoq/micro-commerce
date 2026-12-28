@@ -1,0 +1,62 @@
+syntax = "proto3";
+
+package checkout.conf;
+
+import "google/protobuf/duration.proto";
+
+option go_package = "github.com/baotoq/micro-commerce/checkout/internal/conf;conf";
+
+// Bootstrap is configs/config.yaml. Every field is required.
+message Bootstrap {
+  Server server = 1;
+  Data data = 2;
+  Orders orders = 3;
+}
+
+message Server {
+  message HTTP {
+    string addr = 1;
+    google.protobuf.Duration timeout = 2;
+  }
+  // Auth says whose access tokens are accepted.
+  message Auth {
+    // The realm's address, https://host/realms/name.
+    string authority = 1;
+    string audience = 2;
+  }
+  HTTP http = 1;
+  Auth auth = 2;
+  // What the Dapr sidecar proves itself with.
+  string dapr_api_token = 3;
+}
+
+message Data {
+  message Temporal {
+    string address = 1;
+    string namespace = 2;
+  }
+  // Service is another service of the shop, which takes gRPC calls.
+  message Service {
+    // host:port
+    string address = 1;
+    // Proves that the call comes from here.
+    string token = 2;
+  }
+  string database_url = 1;
+  Temporal temporal = 2;
+  Service cart = 3;
+  Service catalog = 4;
+  Service inventory = 5;
+  Service payment = 6;
+  // The Dapr sidecar's own address, which takes events.
+  string dapr_url = 7;
+}
+
+message Orders {
+  // How long a placed Order may stay Awaiting Payment.
+  google.protobuf.Duration payment_window = 1;
+  // How much longer than that its stock is held if nobody ends it. It only matters when the workflow is late.
+  google.protobuf.Duration reservation_grace = 2;
+  // Of every Order, in whole đồng.
+  int64 shipping_fee = 3;
+}

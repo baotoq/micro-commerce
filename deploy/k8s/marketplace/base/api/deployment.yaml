@@ -16,27 +16,6 @@ spec:
           whenUnsatisfiable: ScheduleAnyway
           labelSelector:
             matchLabels: {}
-      initContainers:
-        # A native sidecar: it starts before the API and stops after it. Only pub/sub is used, so the Dapr
-        # control plane isn't needed.
-        - name: daprd
-          image: daprio/daprd:1.19.3
-          restartPolicy: Always
-          command: [/daprd]
-          args:
-            - --app-id=apiservice
-            - --app-port=8080
-            - --resources-path=/components
-            - --placement-host-address=
-            - --scheduler-host-address=
-          env:
-            - name: REDIS_PASSWORD
-              valueFrom: { secretKeyRef: { name: dapr-secrets, key: REDIS_PASSWORD } }
-          resources:
-            requests: { cpu: 50m, memory: 64Mi }
-            limits: { memory: 256Mi }
-          volumeMounts:
-            - { name: components, mountPath: /components, readOnly: true }
       containers:
         - name: api
           image: api
@@ -65,7 +44,3 @@ spec:
           resources:
             requests: { cpu: 250m, memory: 256Mi }
             limits: { memory: 768Mi }
-      volumes:
-        - name: components
-          configMap:
-            name: dapr-components

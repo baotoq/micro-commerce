@@ -51,7 +51,7 @@ public static class BuyingArrange
         read.EnsureSuccessStatusCode();
         var cookie = read.Headers.GetValues("Set-Cookie").Last(c => c.StartsWith("_csrf=", StringComparison.Ordinal)).Split(';')[0];
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"{ns}/workflows/order-{orderId}/signal/PaymentWindowElapsed")
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{ns}/workflows/order-{orderId}/signal/abandoned")
         {
             Content = JsonContent.Create(new { }),
         };

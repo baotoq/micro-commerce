@@ -29,8 +29,7 @@ public sealed class GetCartEndpoint(ICurrentAccount currentAccount, BuyerCart ca
             return;
         }
 
-        var view = await carts.ViewAsync(await carts.LoadAsync(account.Id, ct), ct);
-        await Send.OkAsync(view.Response, ct);
+        await Send.OkAsync(await carts.ViewAsync(await carts.LoadAsync(account.Id, ct), ct), ct);
     }
 }
 

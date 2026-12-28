@@ -64,11 +64,11 @@ One Product in a Cart with the quantity wanted. It is read live: if the Product 
 _Avoid_: Cart item, entry
 
 **Checkout**:
-The step in which a Buyer gives the Delivery Address and places an Order. It is a page and, later, the service that owns Orders, never a thing that is stored.
+The step in which a Buyer gives the Delivery Address and places an Order. It is a page, and the service that owns Orders, never a thing that is stored.
 _Avoid_: using it for the Order
 
 **Order**:
-What a Buyer bought in one go, to one Delivery Address, for one total. Placing it is all-or-nothing: if any Cart line cannot be bought, no Order is placed. A placed Order empties the Cart and freezes its Order lines.
+What a Buyer bought in one go, to one Delivery Address, for one total. Placing it is all-or-nothing: if any Cart line cannot be bought, no Order is placed. A placed Order takes what it bought out of the Cart and freezes its Order lines.
 _Avoid_: Purchase (as a thing), transaction, shipment
 
 **Order line**:

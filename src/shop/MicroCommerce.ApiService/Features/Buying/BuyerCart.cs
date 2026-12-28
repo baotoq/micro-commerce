@@ -42,9 +42,6 @@ public sealed record CartLineResponse(
 /// <summary>Totals count only the lines that can be bought, those without a reason. Without any, there is no Shipping Fee.</summary>
 public sealed record CartResponse(IReadOnlyList<CartLineResponse> Lines, long ItemsTotal, long ShippingFee, long Total);
 
-/// <summary>A Cart as shown, and the Products it was read from.</summary>
-public sealed record CartView(CartResponse Response, IReadOnlyDictionary<ProductId, CatalogProduct> Products);
-
 /// <summary>Loads, saves and shows a Cart. Prices are always read live from Catalog, and Availability from Inventory.</summary>
 public sealed class BuyerCart(BuyingDbContext db, ICatalogClient catalog, IStockLevels stock, IOptions<BuyingOptions> options)
 {
@@ -74,10 +71,10 @@ public sealed class BuyerCart(BuyingDbContext db, ICatalogClient catalog, IStock
             return Problems.Conflict(Problems.CartConflict);
         }
 
-        return TypedResults.Ok(view.Response);
+        return TypedResults.Ok(view);
     }
 
-    public async Task<CartView> ViewAsync(Cart cart, CancellationToken ct)
+    public async Task<CartResponse> ViewAsync(Cart cart, CancellationToken ct)
     {
         var productIds = cart.Lines.Select(l => l.ProductId).ToList();
         var products = await catalog.GetProductsAsync(productIds, ct);
@@ -109,6 +106,6 @@ public sealed class BuyerCart(BuyingDbContext db, ICatalogClient catalog, IStock
         }
 
         var fee = itemsTotal > 0 ? shippingFee : 0;
-        return new CartView(new CartResponse(lines, itemsTotal, fee, itemsTotal + fee), products);
+        return new CartResponse(lines, itemsTotal, fee, itemsTotal + fee);
     }
 }

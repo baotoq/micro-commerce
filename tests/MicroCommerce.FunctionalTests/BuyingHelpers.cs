@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
 
 namespace MicroCommerce.FunctionalTests;
 
@@ -9,26 +8,9 @@ public sealed record CartLineDto(
 
 public sealed record CartDto(List<CartLineDto> Lines, long ItemsTotal, long ShippingFee, long Total);
 
-public sealed record DeliveryDto(string RecipientName, string Phone, string Street, string Ward, string Province);
-
-public sealed record OrderLineDto(Guid ProductId, string ProductName, long UnitPrice, int Quantity);
-
-public sealed record OrderDto(
-    Guid Id, string Status, DateTimeOffset PlacedAt, DateTimeOffset ExpiresAt, DateTimeOffset? PaidAt, DateTimeOffset? DeliveredAt, DeliveryDto DeliveryAddress,
-    long ItemsTotal, long ShippingFee, long Total, List<OrderLineDto> Lines);
-
-public sealed record LineProblemDto(Guid ProductId, string Reason, int? Availability);
-
 public static class BuyingHelpers
 {
-    public const long ShippingFee = 30_000;
-
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-
-    public static readonly DeliveryDto Delivery = new("Bea Buyer", "0901 234 567", "12 Lê Lợi", "Bến Thành", "Hồ Chí Minh");
-
-    public static object OrderRequest(long expectedTotal, DeliveryDto? address = null) =>
-        new { deliveryAddress = address ?? Delivery, expectedTotal };
 
     public static async Task<CartDto> CartAsync(this HttpClient buyer) => (await buyer.GetFromJsonAsync<CartDto>("/api/cart", Ct))!;
 
@@ -40,25 +22,5 @@ public static class BuyingHelpers
         var response = await buyer.AddToCartAsync(productId, quantity);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
         return (await response.Content.ReadFromJsonAsync<CartDto>(Ct))!;
-    }
-
-    public static Task<HttpResponseMessage> PlaceAsync(this HttpClient buyer, long expectedTotal) =>
-        buyer.PostAsJsonAsync("/api/orders", OrderRequest(expectedTotal), Ct);
-
-    /// <summary>Places an Order from the Cart as it is now.</summary>
-    public static async Task<OrderDto> PlacedAsync(this HttpClient buyer)
-    {
-        var response = await buyer.PlaceAsync((await buyer.CartAsync()).Total);
-        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
-        return (await response.Content.ReadFromJsonAsync<OrderDto>(Ct))!;
-    }
-
-    public static async Task<OrderDto> OrderAsync(this HttpClient buyer, Guid id) =>
-        (await buyer.GetFromJsonAsync<OrderDto>($"/api/orders/{id}", Ct))!;
-
-    public static async Task<List<LineProblemDto>> LineProblemsAsync(this HttpResponseMessage response)
-    {
-        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
-        return json.RootElement.GetProperty("lines").Deserialize<List<LineProblemDto>>(JsonSerializerOptions.Web)!;
     }
 }
