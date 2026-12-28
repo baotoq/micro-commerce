@@ -10,7 +10,13 @@ import (
 
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/metric/noop"
+	"go.opentelemetry.io/otel/propagation"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	temporalotel "go.temporal.io/sdk/contrib/opentelemetry"
+	"go.temporal.io/sdk/interceptor"
 	"go.temporal.io/sdk/testsuite"
+	"go.temporal.io/sdk/worker"
 
 	"github.com/baotoq/micro-commerce/checkout/internal/biz"
 )
@@ -229,6 +235,39 @@ func TestThePaidUnitsLeaveStockSoonAfterALongOutage(t *testing.T) {
 	if after := s.at["consume"] - outage; after > longestPause {
 		t.Errorf("they left %s after Inventory was back", after)
 	}
+}
+
+// 037 SR-006
+func TestTheTraceOfAnOrderLeadsToThatOfItsPayment(t *testing.T) {
+	spans := tracetest.NewSpanRecorder()
+	tracer := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans)).Tracer("")
+	tracing, err := temporalotel.NewTracingInterceptor(temporalotel.TracerOptions{Tracer: tracer})
+	if err != nil {
+		t.Fatal(err)
+	}
+	paying, payment := tracer.Start(context.Background(), "the payment's news arrives")
+	sender := propagation.MapCarrier{}
+	propagation.TraceContext{}.Inject(paying, sender)
+
+	seeThrough(t, func(s *shop, env *testsuite.TestWorkflowEnvironment) {
+		env.SetWorkerOptions(worker.Options{Interceptors: []interceptor.WorkerInterceptor{tracing}})
+		env.RegisterDelayedCallback(func() {
+			_, _, _ = s.Move(context.Background(), uuid.Nil, biz.AwaitingPayment, biz.Paid, env.Now())
+			env.SignalWorkflow(paidSignal, sender)
+		}, time.Minute)
+	})
+
+	for _, span := range spans.Ended() {
+		if span.Name() != "RunWorkflow:SeeThrough" {
+			continue
+		}
+		links := span.Links()
+		if len(links) != 1 || links[0].SpanContext.SpanID() != payment.SpanContext().SpanID() {
+			t.Errorf("got the links %v, want one to the payment", links)
+		}
+		return
+	}
+	t.Error("the workflow has no span")
 }
 
 func TestOnlyAPaidOrderIsDelivered(t *testing.T) {

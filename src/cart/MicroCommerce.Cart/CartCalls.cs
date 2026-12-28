@@ -31,7 +31,13 @@ public sealed class CartCalls(CartDbContext db, BuyerCart carts) : CartService.C
         var bought = request.Lines.Select(l => (ProductId.From(GrpcRequests.ReadId(l.ProductId, "lines.product_id")), l.Quantity)).ToList();
 
         var tries = 1;
-        while (!await TryRemoveAsync(tries == MaxTries)) tries++;
+        while (!await TryRemoveAsync(tries == MaxTries))
+        {
+            // Each pause is longer, so that a burst of changes, such as quick clicks on "+", is over before the last try.
+            await Task.Delay(TimeSpan.FromMilliseconds(10 << tries), context.CancellationToken);
+            tries++;
+        }
+
         return new RemovePurchaseResponse();
 
         // False when somebody else was faster and it is worth another look.

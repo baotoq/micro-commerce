@@ -34,7 +34,8 @@ Keycloak does the sign-in.
 - **SR-004**: Every service checks the access token of a person's request itself.
 - **SR-005**: An event is stored in the same transaction as the change it announces, or is sent by a durable workflow. It can
   arrive twice or out of order, and its consumer handles that.
-- **SR-006**: Every service reports its health and sends traces, so one purchase is one trace across all of them.
+- **SR-006**: Every service reports its health and sends traces, so one click is one trace across all of them. Placing
+  an Order and paying for it are two clicks, and the Order's trace links to that of its payment.
 - **SR-007**: Contracts (protobuf files and event schemas) live in the service that owns them. A change keeps old readers working.
 
 ## The purchase

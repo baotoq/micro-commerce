@@ -9,9 +9,12 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/trace"
 	"go.temporal.io/api/enums/v1"
 	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/client"
+	temporalotel "go.temporal.io/sdk/contrib/opentelemetry"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/worker"
 	"go.temporal.io/sdk/workflow"
@@ -55,11 +58,11 @@ func SeeThrough(ctx workflow.Context, order Placed) error {
 
 	var paid, abandoned bool
 	workflow.Go(ctx, func(ctx workflow.Context) {
-		workflow.GetSignalChannel(ctx, paidSignal).Receive(ctx, nil)
+		waitForSignal(ctx, paidSignal)
 		paid = true
 	})
 	workflow.Go(ctx, func(ctx workflow.Context) {
-		workflow.GetSignalChannel(ctx, abandonedSignal).Receive(ctx, nil)
+		waitForSignal(ctx, abandonedSignal)
 		abandoned = true
 	})
 
@@ -116,6 +119,17 @@ func untilItWorks(ctx workflow.Context) workflow.Context {
 		StartToCloseTimeout: 30 * time.Second,
 		RetryPolicy:         &temporal.RetryPolicy{MaximumInterval: longestPause},
 	})
+}
+
+// waitForSignal also links the Order's trace to that of whoever sent the signal. Paying is a click of its own, often minutes
+// after the Order was placed, so it has its own trace, and what follows from it is in the Order's.
+func waitForSignal(ctx workflow.Context, name string) {
+	var sender propagation.MapCarrier
+	workflow.GetSignalChannel(ctx, name).Receive(ctx, &sender)
+	from := trace.SpanContextFromContext(propagation.TraceContext{}.Extract(context.Background(), sender))
+	if span, ok := temporalotel.SpanFromWorkflowContext(ctx); ok && from.IsValid() {
+		span.AddLink(trace.Link{SpanContext: from})
+	}
 }
 
 func inOrder(ctx workflow.Context, steps ...func(workflow.Context) workflow.Future) error {
@@ -317,7 +331,9 @@ func (s *Sagas) Paid(ctx context.Context, order uuid.UUID) error {
 }
 
 func (s *Sagas) signal(ctx context.Context, order uuid.UUID, name string) error {
-	err := s.temporal.SignalWorkflow(ctx, workflowID(order), "", name, nil)
+	sender := propagation.MapCarrier{}
+	propagation.TraceContext{}.Inject(ctx, sender)
+	err := s.temporal.SignalWorkflow(ctx, workflowID(order), "", name, sender)
 	var ended *serviceerror.NotFound
 	if errors.As(err, &ended) {
 		// It found out by itself and ended.
