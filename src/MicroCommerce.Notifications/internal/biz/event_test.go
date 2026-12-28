@@ -8,9 +8,9 @@ import (
 )
 
 const (
-	account  = "6f0c4f3e-2b1a-4d6e-9a51-0c8e1d7b2a10"
-	checkout = "0b9a3c1e-5d2f-4e8a-9c7b-1a2b3c4d5e6f"
-	head     = `"eventId":"e1","accountId":"` + account + `"`
+	account = "6f0c4f3e-2b1a-4d6e-9a51-0c8e1d7b2a10"
+	order   = "0b9a3c1e-5d2f-4e8a-9c7b-1a2b3c4d5e6f"
+	head    = `"eventId":"e1","accountId":"` + account + `"`
 )
 
 func TestFromEventWritesWhatTheAccountIsTold(t *testing.T) {
@@ -20,16 +20,16 @@ func TestFromEventWritesWhatTheAccountIsTold(t *testing.T) {
 		title, text, link string
 		relevantUntil     string
 	}{
-		{CheckoutPaymentDue, `"checkoutId":"` + checkout + `","total":270000,"expiresAt":"2027-01-01T10:15:00Z"`,
-			"Your Checkout expires soon", "Pay 270,000 before the payment window closes, or its stock goes back on sale.", "/checkouts/" + checkout, "2027-01-01T10:15:00Z"},
-		{CheckoutPaid, `"checkoutId":"` + checkout + `","total":1234567`,
-			"Payment received", "Your Checkout of 1,234,567 is paid. Thank you.", "/checkouts/" + checkout, ""},
-		{CheckoutExpired, `"checkoutId":"` + checkout + `"`,
-			"Your Checkout expired", "It wasn't paid in time, so its stock was released.", "/checkouts/" + checkout, ""},
-		{RefundCompleted, `"checkoutId":"` + checkout + `","amount":999`,
-			"Refund complete", "999 was paid back to you.", "/checkouts/" + checkout, ""},
-		{ProductRemoved, `"productId":"` + checkout + `","productName":"Knife"`,
-			"One of your Products was removed", "A Platform Operator removed “Knife” from the Marketplace.", "/merchant/products/" + checkout, ""},
+		{OrderPaymentDue, `"orderId":"` + order + `","total":270000,"expiresAt":"2027-01-01T10:15:00Z"`,
+			"Your Order will be cancelled soon", "Pay 270,000 before the payment window closes, or its stock goes back on sale.", "/orders/" + order, "2027-01-01T10:15:00Z"},
+		{OrderPaid, `"orderId":"` + order + `","total":1234567`,
+			"Payment received", "Your Order of 1,234,567 is paid. Thank you.", "/orders/" + order, ""},
+		{OrderCancelled, `"orderId":"` + order + `"`,
+			"Your Order was cancelled", "It wasn't paid in time, so its stock was released.", "/orders/" + order, ""},
+		{RefundCompleted, `"orderId":"` + order + `","amount":999`,
+			"Refund complete", "999 was paid back to you.", "/orders/" + order, ""},
+		{OrderDelivered, `"orderId":"` + order + `"`,
+			"Your Order was delivered", "It should be with you now.", "/orders/" + order, ""},
 	}
 	for _, tt := range tests {
 		t.Run(string(tt.kind), func(t *testing.T) {
@@ -59,13 +59,12 @@ func TestFromEventRefusesWhatItCannotUnderstand(t *testing.T) {
 		kind Kind
 		data string
 	}{
-		"not JSON":            {CheckoutPaid, `secret`},
-		"no event ID":         {CheckoutPaid, `{"accountId":"` + account + `","checkoutId":"` + checkout + `"}`},
-		"no Account":          {CheckoutPaid, `{"eventId":"e1","checkoutId":"` + checkout + `"}`},
-		"no Checkout":         {CheckoutPaid, `{` + head + `}`},
-		"no deadline":         {CheckoutPaymentDue, `{` + head + `,"checkoutId":"` + checkout + `"}`},
-		"no Product":          {ProductRemoved, `{` + head + `}`},
-		"a kind nobody knows": {"order-shipped", `{` + head + `}`},
+		"not JSON":            {OrderPaid, `secret`},
+		"no event ID":         {OrderPaid, `{"accountId":"` + account + `","orderId":"` + order + `"}`},
+		"no Account":          {OrderPaid, `{"eventId":"e1","orderId":"` + order + `"}`},
+		"no Order":            {OrderPaid, `{` + head + `}`},
+		"no deadline":         {OrderPaymentDue, `{` + head + `,"orderId":"` + order + `"}`},
+		"a kind nobody knows": {"order-shipped", `{` + head + `,"orderId":"` + order + `"}`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := FromEvent(tt.kind, []byte(tt.data))
@@ -79,10 +78,10 @@ func TestFromEventRefusesWhatItCannotUnderstand(t *testing.T) {
 	}
 }
 
-// 019 FR-001: only what the table allows can be turned off, and only what is emailed.
-func TestOnlyThePaymentReminderIsOptional(t *testing.T) {
+// Only what the table allows can be turned off, and only what is emailed.
+func TestOnlyTheReminderAndTheDeliveryAreOptional(t *testing.T) {
 	for _, r := range Rules {
-		if r.Optional != (r.Kind == CheckoutPaymentDue) {
+		if r.Optional != (r.Kind == OrderPaymentDue || r.Kind == OrderDelivered) {
 			t.Errorf("%s: optional is %v", r.Kind, r.Optional)
 		}
 		if r.Email != (r.Label != "") {

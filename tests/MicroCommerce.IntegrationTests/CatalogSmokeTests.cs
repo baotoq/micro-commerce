@@ -6,8 +6,8 @@ using System.Text.Json;
 namespace MicroCommerce.IntegrationTests;
 
 /// <summary>
-/// The whole Catalog through the real AppHost: a seeded Merchant owner signs in with Keycloak, opens a
-/// Merchant, lists a Product in the starter Category tree, uploads an image to Azurite and publishes;
+/// The whole Catalog through the real AppHost: the seeded Admin signs in with Keycloak, creates a
+/// Product in the starter Category tree, uploads an image to Azurite and publishes it;
 /// an anonymous visitor then finds the Product and downloads its image (User Stories 1, 2, 3 and 5).
 /// </summary>
 public class CatalogSmokeTests(AppHostFixture fixture)
@@ -23,33 +23,26 @@ public class CatalogSmokeTests(AppHostFixture fixture)
     private sealed record Page(List<Card> Items);
 
     [Fact]
-    public async Task A_merchant_lists_a_product_with_an_image_and_a_visitor_finds_it()
+    public async Task An_admin_lists_a_product_with_an_image_and_a_visitor_finds_it()
     {
         var ct = TestContext.Current.CancellationToken;
         var api = fixture.ApiClient;
-        var bearer = new AuthenticationHeaderValue("Bearer", await fixture.MerchantTokenAsync(ct));
+        var bearer = new AuthenticationHeaderValue("Bearer", await fixture.AdminTokenAsync(ct));
         var name = $"Smoke mug {Guid.NewGuid():N}"[..20];
 
-        await SendAsync(HttpMethod.Post, "/api/me/merchant", new
-        {
-            shopName = $"Smoke Shop {Guid.NewGuid():N}"[..30],
-            description = "End-to-end",
-            pickupAddress = new { street = "12 Le Loi", district = "District 1", province = "Ho Chi Minh City" },
-        }, HttpStatusCode.Created);
-
-        var tree = (await api.GetFromJsonAsync<List<Node>>("/api/marketplace/categories", ct))!;
+        var tree = (await api.GetFromJsonAsync<List<Node>>("/api/shop/categories", ct))!;
         var kitchen = tree.Single(c => c.Name == "Home").Children.Single(c => c.Name == "Kitchen").Id;
 
-        var product = (await (await SendAsync(HttpMethod.Post, "/api/merchant/products", new
+        var product = (await (await SendAsync(HttpMethod.Post, "/api/admin/products", new
         {
             name,
             description = "A mug for the smoke test",
             categoryId = kitchen,
-            options = Array.Empty<object>(),
-            variants = new[] { new { optionValues = Array.Empty<string>(), price = 120_000, stock = 5, weightGrams = 400 } },
+            price = 120_000,
+            stock = 5,
         }, HttpStatusCode.Created)).Content.ReadFromJsonAsync<Created>(ct))!;
 
-        using var upload = new HttpRequestMessage(HttpMethod.Post, $"/api/merchant/products/{product.Id}/images");
+        using var upload = new HttpRequestMessage(HttpMethod.Post, $"/api/admin/products/{product.Id}/images");
         upload.Headers.Authorization = bearer;
         var png = new ByteArrayContent([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 1, 2, 3, 4]);
         png.Headers.ContentType = new MediaTypeHeaderValue("image/png");
@@ -58,10 +51,10 @@ public class CatalogSmokeTests(AppHostFixture fixture)
         uploaded.StatusCode.ShouldBe(HttpStatusCode.Created);
         var withImage = (await uploaded.Content.ReadFromJsonAsync<Created>(ct))!;
 
-        await SendAsync(HttpMethod.Post, $"/api/merchant/products/{product.Id}/publish", new { version = withImage.Version }, HttpStatusCode.OK);
+        await SendAsync(HttpMethod.Post, $"/api/admin/products/{product.Id}/publish", new { version = withImage.Version }, HttpStatusCode.OK);
 
         // An anonymous visitor.
-        var page = (await api.GetFromJsonAsync<Page>($"/api/marketplace/products?query={Uri.EscapeDataString(name)}", ct))!;
+        var page = (await api.GetFromJsonAsync<Page>($"/api/shop/products?query={Uri.EscapeDataString(name)}", ct))!;
         var card = page.Items.ShouldHaveSingleItem();
         card.Id.ShouldBe(product.Id);
         var image = await api.GetAsync(card.CoverImageUrl!, ct);

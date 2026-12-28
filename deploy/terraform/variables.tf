@@ -1,5 +1,5 @@
 variable "gitops" {
-  description = "Install Argo CD and let it deploy the Marketplace from Git. Turn it off for an empty cluster to use with `aspire deploy`."
+  description = "Install Argo CD and let it deploy the shop from Git. Turn it off for an empty cluster to use with `aspire deploy`."
   type        = bool
   default     = true
 }

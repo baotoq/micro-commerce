@@ -10,11 +10,11 @@ using Temporalio.Workflows;
 
 namespace MicroCommerce.ApiService.Features.Buying.Payments;
 
-public sealed record RefundOrder(Guid CheckoutId, Guid RefundId, Guid AttemptId, long Amount);
+public sealed record RefundOrder(Guid OrderId, Guid RefundId, Guid AttemptId, long Amount);
 
 /// <summary>
 /// Asks the provider for a Refund until it accepts it, for as long as that takes, then records that it is
-/// complete (009 FR-009). The Refund's ID keeps a repeated request from paying twice.
+/// complete. The Refund's ID keeps a repeated request from paying twice.
 /// </summary>
 [Workflow]
 public sealed class RefundWorkflow
@@ -48,22 +48,22 @@ public sealed class RefundActivities(
     [Activity]
     public async Task CompleteRefundAsync(RefundOrder refund)
     {
-        var id = CheckoutId.From(refund.CheckoutId);
-        var checkout = await db.Checkouts.SingleAsync(c => c.Id == id, CancellationToken);
-        var before = CheckoutProgress.Of(checkout);
-        checkout.CompleteRefund(RefundId.From(refund.RefundId), timeProvider.GetUtcNow());
+        var id = OrderId.From(refund.OrderId);
+        var order = await db.Orders.SingleAsync(o => o.Id == id, CancellationToken);
+        var before = OrderProgress.Of(order);
+        order.CompleteRefund(RefundId.From(refund.RefundId), timeProvider.GetUtcNow());
         await db.SaveChangesAsync(CancellationToken);
-        metrics.Changed(before, checkout);
-        logger.LogInformation("Refund {RefundId} for Checkout {CheckoutId} is complete", refund.RefundId, refund.CheckoutId);
+        metrics.Changed(before, order);
+        logger.LogInformation("Refund {RefundId} for Order {OrderId} is complete", refund.RefundId, refund.OrderId);
     }
 
     [Activity]
     public async Task AnnounceRefundCompletedAsync(RefundOrder refund)
     {
-        var id = CheckoutId.From(refund.CheckoutId);
-        var accountId = await db.Checkouts.AsNoTracking().Where(c => c.Id == id).Select(c => c.AccountId).SingleAsync(CancellationToken);
+        var id = OrderId.From(refund.OrderId);
+        var accountId = await db.Orders.AsNoTracking().Where(o => o.Id == id).Select(o => o.AccountId).SingleAsync(CancellationToken);
         await publisher.PublishAsync(RefundCompletedV1.Topic,
-            new RefundCompletedV1(RefundCompletedV1.EventIdFor(refund.RefundId), accountId.Value, refund.CheckoutId, refund.RefundId, refund.Amount),
+            new RefundCompletedV1(RefundCompletedV1.EventIdFor(refund.RefundId), accountId.Value, refund.OrderId, refund.RefundId, refund.Amount),
             CancellationToken);
     }
 

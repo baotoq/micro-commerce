@@ -10,8 +10,8 @@
   "roles": {
     "realm": [
       {
-        "name": "platform-operator",
-        "description": "Staff running the Marketplace."
+        "name": "admin",
+        "description": "Runs the shop."
       }
     ]
   },
@@ -153,36 +153,21 @@
       ]
     },
     {
-      "username": "merchant",
-      "email": "merchant@micro-commerce.test",
+      "username": "admin",
+      "email": "admin@micro-commerce.test",
       "emailVerified": true,
-      "firstName": "Mia",
-      "lastName": "Merchant",
+      "firstName": "Ada",
+      "lastName": "Admin",
       "enabled": true,
       "credentials": [
         {
           "type": "password",
-          "value": "${MC_MERCHANT_PASSWORD}",
-          "temporary": false
-        }
-      ]
-    },
-    {
-      "username": "operator",
-      "email": "operator@micro-commerce.test",
-      "emailVerified": true,
-      "firstName": "Olive",
-      "lastName": "Operator",
-      "enabled": true,
-      "credentials": [
-        {
-          "type": "password",
-          "value": "${MC_OPERATOR_PASSWORD}",
+          "value": "${MC_ADMIN_PASSWORD}",
           "temporary": false
         }
       ],
       "realmRoles": [
-        "platform-operator"
+        "admin"
       ]
     }
   ]

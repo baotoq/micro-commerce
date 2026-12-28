@@ -55,14 +55,14 @@ afterEach(async () => {
 })
 
 test('an API call is traced by its route, and the API joins the trace', async () => {
-  await (await fetch(`/api/marketplace/products/${id}?q=secret-gift`)).text()
+  await (await fetch(`/api/shop/products/${id}?q=secret-gift`)).text()
 
   const headers = new Headers(network.mock.calls[0]![1]?.headers)
   const { spans, text } = await exported()
   expect(spans).toHaveLength(1)
-  expect(spans[0]!.name).toBe('GET /api/marketplace/products/{id}')
+  expect(spans[0]!.name).toBe('GET /api/shop/products/{id}')
   expect(headers.get('traceparent')).toBe(`00-${spans[0]!.traceId}-${spans[0]!.spanId}-01`)
-  expect(attribute(spans[0]!.attributes, 'url.full')).toBe(`${window.location.origin}/api/marketplace/products/${id}`)
+  expect(attribute(spans[0]!.attributes, 'url.full')).toBe(`${window.location.origin}/api/shop/products/${id}`)
   expect(text).not.toContain('secret-gift')
 })
 

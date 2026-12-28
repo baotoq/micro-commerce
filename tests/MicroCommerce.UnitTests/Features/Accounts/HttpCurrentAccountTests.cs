@@ -19,7 +19,7 @@ public class HttpCurrentAccountTests
         account.Id.ShouldBe(AccountId.From(Subject));
         account.DisplayName.ShouldBe("Bea Buyer");
         account.Email.ShouldBe("buyer@micro-commerce.test");
-        account.IsPlatformOperator.ShouldBeFalse();
+        account.IsAdmin.ShouldBeFalse();
     }
 
     [Fact]
@@ -34,13 +34,13 @@ public class HttpCurrentAccountTests
     }
 
     [Fact]
-    public void Platform_operator_role_is_recognised()
+    public void Admin_role_is_recognised()
     {
-        var current = For(("sub", Subject.ToString()), ("name", "Olive"), ("roles", "other-role"), ("roles", "platform-operator"));
+        var current = For(("sub", Subject.ToString()), ("name", "Ada"), ("roles", "other-role"), ("roles", "admin"));
 
         current.TryGet(out var account).ShouldBeTrue();
 
-        account.IsPlatformOperator.ShouldBeTrue();
+        account.IsAdmin.ShouldBeTrue();
     }
 
     [Theory]

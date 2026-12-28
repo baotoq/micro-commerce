@@ -8,33 +8,23 @@ public class ProductTests
     internal static readonly DateTimeOffset Now = new(2026, 11, 5, 9, 0, 0, TimeSpan.Zero);
     internal static readonly CategoryId Kitchen = CategoryId.New();
 
-    internal static VariantSpec Spec(long price = 120_000, int stock = 10, int weight = 400, params string[] values) =>
-        new(values, Money.From(price), stock, weight);
-
     internal static Product Simple(string name = "Ceramic coffee mug", string? description = "350 ml", int stock = 10) =>
-        Product.Create(ProductId.New(), MerchantId.New(), name, description, Kitchen, [], [Spec(stock: stock)], Now);
+        Product.Create(ProductId.New(), name, description, Kitchen, Money.From(120_000), stock, Now);
 
     [Fact]
-    public void A_new_product_is_a_draft_at_version_1_with_one_default_variant()
+    public void A_new_product_is_a_draft_at_version_1_without_images()
     {
-        var merchant = MerchantId.New();
+        var product = Product.Create(ProductId.New(), "  Ceramic coffee mug ", "350 ml", Kitchen, Money.From(120_000), 10, Now);
 
-        var product = Product.Create(ProductId.New(), merchant, "  Ceramic coffee mug ", "350 ml", Kitchen, [], [Spec()], Now);
-
-        product.MerchantId.ShouldBe(merchant);
         product.Name.ShouldBe("Ceramic coffee mug");
         product.Description.ShouldBe("350 ml");
         product.CategoryId.ShouldBe(Kitchen);
         product.Status.ShouldBe(ProductStatus.Draft);
         product.Version.ShouldBe(1);
         product.CreatedAt.ShouldBe(Now);
-        product.Options.ShouldBeEmpty();
         product.Images.ShouldBeEmpty();
-        var variant = product.Variants.ShouldHaveSingleItem();
-        variant.OptionValues.ShouldBeEmpty();
-        variant.Price.ShouldBe(Money.From(120_000));
-        variant.Stock.ShouldBe(10);
-        variant.WeightGrams.ShouldBe(400);
+        product.Price.ShouldBe(Money.From(120_000));
+        product.Stock.ShouldBe(10);
     }
 
     [Fact]
@@ -57,24 +47,15 @@ public class ProductTests
     public void Sold_units_leave_stock_but_never_below_zero(int stock, int sold, int left)
     {
         var product = Simple(stock: stock);
-        product.Remove();
 
-        product.DeductStock(product.Variants.Single().Id, sold);
+        product.DeductStock(sold);
 
-        product.Variants.Single().Stock.ShouldBe(left);
-        product.Version.ShouldBe(3);
+        product.Stock.ShouldBe(left);
+        product.Version.ShouldBe(2);
     }
 
     [Fact]
-    public void Selling_a_variant_that_was_edited_away_changes_nothing()
-    {
-        var product = Simple();
-
-        product.DeductStock(VariantId.New(), 1);
-
-        (product.Variants.Single().Stock, product.Version).ShouldBe((10, 1));
-        Should.Throw<DomainRuleViolation>(() => product.DeductStock(product.Variants.Single().Id, 0));
-    }
+    public void Selling_nothing_is_refused() => Should.Throw<DomainRuleViolation>(() => Simple().DeductStock(0));
 
     [Fact]
     public void Publishing_twice_or_unpublishing_a_draft_changes_nothing()
@@ -91,24 +72,21 @@ public class ProductTests
     }
 
     [Fact]
-    public void Editing_keeps_the_status_and_the_default_variant_and_bumps_the_version()
+    public void Editing_keeps_the_status_and_bumps_the_version()
     {
         var product = Simple();
         product.Publish();
-        var variantId = product.Variants.Single().Id;
         var bedding = CategoryId.New();
 
-        product.Edit("Big mug", null, bedding, [], [Spec(price: 150_000, stock: 3)]);
+        product.Edit("Big mug", null, bedding, Money.From(150_000), 3);
 
         product.Name.ShouldBe("Big mug");
         product.Description.ShouldBeNull();
         product.CategoryId.ShouldBe(bedding);
         product.Status.ShouldBe(ProductStatus.Published);
         product.Version.ShouldBe(3);
-        var variant = product.Variants.ShouldHaveSingleItem();
-        variant.Id.ShouldBe(variantId);
-        variant.Price.ShouldBe(Money.From(150_000));
-        variant.Stock.ShouldBe(3);
+        product.Price.ShouldBe(Money.From(150_000));
+        product.Stock.ShouldBe(3);
     }
 
     [Theory]
@@ -134,13 +112,8 @@ public class ProductTests
         Should.Throw<DomainRuleViolation>(() => Simple(description: new string('d', 5001)));
 
     [Fact]
-    public void Negative_stock_and_non_positive_weight_are_refused()
-    {
-        Should.Throw<DomainRuleViolation>(() => Simple(stock: -1));
-        Should.Throw<DomainRuleViolation>(() =>
-            Product.Create(ProductId.New(), MerchantId.New(), "Mug", null, Kitchen, [], [Spec(weight: 0)], Now));
-    }
+    public void Negative_stock_is_refused() => Should.Throw<DomainRuleViolation>(() => Simple(stock: -1));
 
     [Fact]
-    public void Zero_stock_is_allowed() => Simple(stock: 0).Variants.Single().Stock.ShouldBe(0);
+    public void Zero_stock_is_allowed() => Simple(stock: 0).Stock.ShouldBe(0);
 }

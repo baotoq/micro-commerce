@@ -21,10 +21,10 @@ import (
 
 const preferences = "/api/notifications/email-preferences"
 
-func paid() map[string]any { return map[string]any{"checkoutId": uuid.New(), "total": 270000} }
+func paid() map[string]any { return map[string]any{"orderId": uuid.New(), "total": 270000} }
 
 func due() map[string]any {
-	return map[string]any{"checkoutId": uuid.New(), "total": 270000, "expiresAt": time.Now().Add(5 * time.Minute)}
+	return map[string]any{"orderId": uuid.New(), "total": 270000, "expiresAt": time.Now().Add(5 * time.Minute)}
 }
 
 // 019 US1 #1, US2 #1 and SC-003
@@ -33,7 +33,7 @@ func TestAnEventDeliveredManyTimesGivesOneNotificationAndOneEmail(t *testing.T) 
 	var deliveries sync.WaitGroup
 	for range 5 {
 		deliveries.Go(func() {
-			if got := deliver(t, "checkout-paid", buyer, "e1", event); got != "SUCCESS" {
+			if got := deliver(t, "order-paid", buyer, "e1", event); got != "SUCCESS" {
 				t.Errorf("the sidecar was told %q", got)
 			}
 		})
@@ -41,7 +41,7 @@ func TestAnEventDeliveredManyTimesGivesOneNotificationAndOneEmail(t *testing.T) 
 	deliveries.Wait()
 
 	n := only(t, buyer.token(t))
-	if n.Kind != "checkout-paid" || n.Title != "Payment received" || n.ReadAt != nil {
+	if n.Kind != "order-paid" || n.Title != "Payment received" || n.ReadAt != nil {
 		t.Errorf("got %+v", n)
 	}
 	emailed(t, n.ID)
@@ -60,22 +60,10 @@ func TestAnEventDeliveredManyTimesGivesOneNotificationAndOneEmail(t *testing.T) 
 	}
 }
 
-func TestAProductNameCannotChangeTheEmail(t *testing.T) {
-	merchant := newAccount(t)
-
-	deliver(t, "product-removed", merchant, "e1", map[string]any{"productId": uuid.New(), "productName": "<b>Mug</b>\r\nBcc: x@y.test"})
-
-	emailed(t, only(t, merchant.token(t)).ID)
-	got := inbox(t, merchant)
-	if len(got) != 1 || len(got[0].Bcc) != 0 || !strings.Contains(got[0].HTML, "&lt;b&gt;Mug") {
-		t.Errorf("got %+v", got)
-	}
-}
-
 func TestAnEventOfAKindWithoutEmailIsNotEmailed(t *testing.T) {
 	buyer := newAccount(t)
 
-	deliver(t, "checkout-expired", buyer, "e1", paid())
+	deliver(t, "order-cancelled", buyer, "e1", paid())
 
 	n := only(t, buyer.token(t))
 	var missing *serviceerror.NotFound
@@ -98,7 +86,7 @@ func TestOnlyAVerifiedAddressOfAnEnabledAccountIsEmailed(t *testing.T) {
 
 func wantNoEmail(t *testing.T, a account) {
 	t.Helper()
-	deliver(t, "checkout-paid", a, "e1", paid())
+	deliver(t, "order-paid", a, "e1", paid())
 	var id uuid.UUID
 	if err := db.QueryRow(t.Context(), `SELECT id FROM notifications.notifications WHERE account_id = $1`, a.id).Scan(&id); err != nil {
 		t.Fatal(err)
@@ -113,9 +101,9 @@ func wantNoEmail(t *testing.T, a account) {
 func TestAnEmailThatIsTurnedOffIsNotSentButTheNotificationAppears(t *testing.T) {
 	buyer := newAccount(t)
 	token := buyer.token(t)
-	call(t, http.MethodPut, preferences+"/checkout-payment-due", token, `{"email":false}`).want(t, http.StatusOK)
+	call(t, http.MethodPut, preferences+"/order-payment-due", token, `{"email":false}`).want(t, http.StatusOK)
 
-	deliver(t, "checkout-payment-due", buyer, "e1", due())
+	deliver(t, "order-payment-due", buyer, "e1", due())
 
 	emailed(t, only(t, token).ID)
 	if got := inbox(t, buyer); len(got) != 0 {
@@ -131,7 +119,7 @@ func TestAnEmailSurvivesAnOutageOfTheEmailServiceAndARestart(t *testing.T) {
 	smtp.shut.Store(true)
 	defer smtp.shut.Store(false)
 
-	deliver(t, "checkout-paid", buyer, "e1", paid())
+	deliver(t, "order-paid", buyer, "e1", paid())
 	n := only(t, token)
 	eventually(t, "the email service is tried", func() bool { return smtp.refused.Load() > before })
 	if err := app.stop(); err != nil {
@@ -159,21 +147,21 @@ func TestAReminderThatComesTooLateIsNotTold(t *testing.T) {
 	late := due()
 	late["expiresAt"] = time.Now().Add(-time.Second)
 
-	if got := deliver(t, "checkout-payment-due", buyer, "late", late); got != "SUCCESS" {
+	if got := deliver(t, "order-payment-due", buyer, "late", late); got != "SUCCESS" {
 		t.Errorf("the sidecar was told %q", got)
 	}
 	reminder := due()
-	deliver(t, "checkout-paid", buyer, "paid", map[string]any{"checkoutId": reminder["checkoutId"], "total": 1})
-	deliver(t, "checkout-payment-due", buyer, "due", reminder)
+	deliver(t, "order-paid", buyer, "paid", map[string]any{"orderId": reminder["orderId"], "total": 1})
+	deliver(t, "order-payment-due", buyer, "due", reminder)
 
-	if n := only(t, buyer.token(t)); n.Kind != "checkout-paid" {
+	if n := only(t, buyer.token(t)); n.Kind != "order-paid" {
 		t.Errorf("got %+v", n)
 	}
 }
 
 func TestAnEventThatWillNeverWorkIsDropped(t *testing.T) {
 	for _, body := range []string{"", "nonsense", `{}`, `{"data":{}}`} {
-		if got := deliverRaw(t, "checkout-paid", body); got != "DROP" {
+		if got := deliverRaw(t, "order-paid", body); got != "DROP" {
 			t.Errorf("%q: the sidecar was told %q", body, got)
 		}
 	}
@@ -187,7 +175,7 @@ func TestTheSidecarSubscribesToEveryKind(t *testing.T) {
 	if err := json.Unmarshal(do(t, r).want(t, http.StatusOK).body, &got); err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != len(biz.Rules) || got[0] != (subscription{"pubsub", "checkout-payment-due", "/dapr/events/checkout-payment-due"}) {
+	if len(got) != len(biz.Rules) || got[0] != (subscription{"pubsub", "order-payment-due", "/dapr/events/order-payment-due"}) {
 		t.Errorf("got %+v", got)
 	}
 }
@@ -200,9 +188,9 @@ func TestEveryOperationNeedsAValidToken(t *testing.T) {
 	forged := buyer[:strings.LastIndex(buyer, ".")+1] + "c2lnbmF0dXJl"
 	for _, route := range []string{
 		"GET /api/notifications", "GET /api/notifications/live", "POST /api/notifications/read", "POST /api/notifications/" + uuid.NewString() + "/read",
-		"GET " + preferences, "PUT " + preferences + "/checkout-payment-due",
+		"GET " + preferences, "PUT " + preferences + "/order-payment-due",
 		// An Account's token isn't the sidecar's.
-		"GET /dapr/subscribe", "POST /dapr/events/checkout-paid",
+		"GET /dapr/subscribe", "POST /dapr/events/order-paid",
 	} {
 		t.Run(route, func(t *testing.T) {
 			method, path, _ := strings.Cut(route, " ")
@@ -224,7 +212,7 @@ func TestTheListIsPagedAndCountsTheUnread(t *testing.T) {
 		t.Errorf("an empty list isn't an array: %s", body)
 	}
 	for _, event := range []string{"e1", "e2", "e3"} {
-		deliver(t, "checkout-expired", buyer, event, paid())
+		deliver(t, "order-cancelled", buyer, event, paid())
 	}
 
 	if got := list(t, token, "?page=2&pageSize=2"); got.TotalCount != 3 || got.UnreadCount != 3 || len(got.Items) != 1 || got.Page != 2 || got.PageSize != 2 {
@@ -243,7 +231,7 @@ func TestAnAccountMarksOnlyItsOwnAsRead(t *testing.T) {
 	alice, bob := newAccount(t), newAccount(t)
 	aliceToken, bobToken := alice.token(t), bob.token(t)
 	for _, a := range []account{alice, bob} {
-		deliver(t, "checkout-expired", a, "e1", paid())
+		deliver(t, "order-cancelled", a, "e1", paid())
 	}
 	path := "/api/notifications/" + only(t, aliceToken).ID + "/read"
 
@@ -263,11 +251,11 @@ func TestAnAccountMarksOnlyItsOwnAsRead(t *testing.T) {
 func TestOnlyOptionalEmailsCanBeTurnedOff(t *testing.T) {
 	token := newAccount(t).token(t)
 	const off = `{"email":false}`
-	call(t, http.MethodPut, preferences+"/checkout-paid", token, off).want(t, http.StatusUnprocessableEntity)
-	call(t, http.MethodPut, preferences+"/checkout-expired", token, off).want(t, http.StatusNotFound)
+	call(t, http.MethodPut, preferences+"/order-paid", token, off).want(t, http.StatusUnprocessableEntity)
+	call(t, http.MethodPut, preferences+"/order-cancelled", token, off).want(t, http.StatusNotFound)
 	call(t, http.MethodPut, preferences+"/nonsense", token, off).want(t, http.StatusNotFound)
-	call(t, http.MethodPut, preferences+"/checkout-payment-due", token, `{}`).want(t, http.StatusBadRequest)
-	call(t, http.MethodPut, preferences+"/checkout-payment-due", token, off).want(t, http.StatusOK)
+	call(t, http.MethodPut, preferences+"/order-payment-due", token, `{}`).want(t, http.StatusBadRequest)
+	call(t, http.MethodPut, preferences+"/order-payment-due", token, off).want(t, http.StatusOK)
 
 	var got struct {
 		Preferences []struct {
@@ -282,7 +270,7 @@ func TestOnlyOptionalEmailsCanBeTurnedOff(t *testing.T) {
 		t.Errorf("got %d kinds, want the 4 that are emailed", len(got.Preferences))
 	}
 	for _, p := range got.Preferences {
-		if optional := p.Kind == "checkout-payment-due"; p.Optional != optional || p.Email == optional || p.Label == "" {
+		if optional := p.Kind == "order-payment-due" || p.Kind == "order-delivered"; p.Optional != optional || p.Email != (p.Kind != "order-payment-due") || p.Label == "" {
 			t.Errorf("got %+v", p)
 		}
 	}
@@ -290,7 +278,7 @@ func TestOnlyOptionalEmailsCanBeTurnedOff(t *testing.T) {
 
 func TestATooLargeBodyIsRefused(t *testing.T) {
 	body := `{"email":false,"x":"` + strings.Repeat("x", 1<<20) + `"}`
-	call(t, http.MethodPut, preferences+"/checkout-payment-due", newAccount(t).token(t), body).want(t, http.StatusBadRequest)
+	call(t, http.MethodPut, preferences+"/order-payment-due", newAccount(t).token(t), body).want(t, http.StatusBadRequest)
 }
 
 // openStream returns a value each time the live stream says that something changed; the channel closes when it ends.
@@ -338,9 +326,9 @@ func TestTheStreamSaysWhenTheAccountsOwnNotificationsChange(t *testing.T) {
 	changes := openStream(t, app, alice.token(t))
 	next(t, changes) // At once, because something may have changed before.
 
-	deliver(t, "checkout-expired", alice, "e1", paid())
+	deliver(t, "order-cancelled", alice, "e1", paid())
 	next(t, changes)
-	deliver(t, "checkout-expired", bob, "e1", paid())
+	deliver(t, "order-cancelled", bob, "e1", paid())
 	select {
 	case <-changes:
 		t.Error("Alice heard of Bob's")
@@ -392,7 +380,7 @@ func TestWithoutADatabaseTheServiceIsAliveButNotHealthy(t *testing.T) {
 func TestTheDailyCleanupDeletesNotificationsAfter90Days(t *testing.T) {
 	buyer := newAccount(t)
 	for event, age := range map[string]int{"old": 91, "kept": 89} {
-		deliver(t, "checkout-expired", buyer, event, paid())
+		deliver(t, "order-cancelled", buyer, event, paid())
 		if _, err := db.Exec(t.Context(), `UPDATE notifications.notifications SET created_at = now() - make_interval(days => $3) WHERE account_id = $1 AND event_id = $2`,
 			buyer.id, event, age); err != nil {
 			t.Fatal(err)

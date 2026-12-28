@@ -5,8 +5,8 @@ namespace MicroCommerce.ApiService.Features.Catalog.Data;
 
 /// <summary>
 /// Development only: seeds a starter Category tree when there are no Categories yet, so the
-/// Marketplace can be demonstrated without setup (FR-033). <c>DatabaseMigrator</c> runs it before it
-/// reports the database ready, so nothing races it (research R2, R4).
+/// shop can be demonstrated without setup. <c>DatabaseMigrator</c> runs it before it
+/// reports the database ready, so nothing races it.
 /// </summary>
 public static class CatalogSeeder
 {

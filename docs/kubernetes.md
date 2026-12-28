@@ -1,6 +1,6 @@
 # Run on Kubernetes
 
-The Marketplace on a local [kind](https://kind.sigs.k8s.io/) cluster. What is deployed is in [deploy/k8s](../deploy/k8s).
+The shop on a local [kind](https://kind.sigs.k8s.io/) cluster. What is deployed is in [deploy/k8s](../deploy/k8s).
 
 ## Prerequisites
 
@@ -15,10 +15,10 @@ package on GitHub, choose **Package settings › Change visibility › Public**,
 cd deploy/terraform
 terraform init
 terraform apply
-terraform output account_passwords      # buyer, merchant and operator
+terraform output account_passwords      # buyer and admin
 ```
 
-Open the Marketplace at <http://localhost:5173> and Argo CD at <http://localhost:8081>. Sign in to Argo CD as `admin`; the
+Open the shop at <http://localhost:5173> and Argo CD at <http://localhost:8081>. Sign in to Argo CD as `admin`; the
 `argocd_password_command` output prints the password.
 
 ## Let new versions deploy themselves
@@ -105,7 +105,7 @@ An API pod may restart once while Temporal starts. The passwords are generated f
 kubectl -n marketplace get secret keycloak-secrets -o go-template='{{range $k, $v := .data}}{{$k}}: {{$v | base64decode}}{{"\n"}}{{end}}'
 ```
 
-Switching an existing cluster either way removes the Marketplace and its data.
+Switching an existing cluster either way removes the shop and its data.
 
 ## Remove everything
 

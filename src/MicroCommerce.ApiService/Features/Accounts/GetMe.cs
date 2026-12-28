@@ -3,15 +3,10 @@ using MicroCommerce.ApiService.Infrastructure.Mapping;
 
 namespace MicroCommerce.ApiService.Features.Accounts;
 
-/// <summary>The Merchant an Account owns, as <c>/api/me</c> reports it (FR-006).</summary>
-public sealed record MerchantSummary(Guid MerchantId, string ShopName);
+public sealed record MeResponse(Guid AccountId, string DisplayName, string? Email, bool IsAdmin);
 
-/// <summary>The signed-in Account. <see cref="Merchant"/> is null when it owns none (additive in 002).</summary>
-public sealed record MeResponse(Guid AccountId, string DisplayName, string? Email, bool IsPlatformOperator, MerchantSummary? Merchant = null);
-
-/// <summary>Returns the signed-in Account, read from the token (FR-008), and the Merchant it owns.</summary>
-public sealed class GetMeEndpoint(ICurrentAccount currentAccount, IMerchantDirectory merchants)
-    : EndpointWithoutRequest<MeResponse>
+/// <summary>Returns the signed-in Account, read from the token.</summary>
+public sealed class GetMeEndpoint(ICurrentAccount currentAccount) : EndpointWithoutRequest<MeResponse>
 {
     public override void Configure()
     {
@@ -32,9 +27,6 @@ public sealed class GetMeEndpoint(ICurrentAccount currentAccount, IMerchantDirec
             return;
         }
 
-        var merchant = await merchants.FindByAccountAsync(account.Id, ct);
-        await Send.OkAsync(
-            account.ToResponse(merchant is null ? null : new MerchantSummary(merchant.Id.Value, merchant.ShopName)),
-            ct);
+        await Send.OkAsync(account.ToResponse(), ct);
     }
 }

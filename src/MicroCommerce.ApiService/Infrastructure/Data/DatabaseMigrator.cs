@@ -1,4 +1,3 @@
-using MicroCommerce.ApiService.Features.Accounts.Data;
 using MicroCommerce.ApiService.Features.Buying.Data;
 using MicroCommerce.ApiService.Features.Catalog.Data;
 using Microsoft.EntityFrameworkCore;
@@ -17,10 +16,10 @@ public sealed class DatabaseMigrationStatus
 }
 
 /// <summary>
-/// Development and the local cluster only: applies every context's migrations, then seeds the starter Category tree, in the background and keeps retrying while the database is
-/// unreachable, so the API stays up and reports unhealthy instead of exiting (spec edge case, FR-004).
+/// Development and the local cluster only: applies every context's migrations, then seeds the starter Category tree, in the
+/// background and keeps retrying while the database is unreachable, so the API stays up and reports unhealthy instead of exiting.
 /// Several copies can run it at once: EF Core locks the migrations, and a copy that loses the race to seed
-/// hits the Category name index, retries and finds the tree there (031 research R5).
+/// hits the Category name index, retries and finds the tree there.
 /// </summary>
 public sealed class DatabaseMigrator(
     IServiceScopeFactory scopes,
@@ -37,12 +36,11 @@ public sealed class DatabaseMigrator(
             {
                 await using var scope = scopes.CreateAsyncScope();
                 var services = scope.ServiceProvider;
-                await services.GetRequiredService<AccountsDbContext>().Database.MigrateAsync(stoppingToken);
                 await services.GetRequiredService<BuyingDbContext>().Database.MigrateAsync(stoppingToken);
                 var catalog = services.GetRequiredService<CatalogDbContext>();
                 await catalog.Database.MigrateAsync(stoppingToken);
 
-                // Seeded before MarkApplied, so nothing that waits for it can race the seed (002 research R4).
+                // Seeded before MarkApplied, so nothing that waits for it can race the seed.
                 await CatalogSeeder.SeedAsync(catalog, stoppingToken);
                 status.MarkApplied();
                 logger.LogInformation("Database migrations applied");

@@ -5,13 +5,13 @@ namespace MicroCommerce.E2ETests;
 /// never share cookies or storage (FR-014). Tracing starts only after sign-in, never while the
 /// Keycloak password is typed, because a trace records every <c>fill</c> value (research R6).
 /// </summary>
-public abstract class BrowserTest(MarketplaceFixture fixture) : IAsyncLifetime
+public abstract class BrowserTest(ShopFixture fixture) : IAsyncLifetime
 {
     private const float DefaultTimeout = 10_000;
 
     private readonly List<TracedPage> _pages = [];
 
-    protected MarketplaceFixture Fixture { get; } = fixture;
+    protected ShopFixture Fixture { get; } = fixture;
 
     protected TestAccounts Accounts => Fixture.Accounts;
 
@@ -131,8 +131,8 @@ public abstract class BrowserTest(MarketplaceFixture fixture) : IAsyncLifetime
         var name = $"{test.TestClass!.TestClassSimpleName}.{test.TestMethod!.MethodName}{(page == Main ? "" : $".{page.Label}")}";
         try
         {
-            Directory.CreateDirectory(MarketplaceFixture.EvidenceDirectory);
-            var screenshot = Path.Combine(MarketplaceFixture.EvidenceDirectory, $"{name}.png");
+            Directory.CreateDirectory(ShopFixture.EvidenceDirectory);
+            var screenshot = Path.Combine(ShopFixture.EvidenceDirectory, $"{name}.png");
             await page.Page.ScreenshotAsync(new() { Path = screenshot, FullPage = true });
             test.TestOutputHelper?.WriteLine($"Screenshot: {screenshot}");
         }
@@ -149,7 +149,7 @@ public abstract class BrowserTest(MarketplaceFixture fixture) : IAsyncLifetime
         {
             await page.Context.Tracing.StopAsync(new() { Path = unredacted });
             TraceRedactor.Redact(unredacted);
-            var trace = Path.Combine(MarketplaceFixture.EvidenceDirectory, $"{name}.zip");
+            var trace = Path.Combine(ShopFixture.EvidenceDirectory, $"{name}.zip");
             File.Move(unredacted, trace, overwrite: true);
             test.TestOutputHelper?.WriteLine($"Trace: npx playwright show-trace {trace}");
         }

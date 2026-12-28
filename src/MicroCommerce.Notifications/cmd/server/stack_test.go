@@ -40,7 +40,7 @@ const (
 	keycloakImage = "quay.io/keycloak/keycloak:26.8"
 	mailpitImage  = "axllent/mailpit:v1.35.1"
 
-	// The realm that the Marketplace runs with, so a client that lacks a permission there fails here.
+	// The realm that the shop runs with, so a client that lacks a permission there fails here.
 	realmFile = "../../../../deploy/k8s/infra/keycloak/realms/micro-commerce-realm.json"
 
 	sidecarToken = "sidecar"
@@ -104,7 +104,7 @@ func runWithStack(m *testing.M) (code int, err error) {
 			testcontainers.WithExposedPorts("8080/tcp"),
 			testcontainers.WithEnv(map[string]string{
 				"KC_BOOTSTRAP_ADMIN_USERNAME": "admin", "KC_BOOTSTRAP_ADMIN_PASSWORD": secret, "MC_NOTIFICATIONS_CLIENT_SECRET": secret,
-				"MC_BUYER_PASSWORD": secret, "MC_OPERATOR_PASSWORD": secret, "MC_MERCHANT_PASSWORD": secret,
+				"MC_BUYER_PASSWORD": secret, "MC_ADMIN_PASSWORD": secret,
 			}),
 			testcontainers.WithFiles(testcontainers.ContainerFile{
 				HostFilePath: realmFile, ContainerFilePath: "/opt/keycloak/data/import/micro-commerce-realm.json", FileMode: 0o644,

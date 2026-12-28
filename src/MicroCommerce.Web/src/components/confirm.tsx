@@ -18,6 +18,7 @@ export function ConfirmButton({
   title,
   description,
   action,
+  actionVariant = 'destructive',
   onConfirm,
 }: {
   trigger: ReactElement
@@ -25,6 +26,7 @@ export function ConfirmButton({
   title: string
   description: string
   action: string
+  actionVariant?: 'default' | 'destructive'
   onConfirm: () => void
 }) {
   return (
@@ -37,7 +39,7 @@ export function ConfirmButton({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogCancel render={<Button variant="destructive" />} onClick={onConfirm}>
+          <AlertDialogCancel render={<Button variant={actionVariant} />} onClick={onConfirm}>
             {action}
           </AlertDialogCancel>
         </AlertDialogFooter>

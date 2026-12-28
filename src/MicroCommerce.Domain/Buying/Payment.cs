@@ -19,8 +19,8 @@ public readonly partial struct RefundId
 }
 
 /// <summary>
-/// One try at collecting a Checkout's Payment. It keeps what the provider says it received, whether or not
-/// that counted, so every amount can be traced (009 FR-010).
+/// One try at collecting a Order's Payment. It keeps what the provider says it received, whether or not
+/// that counted, so every amount can be traced (043).
 /// </summary>
 public sealed class PaymentAttempt
 {
@@ -52,7 +52,7 @@ public enum PaymentAttemptStatus
     Abandoned,
 }
 
-/// <summary>Money a Payment Attempt brought in that the Marketplace can't keep, returned in full.</summary>
+/// <summary>Money a Payment Attempt brought in that the shop can't keep, returned in full.</summary>
 public sealed class Refund
 {
     internal Refund(RefundId id, PaymentAttemptId attemptId, Money amount, RefundCause cause, DateTimeOffset requestedAt)
@@ -80,12 +80,12 @@ public sealed class Refund
 
 public enum RefundCause
 {
-    /// <summary>The money arrived after the payment window.</summary>
-    CheckoutExpired,
+    /// <summary>The money arrived after the payment window, when the Order was Cancelled.</summary>
+    OrderCancelled,
 
-    /// <summary>Another Payment Attempt had already paid the Checkout.</summary>
+    /// <summary>Another Payment Attempt had already paid the Order.</summary>
     AlreadyPaid,
 
-    /// <summary>The provider received another amount than the Checkout's total.</summary>
+    /// <summary>The provider received another amount than the Order's total.</summary>
     WrongAmount,
 }

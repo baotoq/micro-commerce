@@ -6,17 +6,17 @@ using MicroCommerce.Domain.Catalog;
 
 namespace MicroCommerce.FunctionalTests;
 
-/// <summary>When the payment provider should be unavailable. Each fault names a Checkout or an attempt, because tests share the app.</summary>
+/// <summary>When the payment provider should be unavailable. Each fault names an Order or an attempt, because tests share the app.</summary>
 public sealed class PaymentFaults
 {
-    private readonly ConcurrentDictionary<Guid, byte> _checkouts = new();
+    private readonly ConcurrentDictionary<Guid, byte> _orders = new();
     private readonly ConcurrentDictionary<Guid, int> _refunds = new();
 
-    public void FailNextStart(Guid checkoutId) => _checkouts[checkoutId] = 0;
+    public void FailNextStart(Guid orderId) => _orders[orderId] = 0;
 
     public void FailRefunds(Guid attemptId, int times) => _refunds[attemptId] = times;
 
-    public bool TryConsumeStart(string returnPath) => _checkouts.TryRemove(Guid.Parse(returnPath.Split('/')[^1]), out _);
+    public bool TryConsumeStart(string returnPath) => _orders.TryRemove(Guid.Parse(returnPath.Split('/')[^1]), out _);
 
     public bool TryConsumeRefund(Guid attemptId) =>
         _refunds.TryGetValue(attemptId, out var left) && left > 0 && _refunds.TryUpdate(attemptId, left - 1, left);

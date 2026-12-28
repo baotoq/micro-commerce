@@ -4,7 +4,7 @@ using MicroCommerce.Domain.SharedKernel;
 namespace MicroCommerce.Domain.Buying;
 
 /// <summary>
-/// An Account's working list of Variants it may buy; one per Account, so the Account's ID is its key.
+/// An Account's working list of Products it may buy; one per Account, so the Account's ID is its key.
 /// It holds no stock and no price. Every change bumps <see cref="Version"/>, the concurrency token.
 /// </summary>
 public sealed class Cart : AggregateRoot<AccountId>
@@ -25,49 +25,49 @@ public sealed class Cart : AggregateRoot<AccountId>
 
     public static Cart For(AccountId accountId) => new() { Id = accountId };
 
-    /// <summary>Adds a Variant, or adds to its quantity when the Cart already has it.</summary>
-    public void Add(VariantId variantId, int quantity)
+    /// <summary>Adds a Product, or adds to its quantity when the Cart already has it.</summary>
+    public void Add(ProductId productId, int quantity)
     {
-        if (Find(variantId) is { } line)
+        if (Find(productId) is { } line)
         {
             line.Quantity = Checked(line.Quantity + quantity);
         }
         else
         {
-            if (_lines.Count >= MaxLines) throw new DomainRuleViolation($"A Cart can hold at most {MaxLines} different Variants");
+            if (_lines.Count >= MaxLines) throw new DomainRuleViolation($"A Cart can hold at most {MaxLines} different Products");
             var position = _lines.Count == 0 ? 0 : _lines.Max(l => l.Position) + 1;
-            _lines.Add(new CartLine(variantId, Checked(quantity), position));
+            _lines.Add(new CartLine(productId, Checked(quantity), position));
         }
 
         Version++;
     }
 
-    /// <summary>Returns false when the Cart doesn't have the Variant.</summary>
-    public bool SetQuantity(VariantId variantId, int quantity)
+    /// <summary>Returns false when the Cart doesn't have the Product.</summary>
+    public bool SetQuantity(ProductId productId, int quantity)
     {
-        if (Find(variantId) is not { } line) return false;
+        if (Find(productId) is not { } line) return false;
         line.Quantity = Checked(quantity);
         Version++;
         return true;
     }
 
-    /// <summary>Returns false when the Cart doesn't have the Variant.</summary>
-    public bool Remove(VariantId variantId)
+    /// <summary>Returns false when the Cart doesn't have the Product.</summary>
+    public bool Remove(ProductId productId)
     {
-        if (Find(variantId) is not { } line) return false;
+        if (Find(productId) is not { } line) return false;
         _lines.Remove(line);
         Version++;
         return true;
     }
 
-    /// <summary>A placed Checkout empties the Cart.</summary>
+    /// <summary>A placed Order empties the Cart.</summary>
     public void Empty()
     {
         _lines.Clear();
         Version++;
     }
 
-    private CartLine? Find(VariantId variantId) => _lines.Find(l => l.VariantId == variantId);
+    private CartLine? Find(ProductId productId) => _lines.Find(l => l.ProductId == productId);
 
     private static int Checked(int quantity) =>
         quantity is >= 1 and <= MaxQuantity
@@ -75,17 +75,17 @@ public sealed class Cart : AggregateRoot<AccountId>
             : throw new DomainRuleViolation($"A Cart line's quantity must be 1 to {MaxQuantity}");
 }
 
-/// <summary>One Variant in a Cart with the quantity wanted.</summary>
+/// <summary>One Product in a Cart with the quantity wanted.</summary>
 public sealed class CartLine
 {
-    internal CartLine(VariantId variantId, int quantity, int position)
+    internal CartLine(ProductId productId, int quantity, int position)
     {
-        VariantId = variantId;
+        ProductId = productId;
         Quantity = quantity;
         Position = position;
     }
 
-    public VariantId VariantId { get; private init; }
+    public ProductId ProductId { get; private init; }
 
     public int Quantity { get; internal set; }
 

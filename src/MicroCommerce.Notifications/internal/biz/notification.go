@@ -22,7 +22,7 @@ var (
 	ErrNotOptional = errors.New(422, "NOT_OPTIONAL", "Emails of this kind can't be turned off.")
 )
 
-var created, _ = otel.Meter("MicroCommerce.Notifications").Int64Counter("marketplace.notifications",
+var created, _ = otel.Meter("MicroCommerce.Notifications").Int64Counter("shop.notifications",
 	metric.WithUnit("{notification}"), metric.WithDescription("Notifications that were created."))
 
 // Notification is one message to one Account, as it is saved.

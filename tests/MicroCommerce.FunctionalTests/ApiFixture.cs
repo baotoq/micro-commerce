@@ -59,7 +59,7 @@ public class ApiFixture : AppFixture<Program>
     /// <summary>The app's counters, once its MeterProvider is flushed; shared like the app.</summary>
     public CapturedCounters Counters => SharedCounters;
 
-    /// <summary>Makes the payment provider unavailable for a chosen Checkout or attempt; shared like the app.</summary>
+    /// <summary>Makes the payment provider unavailable for a chosen Order or attempt; shared like the app.</summary>
     public PaymentFaults PaymentFaults => SharedPaymentFaults;
 
     protected override async ValueTask PreSetupAsync()

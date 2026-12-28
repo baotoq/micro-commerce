@@ -19,7 +19,7 @@ const simulatedPaymentQuery = (id: string) =>
 
 /**
  * The page of the simulated payment provider, which exists in development and tests only (009 FR-013). It stands
- * in for another company's website, so it knows nothing about the Checkout but the amount and the way back.
+ * in for another company's website, so it knows nothing about the Order but the amount and the way back.
  */
 export function SimulatedProvider() {
   const id = useParams().id!
@@ -53,7 +53,7 @@ export function SimulatedProvider() {
           <>
             {decide.error && <ErrorAlert>{errorMessage(decide.error)}</ErrorAlert>}
             <FieldSet>
-              <FieldLegend variant="label">How the result reaches the Marketplace</FieldLegend>
+              <FieldLegend variant="label">How the result reaches the shop</FieldLegend>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Delay in seconds" field="delaySeconds" errors={errors}>
                   <Input type="number" min={0} max={3600} value={delaySeconds} onChange={(e) => setDelaySeconds(e.target.valueAsNumber || 0)} />

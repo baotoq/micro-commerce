@@ -8,20 +8,20 @@ import { errorMessage } from '../lib/forms'
 import { leaveTo } from '../lib/leave'
 import { formatPrice } from '../lib/price'
 import { useSession } from '../session'
-import { checkoutQuery } from './queries'
-import type { Checkout, RefundCause } from './types'
+import { orderQuery } from './queries'
+import type { Order, RefundCause } from './types'
 
 /** Sends the Buyer to the payment provider, and says how the last Payment Attempt went (009). */
-export function Pay({ checkout }: { checkout: Checkout }) {
+export function Pay({ order }: Readonly<{ order: Order }>) {
   const { token } = useSession()
   const queryClient = useQueryClient()
   const start = useMutation({
-    mutationFn: () => sendJson<{ redirectUrl: string }>(`/api/checkouts/${checkout.id}/payment-attempts`, { token }),
+    mutationFn: () => sendJson<{ redirectUrl: string }>(`/api/orders/${order.id}/payment-attempts`, { token }),
     onSuccess: ({ redirectUrl }) => leaveTo(redirectUrl),
-    // It may be Paid or Expired by now.
-    onError: () => queryClient.invalidateQueries({ queryKey: checkoutQuery(checkout.id, token).queryKey }),
+    // It may be Paid or Cancelled by now.
+    onError: () => queryClient.invalidateQueries({ queryKey: orderQuery(order.id, token).queryKey }),
   })
-  const last = checkout.attempts.at(-1)?.status
+  const last = order.attempts.at(-1)?.status
   const waiting = last === 'InProgress'
 
   return (
@@ -36,20 +36,20 @@ export function Pay({ checkout }: { checkout: Checkout }) {
       )}
       {/* Stays disabled after a success: the browser is on its way to the provider. */}
       <Button size="lg" variant={waiting ? 'outline' : 'default'} disabled={start.isPending || start.isSuccess} onClick={() => start.mutate()}>
-        <CreditCardIcon /> {waiting ? 'Start the payment again' : `Pay ${formatPrice(checkout.total)}`}
+        <CreditCardIcon /> {waiting ? 'Start the payment again' : `Pay ${formatPrice(order.total)}`}
       </Button>
     </div>
   )
 }
 
 export const refundCauses: Record<RefundCause, string> = {
-  CheckoutExpired: 'The payment arrived after the payment window had closed.',
-  AlreadyPaid: 'The Checkout was already Paid by another payment.',
+  OrderCancelled: 'The payment arrived after the Order was cancelled.',
+  AlreadyPaid: 'The Order was already Paid by another payment.',
   WrongAmount: "The payment wasn't for the exact total.",
 }
 
 /** Money on its way back to the Buyer, or already there. */
-export function Refunds({ refunds }: { refunds: Checkout['refunds'] }) {
+export function Refunds({ refunds }: Readonly<{ refunds: Order['refunds'] }>) {
   if (refunds.length === 0) return null
   return (
     <Card>

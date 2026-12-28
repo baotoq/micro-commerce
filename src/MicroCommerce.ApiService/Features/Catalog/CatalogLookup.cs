@@ -1,89 +1,68 @@
-using MicroCommerce.ApiService.Features.Accounts;
 using MicroCommerce.ApiService.Features.Catalog.Data;
-using MicroCommerce.ApiService.Features.Catalog.Marketplace;
+using MicroCommerce.ApiService.Features.Catalog.Storefront;
 using MicroCommerce.Domain.Catalog;
-using MicroCommerce.Domain.SharedKernel;
 using Microsoft.EntityFrameworkCore;
 
 namespace MicroCommerce.ApiService.Features.Catalog;
 
-/// <summary>A Variant that Buyers can see now, with what a Cart line needs.</summary>
-public sealed record VariantOffer(
-    VariantId VariantId,
-    ProductId ProductId,
-    string ProductName,
-    IReadOnlyList<string> OptionValues,
-    MerchantId MerchantId,
-    string ShopName,
-    Money UnitPrice,
-    int Availability,
-    string? CoverImageUrl);
+/// <summary>A Product that Buyers can see now, with what a Cart line needs.</summary>
+public sealed record ProductOffer(ProductId ProductId, string ProductName, Money UnitPrice, int Availability, string? CoverImageUrl);
 
-/// <summary>
-/// The contract Catalog publishes so that Buying reads Variants without touching Catalog data
-/// (Principle II, 008 plan R1).
-/// </summary>
+/// <summary>The contract Catalog publishes so that Buying reads Products without touching Catalog data (Principle II).</summary>
 public interface ICatalogLookup
 {
-    /// <summary>The offers by Variant. One that Buyers can't see, or that no longer exists, is absent.</summary>
-    Task<IReadOnlyDictionary<VariantId, VariantOffer>> GetOffersAsync(IReadOnlyCollection<VariantId> variantIds, CancellationToken ct);
+    /// <summary>The offers by Product. One that Buyers can't see, or that doesn't exist, is absent.</summary>
+    Task<IReadOnlyDictionary<ProductId, ProductOffer>> GetOffersAsync(IReadOnlyCollection<ProductId> productIds, CancellationToken ct);
 }
 
-public sealed class CatalogLookup(CatalogDbContext db, IMerchantDirectory merchants, TimeProvider timeProvider) : ICatalogLookup
+public sealed class CatalogLookup(CatalogDbContext db, TimeProvider timeProvider) : ICatalogLookup
 {
-    public async Task<IReadOnlyDictionary<VariantId, VariantOffer>> GetOffersAsync(IReadOnlyCollection<VariantId> variantIds, CancellationToken ct)
+    public async Task<IReadOnlyDictionary<ProductId, ProductOffer>> GetOffersAsync(IReadOnlyCollection<ProductId> productIds, CancellationToken ct)
     {
-        if (variantIds.Count == 0) return new Dictionary<VariantId, VariantOffer>();
+        if (productIds.Count == 0) return new Dictionary<ProductId, ProductOffer>();
 
         var rows = await db.Products.AsNoTracking().VisibleToBuyers()
-            .SelectMany(p => p.Variants, (p, v) => new
+            .Where(p => productIds.Contains(p.Id))
+            .Select(p => new
             {
                 p.Id,
                 p.Name,
-                p.MerchantId,
-                VariantId = v.Id,
-                v.OptionValues,
-                v.Price,
-                v.Stock,
+                p.Price,
+                p.Stock,
                 Cover = p.Images.Where(i => i.Position == 0).Select(i => (ProductImageId?)i.Id).FirstOrDefault()
             })
-            .Where(x => variantIds.Contains(x.VariantId))
             .ToListAsync(ct);
-        var reserved = await db.ReservedAsync(rows.Select(r => r.VariantId).ToList(), timeProvider.GetUtcNow(), ct);
-        var shops = await merchants.GetShopsAsync(rows.Select(r => r.MerchantId).Distinct().ToList(), ct);
+        var reserved = await db.ReservedAsync(rows.Select(r => r.Id).ToList(), timeProvider.GetUtcNow(), ct);
 
-        return rows
-            .Where(r => shops.ContainsKey(r.MerchantId))
-            .ToDictionary(r => r.VariantId, r => new VariantOffer(
-                r.VariantId, r.Id, r.Name, r.OptionValues, r.MerchantId, shops[r.MerchantId].ShopName,
-                r.Price, Availability.Of(r.Stock, reserved.GetValueOrDefault(r.VariantId)),
-                r.Cover is { } cover ? MarketplaceUrls.Image(r.Id, cover) : null));
+        return rows.ToDictionary(r => r.Id, r => new ProductOffer(
+            r.Id, r.Name, r.Price, Availability.Of(r.Stock, reserved.GetValueOrDefault(r.Id)),
+            r.Cover is { } cover ? StorefrontUrls.Image(r.Id, cover) : null));
     }
 }
 
 internal static class ReservationQueries
 {
     /// <summary>
-    /// Locks the Variants until the transaction ends. In ID order, so those who share Variants queue
+    /// Locks the Products until the transaction ends. In ID order, so those who share Products queue
     /// instead of deadlocking.
     /// </summary>
-    public static async Task LockVariantsAsync(this CatalogDbContext db, IReadOnlyCollection<VariantId> variantIds, CancellationToken ct)
+    public static async Task LockProductsAsync(this CatalogDbContext db, IReadOnlyCollection<ProductId> productIds, CancellationToken ct)
     {
-        var ids = variantIds.Select(id => id.Value).ToArray();
-        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM catalog.variants WHERE id = ANY({ids}) ORDER BY id FOR UPDATE", ct);
+        var ids = productIds.Select(id => id.Value).ToArray();
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM catalog.products WHERE id = ANY({ids}) ORDER BY id FOR UPDATE", ct);
     }
 
-    public static Task<IReadOnlyDictionary<VariantId, int>> ReservedAsync(
-        this CatalogDbContext db, Product product, DateTimeOffset now, CancellationToken ct) =>
-        db.ReservedAsync(product.Variants.Select(v => v.Id).ToList(), now, ct);
+    /// <summary>How many units of one Product active Reservations hold.</summary>
+    public static Task<int> ReservedAsync(this CatalogDbContext db, ProductId productId, DateTimeOffset now, CancellationToken ct) =>
+        db.Reservations.AsNoTracking().Where(Reservation.ActiveAt(now)).Where(r => r.ProductId == productId).SumAsync(r => r.Quantity, ct);
 
-    /// <summary>How many units active Reservations hold, by Variant. A Variant with none is absent.</summary>
-    public static async Task<IReadOnlyDictionary<VariantId, int>> ReservedAsync(
-        this CatalogDbContext db, IReadOnlyCollection<VariantId> variantIds, DateTimeOffset now, CancellationToken ct) =>
+    /// <summary>How many units active Reservations hold, by Product. A Product with none is absent.</summary>
+    public static async Task<IReadOnlyDictionary<ProductId, int>> ReservedAsync(
+        this CatalogDbContext db, IReadOnlyCollection<ProductId> productIds, DateTimeOffset now, CancellationToken ct) =>
         await db.Reservations.AsNoTracking()
             .Where(Reservation.ActiveAt(now))
-            .Where(r => variantIds.Contains(r.VariantId))
-            .GroupBy(r => r.VariantId)
-            .Select(g => new { VariantId = g.Key, Quantity = g.Sum(r => r.Quantity) })
-            .ToDictionaryAsync(x => x.VariantId, x => x.Quantity, ct);
+            .Where(r => productIds.Contains(r.ProductId))
+            .GroupBy(r => r.ProductId)
+            .Select(g => new { ProductId = g.Key, Quantity = g.Sum(r => r.Quantity) })
+            .ToDictionaryAsync(x => x.ProductId, x => x.Quantity, ct);
 }

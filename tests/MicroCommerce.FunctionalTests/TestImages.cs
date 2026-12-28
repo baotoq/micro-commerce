@@ -28,13 +28,13 @@ public static class TestImages
         var file = new ByteArrayContent(bytes);
         file.Headers.ContentType = new MediaTypeHeaderValue(contentType);
         form.Add(file, "file", fileName);
-        return await client.PostAsync($"/api/merchant/products/{productId}/images", form, TestContext.Current.CancellationToken);
+        return await client.PostAsync($"/api/admin/products/{productId}/images", form, TestContext.Current.CancellationToken);
     }
 
-    public static async Task<MerchantProductDto> UploadOkAsync(this HttpClient client, Guid productId, byte[]? bytes = null)
+    public static async Task<AdminProductDto> UploadOkAsync(this HttpClient client, Guid productId, byte[]? bytes = null)
     {
         var response = await client.UploadAsync(productId, bytes ?? Png());
         response.StatusCode.ShouldBe(System.Net.HttpStatusCode.Created, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-        return (await response.Content.ReadFromJsonAsync<MerchantProductDto>(TestContext.Current.CancellationToken))!;
+        return (await response.Content.ReadFromJsonAsync<AdminProductDto>(TestContext.Current.CancellationToken))!;
     }
 }

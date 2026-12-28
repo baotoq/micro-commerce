@@ -5,45 +5,42 @@ using static MicroCommerce.E2ETests.CatalogArrange;
 
 namespace MicroCommerce.E2ETests;
 
-/// <summary>Arranges Carts and Checkouts through the published API, for tests about what happens next.</summary>
+/// <summary>Arranges Carts and Orders through the published API, for tests about what happens next.</summary>
 public static class BuyingArrange
 {
-    public sealed record PlacedCheckout(Guid Id, long Total);
+    public sealed record PlacedOrder(Guid Id, long Total);
 
     private sealed record Cart(long Total);
 
     public static async Task AddToCartAsync(
-        this MarketplaceFixture fixture, string token, CreatedProduct product, int quantity, CancellationToken ct, params string[] optionValues)
-    {
-        var variantId = await fixture.VariantIdAsync(product, ct, optionValues);
-        await fixture.SendAsync(HttpMethod.Post, "/api/cart/lines", token, new { variantId, quantity }, HttpStatusCode.OK, ct);
-    }
+        this ShopFixture fixture, string token, CreatedProduct product, int quantity, CancellationToken ct) =>
+        await fixture.SendAsync(HttpMethod.Post, "/api/cart/lines", token, new { productId = product.Id, quantity }, HttpStatusCode.OK, ct);
 
-    /// <summary>Places a Checkout of whatever the Account's Cart holds, at its current total.</summary>
-    public static async Task<PlacedCheckout> PlaceCheckoutAsync(this MarketplaceFixture fixture, string token, CancellationToken ct)
+    /// <summary>Places an Order of whatever the Account's Cart holds, at its current total.</summary>
+    public static async Task<PlacedOrder> PlaceOrderAsync(this ShopFixture fixture, string token, CancellationToken ct)
     {
         var cart = await ReadAsync<Cart>(await fixture.SendAsync(HttpMethod.Get, "/api/cart", token, null, HttpStatusCode.OK, ct), ct);
-        var response = await fixture.SendAsync(HttpMethod.Post, "/api/checkouts", token, new
+        var response = await fixture.SendAsync(HttpMethod.Post, "/api/orders", token, new
         {
             deliveryAddress = new { recipientName = "Bea Buyer", phone = "0901234567", street = "12 Lê Lợi", ward = "Bến Thành", province = "Hồ Chí Minh" },
             expectedTotal = cart.Total,
         }, HttpStatusCode.Created, ct);
-        return await ReadAsync<PlacedCheckout>(response, ct);
+        return await ReadAsync<PlacedOrder>(response, ct);
     }
 
-    /// <summary>Buys <paramref name="quantity"/> of a Product that has a single Variant.</summary>
-    public static async Task<PlacedCheckout> PlaceCheckoutAsync(
-        this MarketplaceFixture fixture, string token, CreatedProduct product, int quantity, CancellationToken ct)
+    /// <summary>Buys <paramref name="quantity"/> of one Product.</summary>
+    public static async Task<PlacedOrder> PlaceOrderAsync(
+        this ShopFixture fixture, string token, CreatedProduct product, int quantity, CancellationToken ct)
     {
         await fixture.AddToCartAsync(token, product, quantity, ct);
-        return await fixture.PlaceCheckoutAsync(token, ct);
+        return await fixture.PlaceOrderAsync(token, ct);
     }
 
     /// <summary>
-    /// Ends a Checkout's payment window now instead of after 15 minutes, by signalling its workflow through
-    /// Temporal's own web API. Everything after the wait is the real expiry.
+    /// Ends an Order's payment window now instead of after 15 minutes, by signalling its workflow through
+    /// Temporal's own web API. Everything after the wait is the real cancellation.
     /// </summary>
-    public static async Task EndPaymentWindowAsync(this MarketplaceFixture fixture, Guid checkoutId, CancellationToken ct)
+    public static async Task EndPaymentWindowAsync(this ShopFixture fixture, Guid orderId, CancellationToken ct)
     {
         const string ns = "/api/v1/namespaces/default";
         using var temporal = fixture.App.CreateHttpClient("temporal", "ui");
@@ -54,7 +51,7 @@ public static class BuyingArrange
         read.EnsureSuccessStatusCode();
         var cookie = read.Headers.GetValues("Set-Cookie").Last(c => c.StartsWith("_csrf=", StringComparison.Ordinal)).Split(';')[0];
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"{ns}/workflows/checkout-{checkoutId}/signal/PaymentWindowElapsed")
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{ns}/workflows/order-{orderId}/signal/PaymentWindowElapsed")
         {
             Content = JsonContent.Create(new { }),
         };

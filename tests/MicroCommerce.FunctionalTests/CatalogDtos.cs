@@ -3,79 +3,80 @@ using System.Net.Http.Json;
 
 namespace MicroCommerce.FunctionalTests;
 
-public sealed record OptionDto(string Name, List<string> Values);
+public sealed record ProblemDto(int? Status, string? Type, string? Title, Dictionary<string, string[]>? Errors);
 
-public sealed record VariantDto(Guid Id, List<string> OptionValues, long Price, int Stock, int Reserved, int WeightGrams);
+public sealed record AdminImageDto(Guid Id, int Position, string Url);
 
-public sealed record ImageDto(Guid Id, int Position, string Url);
+public sealed record AdminProductDto(
+    Guid Id, string Name, string? Description, Guid CategoryId, string Status, long Price, int Stock, int Reserved,
+    List<AdminImageDto> Images, DateTimeOffset CreatedAt, int Version);
 
-public sealed record MerchantProductDto(
-    Guid Id, string Name, string? Description, Guid CategoryId, string Status,
-    List<OptionDto> Options, List<VariantDto> Variants, List<ImageDto> Images, DateTimeOffset CreatedAt, int Version);
-
-public sealed record MerchantProductSummaryDto(
-    Guid Id, string Name, Guid CategoryId, string Status, int VariantCount, long MinPrice, long MaxPrice,
-    long TotalStock, string? CoverImageUrl, DateTimeOffset CreatedAt);
+public sealed record AdminProductSummaryDto(
+    Guid Id, string Name, Guid CategoryId, string Status, long Price, int Stock, string? CoverImageUrl, DateTimeOffset CreatedAt);
 
 public sealed record PageDto<T>(List<T> Items, int Page, int PageSize, int TotalCount);
+
+public sealed record ProductCardDto(Guid Id, string Name, Guid CategoryId, long Price, bool Available, string? CoverImageUrl);
+
+public sealed record CategoryRefDto(Guid Id, string Name);
+
+public sealed record ImageDto(Guid Id, string Url);
+
+public sealed record ProductDetailDto(
+    Guid Id, string Name, string? Description, CategoryRefDto Category, long Price, int Availability, List<ImageDto> Images);
 
 public static class ProductHelpers
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    public static object VariantRequest(long price = 120_000, int stock = 10, int weightGrams = 400, params string[] optionValues) =>
-        new { optionValues, price, stock, weightGrams };
-
     public static object ProductRequest(
-        string name, Guid categoryId, string? description = "350 ml, dishwasher safe",
-        object[]? options = null, object[]? variants = null) =>
-        new { name, description, categoryId, options = options ?? [], variants = variants ?? [VariantRequest()] };
+        string name, Guid categoryId, string? description = "350 ml, dishwasher safe", long price = 120_000, int stock = 10) =>
+        new { name, description, categoryId, price, stock };
 
-    public static async Task<MerchantProductDto> CreateProductAsync(this HttpClient merchant, object request)
+    /// <summary>An edit of what was read, with only the given parts changed.</summary>
+    public static object UpdateRequest(AdminProductDto read, string? name = null, Guid? categoryId = null, long? price = null, int? stock = null) => new
     {
-        var response = await merchant.PostAsJsonAsync("/api/merchant/products", request, Ct);
+        name = name ?? read.Name,
+        description = read.Description,
+        categoryId = categoryId ?? read.CategoryId,
+        price = price ?? read.Price,
+        stock = stock ?? read.Stock,
+        version = read.Version,
+    };
+
+    /// <summary>A client signed in as an Admin nobody else is.</summary>
+    public static HttpClient NewAdmin(this ApiFixture app) => app.ClientFor(TestActor.Admin());
+
+    public static async Task<AdminProductDto> CreateProductAsync(this HttpClient admin, object request)
+    {
+        var response = await admin.PostAsJsonAsync("/api/admin/products", request, Ct);
         response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
-        return (await response.Content.ReadFromJsonAsync<MerchantProductDto>(Ct))!;
+        return (await response.Content.ReadFromJsonAsync<AdminProductDto>(Ct))!;
     }
 
-    /// <summary>A simple single-Variant Product in the seeded Home › Kitchen.</summary>
-    public static async Task<MerchantProductDto> CreateSimpleProductAsync(this HttpClient merchant, string? name = null, long price = 120_000, int stock = 10)
+    /// <summary>A Product in the seeded Home › Kitchen.</summary>
+    public static async Task<AdminProductDto> CreateSimpleProductAsync(this HttpClient admin, string? name = null, long price = 120_000, int stock = 10)
     {
-        var kitchen = await CatalogTestData.SeededLeafCategoryAsync(merchant);
-        return await merchant.CreateProductAsync(ProductRequest(name ?? CatalogTestData.Unique("Mug"), kitchen,
-            variants: [VariantRequest(price: price, stock: stock)]));
+        var kitchen = await CatalogTestData.SeededLeafCategoryAsync(admin);
+        return await admin.CreateProductAsync(ProductRequest(name ?? CatalogTestData.Unique("Mug"), kitchen, price: price, stock: stock));
     }
 
-    public static async Task<MerchantProductDto> PublishAsync(this HttpClient merchant, MerchantProductDto product)
+    public static async Task<AdminProductDto> PublishAsync(this HttpClient admin, AdminProductDto product)
     {
-        var response = await merchant.PostAsJsonAsync($"/api/merchant/products/{product.Id}/publish", new { version = product.Version }, Ct);
+        var response = await admin.PostAsJsonAsync($"/api/admin/products/{product.Id}/publish", new { version = product.Version }, Ct);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
-        return (await response.Content.ReadFromJsonAsync<MerchantProductDto>(Ct))!;
+        return (await response.Content.ReadFromJsonAsync<AdminProductDto>(Ct))!;
     }
 
-    public static async Task<MerchantProductDto> GetOwnProductAsync(this HttpClient merchant, Guid id) =>
-        (await merchant.GetFromJsonAsync<MerchantProductDto>($"/api/merchant/products/{id}", Ct))!;
-}
+    public static Task<HttpResponseMessage> EditAsync(this HttpClient admin, Guid id, object request) =>
+        admin.PutAsJsonAsync($"/api/admin/products/{id}", request, Ct);
 
-public sealed record ShopRefDto(Guid Id, string ShopName);
+    public static async Task<AdminProductDto> ProductAsync(this HttpClient admin, Guid id) =>
+        (await admin.GetFromJsonAsync<AdminProductDto>($"/api/admin/products/{id}", Ct))!;
 
-public sealed record ProductCardDto(
-    Guid Id, string Name, Guid CategoryId, long MinPrice, long MaxPrice, bool Available, string? CoverImageUrl, ShopRefDto Shop);
-
-public sealed record CategoryRefDto(Guid Id, string Name);
-
-public sealed record MarketplaceVariantDto(Guid Id, List<string> OptionValues, long Price, int Availability);
-
-public sealed record MarketplaceImageDto(Guid Id, string Url);
-
-public sealed record ProductDetailDto(
-    Guid Id, string Name, string? Description, CategoryRefDto Category, List<OptionDto> Options,
-    List<MarketplaceVariantDto> Variants, List<MarketplaceImageDto> Images, ShopRefDto Shop);
-
-public sealed record ShopPageDto(Guid Id, string ShopName, string? Description);
-
-public static class MarketplaceHelpers
-{
     public static async Task<PageDto<ProductCardDto>> BrowseAsync(this HttpClient client, string query) =>
-        (await client.GetFromJsonAsync<PageDto<ProductCardDto>>($"/api/marketplace/products?{query}", TestContext.Current.CancellationToken))!;
+        (await client.GetFromJsonAsync<PageDto<ProductCardDto>>($"/api/shop/products?{query}", Ct))!;
+
+    public static async Task<ProblemDto> ProblemAsync(this HttpResponseMessage response) =>
+        (await response.Content.ReadFromJsonAsync<ProblemDto>(Ct))!;
 }

@@ -9,11 +9,11 @@ namespace MicroCommerce.FunctionalTests;
 /// <summary>
 /// An Account the tests act as. Each factory call gives a fresh UUID subject, as Keycloak's <c>sub</c> is.
 /// </summary>
-public sealed record TestActor(string Subject, string Email, string Name, bool IsPlatformOperator = false)
+public sealed record TestActor(string Subject, string Email, string Name, bool IsAdmin = false)
 {
     public static TestActor Buyer() => Create("buyer");
 
-    public static TestActor PlatformOperator() => Create("operator") with { IsPlatformOperator = true };
+    public static TestActor Admin() => Create("admin") with { IsAdmin = true };
 
     private static TestActor Create(string kind)
     {
@@ -30,7 +30,7 @@ public static class TestIdentity
 {
     public const string Issuer = "https://identity.micro-commerce.test/realms/micro-commerce";
     public const string Audience = "micro-commerce-api";
-    public const string PlatformOperatorRole = "platform-operator";
+    public const string AdminRole = "admin";
 
     public static readonly SecurityKey SigningKey = NewKey();
 
@@ -49,7 +49,7 @@ public static class TestIdentity
             new("name", actor.Name),
             new("preferred_username", actor.Email),
         };
-        if (actor.IsPlatformOperator) claims.Add(new("roles", PlatformOperatorRole));
+        if (actor.IsAdmin) claims.Add(new("roles", AdminRole));
 
         var expiresAt = expires ?? DateTime.UtcNow.AddMinutes(5);
         var issuedAt = expiresAt.AddMinutes(-5);

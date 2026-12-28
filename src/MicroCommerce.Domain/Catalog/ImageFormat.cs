@@ -1,6 +1,6 @@
 namespace MicroCommerce.Domain.Catalog;
 
-/// <summary>The image formats a Product image may have (FR-020).</summary>
+/// <summary>The image formats a Product image may have.</summary>
 public enum ImageFormat
 {
     Jpeg,

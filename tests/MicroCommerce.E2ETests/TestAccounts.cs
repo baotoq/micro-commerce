@@ -23,7 +23,7 @@ public sealed record TestAccount(string Username, string Password, string Displa
 /// REST API (research R5, data-model "Test Account"). The API turns a token's <c>sub</c> into an
 /// Account on first use, so a fresh Account needs no registration step.
 /// </summary>
-public sealed class TestAccounts(MarketplaceFixture fixture)
+public sealed class TestAccounts(ShopFixture fixture)
 {
     private const string Realm = "micro-commerce";
 
@@ -35,11 +35,11 @@ public sealed class TestAccounts(MarketplaceFixture fixture)
         [property: JsonPropertyName("access_token")] string AccessToken,
         [property: JsonPropertyName("expires_in")] int ExpiresIn);
 
-    /// <summary>The seeded Buyer, "Bea Buyer". Owns no Merchant, and no test gives it one.</summary>
+    /// <summary>The seeded Buyer, "Bea Buyer".</summary>
     public TestAccount Buyer => new("buyer", fixture.BuyerPassword, "Bea Buyer");
 
-    /// <summary>The seeded Platform Operator, "Olive Operator".</summary>
-    public TestAccount Operator => new("operator", fixture.OperatorPassword, "Olive Operator");
+    /// <summary>The seeded Admin, "Ada Admin".</summary>
+    public TestAccount Admin => new("admin", fixture.AdminPassword, "Ada Admin");
 
     /// <summary>
     /// Creates an Account that is fully set up, so Keycloak shows no "update profile" or "update
@@ -64,7 +64,7 @@ public sealed class TestAccounts(MarketplaceFixture fixture)
                 requiredActions = Array.Empty<string>(),
             }),
         };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await AdminTokenAsync(ct));
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await KeycloakAdminTokenAsync(ct));
 
         var response = await fixture.KeycloakClient.SendAsync(request, ct);
         response.StatusCode.ShouldBe(HttpStatusCode.Created, $"Creating the test Account {username} failed.");
@@ -90,7 +90,7 @@ public sealed class TestAccounts(MarketplaceFixture fixture)
         return (await response.Content.ReadFromJsonAsync<TokenResponse>(ct))!.AccessToken;
     }
 
-    private async Task<string> AdminTokenAsync(CancellationToken ct)
+    private async Task<string> KeycloakAdminTokenAsync(CancellationToken ct)
     {
         await _adminLock.WaitAsync(ct);
         try

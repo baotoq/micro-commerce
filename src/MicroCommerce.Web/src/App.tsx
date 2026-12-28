@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { useAuth } from 'react-oidc-context'
-import { CircleUserRoundIcon, FingerprintIcon, LogOutIcon, ReceiptTextIcon, ShieldIcon, ShoppingBagIcon, ShoppingCartIcon, StoreIcon } from 'lucide-react'
+import { CircleUserRoundIcon, FingerprintIcon, LogOutIcon, ReceiptTextIcon, ShieldIcon, ShoppingBagIcon, ShoppingCartIcon } from 'lucide-react'
 import { Link } from 'react-router'
 import { ButtonLink } from '@/components/button-link'
 import { ErrorAlert } from '@/components/page'
@@ -60,9 +60,9 @@ function Account() {
               <DropdownMenuLabel>
                 Account ID
                 <div className="font-mono text-[0.7rem] font-normal">{me.accountId}</div>
-                {me.isPlatformOperator && (
+                {me.isAdmin && (
                   <Badge variant="secondary" className="mt-1.5">
-                    Platform Operator
+                    Admin
                   </Badge>
                 )}
               </DropdownMenuLabel>
@@ -83,7 +83,7 @@ function Account() {
   )
 }
 
-/** Where the signed-in Account can go, by what it is: Buyer, Merchant or Platform Operator. */
+/** Where the signed-in Account can go, by what it is: Buyer or Admin. */
 function HeaderNav() {
   const { token, me } = useSession()
   // Without an answer the header shows no number; the Cart page reports the problem.
@@ -92,22 +92,13 @@ function HeaderNav() {
 
   return (
     <nav className="flex flex-wrap items-center gap-1 max-sm:-mx-2.5 max-sm:w-full max-sm:[&_svg]:hidden">
-      {me.isPlatformOperator && (
-        <ButtonLink variant="ghost" to="/ops">
-          <ShieldIcon /> Platform operations
+      {me.isAdmin && (
+        <ButtonLink variant="ghost" to="/admin">
+          <ShieldIcon /> Admin
         </ButtonLink>
       )}
-      {me.merchant ? (
-        <ButtonLink variant="ghost" to="/merchant">
-          <StoreIcon /> Merchant Centre
-        </ButtonLink>
-      ) : (
-        <ButtonLink variant="ghost" to="/open-shop">
-          <StoreIcon /> Open your Shop
-        </ButtonLink>
-      )}
-      <ButtonLink variant="ghost" to="/checkouts">
-        <ReceiptTextIcon /> Checkouts
+      <ButtonLink variant="ghost" to="/orders">
+        <ReceiptTextIcon /> Orders
       </ButtonLink>
       <ButtonLink variant="ghost" to="/cart">
         <ShoppingCartIcon /> Cart{count !== undefined && ` (${count})`}

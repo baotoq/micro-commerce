@@ -1,5 +1,4 @@
 using System.Text.Json.Serialization;
-using MicroCommerce.ApiService.Features.Accounts;
 using MicroCommerce.ApiService.Features.Buying.Data;
 using MicroCommerce.ApiService.Features.Catalog;
 using MicroCommerce.ApiService.Infrastructure;
@@ -12,49 +11,42 @@ using Microsoft.Extensions.Options;
 
 namespace MicroCommerce.ApiService.Features.Buying;
 
-/// <summary>Why a Cart line can't be bought as it is (006 FR-008).</summary>
+/// <summary>Why a Cart line can't be bought as it is.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<CartLineReason>))]
 public enum CartLineReason
 {
-    /// <summary>Buyers can't see the Variant now, or it no longer exists.</summary>
+    /// <summary>Buyers can't see the Product now, or it no longer exists.</summary>
     Unavailable,
 
     /// <summary>The quantity is above Availability.</summary>
     NotEnoughAvailable,
 
-    /// <summary>It belongs to the Account's own Merchant.</summary>
-    OwnMerchant,
-
-    /// <summary>It would take the total past the largest amount the Marketplace handles.</summary>
+    /// <summary>It would take the total past the largest amount the shop handles.</summary>
     TotalTooLarge,
 }
 
 /// <summary>
-/// One Cart line, read live. The Product, Shop and price are null when it is Unavailable. Availability
-/// is there only when the line asks for more than it (006 FR-013).
+/// One Cart line, read live. The name and price are null when it is Unavailable. Availability
+/// is there only when the line asks for more than it.
 /// </summary>
 public sealed record CartLineResponse(
-    Guid VariantId,
+    Guid ProductId,
     int Quantity,
-    Guid? ProductId,
     string? ProductName,
-    IReadOnlyList<string> OptionValues,
-    Guid? ShopId,
-    string? ShopName,
     long? UnitPrice,
     long? LineTotal,
     string? CoverImageUrl,
     int? Availability,
     CartLineReason? Reason);
 
-/// <summary>Totals count only the lines that can be bought, those without a reason.</summary>
-public sealed record CartResponse(IReadOnlyList<CartLineResponse> Lines, long ItemsTotal, long ShippingTotal, long Total);
+/// <summary>Totals count only the lines that can be bought, those without a reason. Without any, there is no Shipping Fee.</summary>
+public sealed record CartResponse(IReadOnlyList<CartLineResponse> Lines, long ItemsTotal, long ShippingFee, long Total);
 
 /// <summary>A Cart as shown, and the offers it was read from.</summary>
-public sealed record CartView(CartResponse Response, IReadOnlyDictionary<VariantId, VariantOffer> Offers);
+public sealed record CartView(CartResponse Response, IReadOnlyDictionary<ProductId, ProductOffer> Offers);
 
 /// <summary>Loads, saves and shows a Cart. Prices and Availability are always read live from Catalog.</summary>
-public sealed class BuyerCart(BuyingDbContext db, ICatalogLookup catalog, IMerchantDirectory merchants, IOptions<BuyingOptions> options)
+public sealed class BuyerCart(BuyingDbContext db, ICatalogLookup catalog, IOptions<BuyingOptions> options)
 {
     /// <summary>The Account's Cart, tracked; a new empty one when it has none yet.</summary>
     public async Task<Cart> LoadAsync(AccountId accountId, CancellationToken ct)
@@ -85,44 +77,33 @@ public sealed class BuyerCart(BuyingDbContext db, ICatalogLookup catalog, IMerch
 
     public async Task<CartView> ViewAsync(Cart cart, CancellationToken ct)
     {
-        var offers = await catalog.GetOffersAsync(cart.Lines.Select(l => l.VariantId).ToList(), ct);
-        var own = await merchants.FindByAccountAsync(cart.Id, ct);
+        var offers = await catalog.GetOffersAsync(cart.Lines.Select(l => l.ProductId).ToList(), ct);
 
         var shippingFee = options.Value.ShippingFee;
-        var charged = new HashSet<MerchantId>();
-        long itemsTotal = 0, shippingTotal = 0;
+        long itemsTotal = 0;
         var lines = new List<CartLineResponse>();
         foreach (var line in cart.Lines)
         {
-            if (!offers.TryGetValue(line.VariantId, out var offer))
+            if (!offers.TryGetValue(line.ProductId, out var offer))
             {
-                lines.Add(new CartLineResponse(
-                    line.VariantId.Value, line.Quantity, null, null, [], null, null, null, null, null, null, CartLineReason.Unavailable));
+                lines.Add(new CartLineResponse(line.ProductId.Value, line.Quantity, null, null, null, null, null, CartLineReason.Unavailable));
                 continue;
             }
 
             // At most 99 × Money.MaxValue, which a long holds.
             var lineTotal = offer.UnitPrice.Value * line.Quantity;
-            var fee = charged.Contains(offer.MerchantId) ? 0 : shippingFee;
-            CartLineReason? reason =
-                own?.Id == offer.MerchantId ? CartLineReason.OwnMerchant
-                : line.Quantity > offer.Availability ? CartLineReason.NotEnoughAvailable
-                : lineTotal > Money.MaxValue - itemsTotal - shippingTotal - fee ? CartLineReason.TotalTooLarge
-                : null;
-            if (reason is null)
-            {
-                itemsTotal += lineTotal;
-                shippingTotal += fee;
-                charged.Add(offer.MerchantId);
-            }
+            CartLineReason? reason = null;
+            if (line.Quantity > offer.Availability) reason = CartLineReason.NotEnoughAvailable;
+            else if (lineTotal > Money.MaxValue - itemsTotal - shippingFee) reason = CartLineReason.TotalTooLarge;
+            if (reason is null) itemsTotal += lineTotal;
 
             lines.Add(new CartLineResponse(
-                line.VariantId.Value, line.Quantity, offer.ProductId.Value, offer.ProductName, offer.OptionValues,
-                offer.MerchantId.Value, offer.ShopName, offer.UnitPrice.Value,
+                line.ProductId.Value, line.Quantity, offer.ProductName, offer.UnitPrice.Value,
                 reason == CartLineReason.TotalTooLarge ? null : lineTotal, offer.CoverImageUrl,
                 reason == CartLineReason.NotEnoughAvailable ? offer.Availability : null, reason));
         }
 
-        return new CartView(new CartResponse(lines, itemsTotal, shippingTotal, itemsTotal + shippingTotal), offers);
+        var fee = itemsTotal > 0 ? shippingFee : 0;
+        return new CartView(new CartResponse(lines, itemsTotal, fee, itemsTotal + fee), offers);
     }
 }

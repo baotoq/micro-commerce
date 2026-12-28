@@ -4,10 +4,10 @@ using MicroCommerce.Domain.SharedKernel;
 namespace MicroCommerce.ApiService.Features.Accounts;
 
 /// <summary>The signed-in Account, as the validated token describes it. Nothing is persisted.</summary>
-public sealed record CurrentAccount(AccountId Id, string DisplayName, string? Email, bool IsPlatformOperator);
+public sealed record CurrentAccount(AccountId Id, string DisplayName, string? Email, bool IsAdmin);
 
 /// <summary>
-/// Request context: handlers get the signed-in Account here, never from the request body (ADR-50).
+/// Request context: handlers get the signed-in Account here, never from the request body.
 /// </summary>
 public interface ICurrentAccount
 {
@@ -33,7 +33,7 @@ public sealed class HttpCurrentAccount(IHttpContextAccessor httpContextAccessor)
             AccountId.From(subject),
             displayName,
             NonEmpty(principal.FindFirst("email")?.Value),
-            principal.FindAll("roles").Any(c => c.Value == AuthPolicies.PlatformOperatorRole));
+            principal.FindAll("roles").Any(c => c.Value == AuthPolicies.AdminRole));
         return true;
     }
 

@@ -5,7 +5,7 @@ namespace MicroCommerce.E2ETests.Journeys;
 /// for the device's fingerprint reader or face scanner and approves every request.
 /// </summary>
 [Trait("Journey", "SignIn")]
-public class PasskeyTests(MarketplaceFixture fixture) : BrowserTest(fixture)
+public class PasskeyTests(ShopFixture fixture) : BrowserTest(fixture)
 {
     // US1 #1, US2 #1
     [Fact]

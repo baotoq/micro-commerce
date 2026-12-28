@@ -45,7 +45,7 @@ export function Pager({ page, result, onChange }: { page: number; result: { page
   )
 }
 
-/** The tabs of an area, such as the Merchant Centre. The current one is raised. */
+/** The tabs of an area, such as the Admin area. The current one is raised. */
 export function AreaNav({ links }: { links: { to: string; label: string; end?: boolean }[] }) {
   const nav = useRef<HTMLElement>(null)
   const { pathname } = useLocation()

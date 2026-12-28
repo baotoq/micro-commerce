@@ -6,7 +6,7 @@ namespace MicroCommerce.UnitTests.Infrastructure;
 
 /// <summary>
 /// The e2e suite's traces are kept without tokens (003 research R6). It is tested here because every test in
-/// the e2e project starts the whole Marketplace first.
+/// the e2e project starts the whole shop first.
 /// </summary>
 public class TraceRedactorTests
 {

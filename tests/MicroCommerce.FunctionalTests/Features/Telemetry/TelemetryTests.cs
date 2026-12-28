@@ -16,42 +16,42 @@ public class TelemetryTests(ApiFixture app) : TestBase<ApiFixture>
 
     // US1 #1
     [Fact]
-    public async Task A_checkouts_trace_goes_from_the_request_through_its_workflow()
+    public async Task An_orders_trace_goes_from_the_request_through_its_workflow()
     {
-        var (merchant, _, _) = await app.NewMerchantAsync();
-        var product = await merchant.PublishedAsync();
+        var admin = app.NewAdmin();
+        var product = await admin.PublishedAsync();
         var buyer = app.ClientFor(TestActor.Buyer());
-        await buyer.AddedToCartAsync(product.Variants[0].Id);
+        await buyer.AddedToCartAsync(product.Id);
 
         var trace = Join(buyer);
-        var checkout = await buyer.PlacedAsync();
-        await ExpireAsync(checkout.Id);
+        var order = await buyer.PlacedAsync();
+        await ExpireAsync(order.Id);
 
-        await SpansAsync(trace, "StartWorkflow:CheckoutWorkflow", "RunWorkflow:CheckoutWorkflow", "RunActivity:ExpireCheckout", "RunActivity:ReleaseReservations");
+        await SpansAsync(trace, "StartWorkflow:OrderWorkflow", "RunWorkflow:OrderWorkflow", "RunActivity:CancelOrder", "RunActivity:ReleaseReservations");
     }
 
-    // US4. Other tests place Checkouts at the same time, so the totals can only be compared with "at least".
+    // US4. Other tests place Orders at the same time, so the totals can only be compared with "at least".
     [Fact]
-    public async Task The_marketplaces_own_figures_are_exported()
+    public async Task The_shops_own_figures_are_exported()
     {
-        const string placed = "marketplace.checkouts{status=AwaitingPayment}";
-        const string expired = "marketplace.checkouts{status=Expired}";
-        const string started = "marketplace.payment_attempts{status=InProgress}";
+        const string placed = "shop.orders{status=AwaitingPayment}";
+        const string cancelled = "shop.orders{status=Cancelled}";
+        const string started = "shop.payment_attempts{status=InProgress}";
         var meters = app.Services.GetRequiredService<MeterProvider>();
         meters.ForceFlush();
-        var before = (Placed: app.Counters[placed], Expired: app.Counters[expired], Started: app.Counters[started]);
-        var (merchant, _, _) = await app.NewMerchantAsync();
-        var product = await merchant.PublishedAsync();
+        var before = (Placed: app.Counters[placed], Cancelled: app.Counters[cancelled], Started: app.Counters[started]);
+        var admin = app.NewAdmin();
+        var product = await admin.PublishedAsync();
         var buyer = app.ClientFor(TestActor.Buyer());
-        await buyer.AddedToCartAsync(product.Variants[0].Id);
+        await buyer.AddedToCartAsync(product.Id);
 
-        var checkout = await buyer.PlacedAsync();
-        (await buyer.PostAsync($"/api/checkouts/{checkout.Id}/payment-attempts", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.Created);
-        await ExpireAsync(checkout.Id);
+        var order = await buyer.PlacedAsync();
+        (await buyer.PostAsync($"/api/orders/{order.Id}/payment-attempts", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        await ExpireAsync(order.Id);
         meters.ForceFlush();
 
         app.Counters[placed].ShouldBeGreaterThan(before.Placed);
-        app.Counters[expired].ShouldBeGreaterThan(before.Expired);
+        app.Counters[cancelled].ShouldBeGreaterThan(before.Cancelled);
         app.Counters[started].ShouldBeGreaterThan(before.Started);
     }
 
@@ -76,10 +76,10 @@ public class TelemetryTests(ApiFixture app) : TestBase<ApiFixture>
         }
     }
 
-    private async Task ExpireAsync(Guid checkoutId)
+    private async Task ExpireAsync(Guid orderId)
     {
         var handle = app.Services.GetRequiredService<ITemporalClient>()
-            .GetWorkflowHandle<CheckoutWorkflow>(CheckoutWorkflow.WorkflowId(CheckoutId.From(checkoutId)));
+            .GetWorkflowHandle<OrderWorkflow>(OrderWorkflow.WorkflowId(OrderId.From(orderId)));
         await handle.SignalAsync(wf => wf.PaymentWindowElapsedAsync());
         await handle.GetResultAsync().WaitAsync(TimeSpan.FromSeconds(30), Ct);
     }

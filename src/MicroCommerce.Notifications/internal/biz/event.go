@@ -14,21 +14,21 @@ import (
 	"github.com/google/uuid"
 )
 
-// Retention is how long a Notification is kept (019 FR-011).
+// Retention is how long a Notification is kept.
 const Retention = 90 * 24 * time.Hour
 
 // Kind says what a Notification is about. It is also the topic of the event behind it.
 type Kind string
 
 const (
-	CheckoutPaymentDue Kind = "checkout-payment-due"
-	CheckoutPaid       Kind = "checkout-paid"
-	CheckoutExpired    Kind = "checkout-expired"
-	RefundCompleted    Kind = "refund-completed"
-	ProductRemoved     Kind = "product-removed"
+	OrderPaymentDue Kind = "order-payment-due"
+	OrderPaid       Kind = "order-paid"
+	OrderCancelled  Kind = "order-cancelled"
+	RefundCompleted Kind = "refund-completed"
+	OrderDelivered  Kind = "order-delivered"
 )
 
-// Rule is one row of the table in 019 FR-001.
+// Rule is one row of the table in 044.
 type Rule struct {
 	Kind Kind
 	// Label names the kind in the Account's email settings.
@@ -41,11 +41,11 @@ type Rule struct {
 
 // Rules lists every kind, in the order the settings show them.
 var Rules = []Rule{
-	{Kind: CheckoutPaymentDue, Label: "A Checkout is about to expire", Email: true, Optional: true},
-	{Kind: CheckoutPaid, Label: "A Checkout is paid", Email: true},
+	{Kind: OrderPaymentDue, Label: "An Order is about to be cancelled", Email: true, Optional: true},
+	{Kind: OrderPaid, Label: "An Order is paid", Email: true},
 	{Kind: RefundCompleted, Label: "A Refund is complete", Email: true},
-	{Kind: ProductRemoved, Label: "One of your Products is removed", Email: true},
-	{Kind: CheckoutExpired},
+	{Kind: OrderDelivered, Label: "An Order is delivered", Email: true, Optional: true},
+	{Kind: OrderCancelled},
 }
 
 // RuleOf finds the rule of a kind; false when there is no such kind.
@@ -67,8 +67,8 @@ type Draft struct {
 	Text    string
 	// Link is the page of the web app it leads to.
 	Link string
-	// CheckoutID is set when it is about a Checkout.
-	CheckoutID *uuid.UUID
+	// OrderID is the Order it is about.
+	OrderID *uuid.UUID
 	// RelevantUntil is when it is no longer worth telling; nil for never.
 	RelevantUntil *time.Time
 }
@@ -77,17 +77,15 @@ type Draft struct {
 var ErrInvalidEvent = errors.New("invalid event")
 
 type event struct {
-	EventID     string    `json:"eventId"`
-	AccountID   uuid.UUID `json:"accountId"`
-	CheckoutID  uuid.UUID `json:"checkoutId"`
-	Total       int64     `json:"total"`
-	ExpiresAt   time.Time `json:"expiresAt"`
-	Amount      int64     `json:"amount"`
-	ProductID   uuid.UUID `json:"productId"`
-	ProductName string    `json:"productName"`
+	EventID   string    `json:"eventId"`
+	AccountID uuid.UUID `json:"accountId"`
+	OrderID   uuid.UUID `json:"orderId"`
+	Total     int64     `json:"total"`
+	ExpiresAt time.Time `json:"expiresAt"`
+	Amount    int64     `json:"amount"`
 }
 
-// FromEvent writes the Notification for an event (contracts/events.md).
+// FromEvent writes the Notification for an event.
 func FromEvent(kind Kind, data []byte) (Draft, error) {
 	var e event
 	if err := json.Unmarshal(data, &e); err != nil {
@@ -104,40 +102,31 @@ func FromEvent(kind Kind, data []byte) (Draft, error) {
 		return missing("accountId")
 	}
 
-	d := Draft{AccountID: e.AccountID, EventID: e.EventID, Kind: kind}
-	switch kind {
-	case CheckoutPaymentDue, CheckoutPaid, CheckoutExpired, RefundCompleted:
-		if e.CheckoutID == uuid.Nil {
-			return missing("checkoutId")
-		}
-		d.CheckoutID = &e.CheckoutID
-		d.Link = "/checkouts/" + e.CheckoutID.String()
+	if e.OrderID == uuid.Nil {
+		return missing("orderId")
 	}
 
+	d := Draft{AccountID: e.AccountID, EventID: e.EventID, Kind: kind, OrderID: &e.OrderID, Link: "/orders/" + e.OrderID.String()}
 	switch kind {
-	case CheckoutPaymentDue:
+	case OrderPaymentDue:
 		if e.ExpiresAt.IsZero() {
 			return missing("expiresAt")
 		}
 		d.RelevantUntil = &e.ExpiresAt
-		d.Title = "Your Checkout expires soon"
+		d.Title = "Your Order will be cancelled soon"
 		d.Text = fmt.Sprintf("Pay %s before the payment window closes, or its stock goes back on sale.", money(e.Total))
-	case CheckoutPaid:
+	case OrderPaid:
 		d.Title = "Payment received"
-		d.Text = fmt.Sprintf("Your Checkout of %s is paid. Thank you.", money(e.Total))
-	case CheckoutExpired:
-		d.Title = "Your Checkout expired"
+		d.Text = fmt.Sprintf("Your Order of %s is paid. Thank you.", money(e.Total))
+	case OrderCancelled:
+		d.Title = "Your Order was cancelled"
 		d.Text = "It wasn't paid in time, so its stock was released."
 	case RefundCompleted:
 		d.Title = "Refund complete"
 		d.Text = fmt.Sprintf("%s was paid back to you.", money(e.Amount))
-	case ProductRemoved:
-		if e.ProductID == uuid.Nil || e.ProductName == "" {
-			return missing("productId or productName")
-		}
-		d.Link = "/merchant/products/" + e.ProductID.String()
-		d.Title = "One of your Products was removed"
-		d.Text = fmt.Sprintf("A Platform Operator removed “%s” from the Marketplace.", e.ProductName)
+	case OrderDelivered:
+		d.Title = "Your Order was delivered"
+		d.Text = "It should be with you now."
 	default:
 		return Draft{}, fmt.Errorf("%w: unknown kind", ErrInvalidEvent)
 	}

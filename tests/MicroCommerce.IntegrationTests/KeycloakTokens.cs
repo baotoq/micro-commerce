@@ -12,11 +12,8 @@ public static class KeycloakTokens
     public static Task<string> BuyerTokenAsync(this AppHostFixture fixture, CancellationToken ct) =>
         GetAsync(fixture, "buyer", fixture.BuyerPassword, ct);
 
-    public static Task<string> MerchantTokenAsync(this AppHostFixture fixture, CancellationToken ct) =>
-        GetAsync(fixture, "merchant", fixture.MerchantPassword, ct);
-
-    public static Task<string> OperatorTokenAsync(this AppHostFixture fixture, CancellationToken ct) =>
-        GetAsync(fixture, "operator", fixture.OperatorPassword, ct);
+    public static Task<string> AdminTokenAsync(this AppHostFixture fixture, CancellationToken ct) =>
+        GetAsync(fixture, "admin", fixture.AdminPassword, ct);
 
     private static async Task<string> GetAsync(AppHostFixture fixture, string username, string password, CancellationToken ct)
     {

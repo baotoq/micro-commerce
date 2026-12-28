@@ -6,7 +6,7 @@ namespace MicroCommerce.ApiService.Features.Catalog.Data;
 
 /// <summary>
 /// The Catalog area's data, in its own <c>catalog</c> schema with its own migration history. No other
-/// area reads these tables (Principle II, research R2).
+/// area reads these tables (Principle II).
 /// </summary>
 public class CatalogDbContext(DbContextOptions<CatalogDbContext> options) : DbContext(options)
 {

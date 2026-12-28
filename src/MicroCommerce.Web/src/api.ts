@@ -3,9 +3,7 @@ export type Me = {
   accountId: string
   displayName: string
   email: string | null
-  isPlatformOperator: boolean
-  /** The Merchant this Account owns, or null (002). */
-  merchant?: { merchantId: string; shopName: string } | null
+  isAdmin: boolean
 }
 
 /** A failed API call, with the ProblemDetails `type` and per-field validation errors when present. */

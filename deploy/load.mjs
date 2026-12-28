@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Browses the Marketplace and reports failed requests.
-//   node deploy/load.mjs [--seconds 60] [--rps 100] [--url http://localhost:5173/api/marketplace/products]
+// Browses the shop and reports failed requests.
+//   node deploy/load.mjs [--seconds 60] [--rps 100] [--url http://localhost:5173/api/shop/products]
 // --rps 0 sends as fast as 64 connections allow, which is what makes the API scale out.
 import http from 'node:http'
 import { parseArgs } from 'node:util'
@@ -9,7 +9,7 @@ const { values } = parseArgs({
   options: {
     seconds: { type: 'string', default: '60' },
     rps: { type: 'string', default: '100' },
-    url: { type: 'string', default: 'http://localhost:5173/api/marketplace/products' },
+    url: { type: 'string', default: 'http://localhost:5173/api/shop/products' },
   },
 })
 const seconds = Number(values.seconds)

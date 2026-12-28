@@ -12,7 +12,7 @@ public sealed record PaymentRequest(PaymentAttemptId AttemptId, Money Amount, st
 /// <summary>
 /// The company that collects and returns the money. The rest of the app knows it only through this contract
 /// and the confirmations it sends to <see cref="ReceiveConfirmationEndpoint"/>, so a real one can replace the
-/// simulated one. Card and bank details stay with it (009 FR-011).
+/// simulated one. Card and bank details stay with it.
 /// </summary>
 public interface IPaymentProvider
 {

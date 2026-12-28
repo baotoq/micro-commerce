@@ -3,38 +3,33 @@ using static MicroCommerce.E2ETests.CatalogArrange;
 namespace MicroCommerce.E2ETests.Journeys;
 
 /// <summary>
-/// A Buyer finds and opens Products across Merchants (User Story 2). Data is arranged through the
+/// A Buyer finds and opens Products (User Story 2). Data is arranged through the
 /// API; the browser only browses, signed out, as a visitor would.
 /// </summary>
 [Trait("Journey", "Buyer")]
-public class BuyerBrowsingTests(MarketplaceFixture fixture) : BrowserTest(fixture)
+public class BuyerBrowsingTests(ShopFixture fixture) : BrowserTest(fixture)
 {
     // US2 #1
     [Fact]
-    public async Task A_visitor_sees_published_products_from_two_merchants()
+    public async Task A_visitor_sees_published_products_()
     {
-        var (firstToken, firstShop) = await NewMerchantAsync();
-        var (secondToken, secondShop) = await NewMerchantAsync();
         var category = await Fixture.CreateCategoryAsync("Mugs", Ct);
-        var first = await PublishedProductAsync(firstToken, TestRun.Unique("Mug"), category.Id);
-        var second = await PublishedProductAsync(secondToken, TestRun.Unique("Mug"), category.Id);
+        var first = await PublishedProductAsync(TestRun.Unique("Mug"), category.Id);
+        var second = await PublishedProductAsync(TestRun.Unique("Mug"), category.Id);
 
         await VisitCategoryAsync(category);
 
         await Expect(CardFor(first.Name)).ToBeVisibleAsync();
         await Expect(CardFor(second.Name)).ToBeVisibleAsync();
-        await Expect(CardFor(first.Name).GetByRole(AriaRole.Link, new() { Name = firstShop.ShopName })).ToBeVisibleAsync();
-        await Expect(CardFor(second.Name).GetByRole(AriaRole.Link, new() { Name = secondShop.ShopName })).ToBeVisibleAsync();
     }
 
     // US2 #2
     [Fact]
     public async Task A_visitor_finds_a_product_by_a_distinctive_word()
     {
-        var (token, _) = await NewMerchantAsync();
         var category = await Fixture.CreateCategoryAsync("Teaware", Ct);
-        var teapot = await PublishedProductAsync(token, TestRun.Unique("Zephyrine teapot"), category.Id);
-        var saucer = await PublishedProductAsync(token, TestRun.Unique("Plain saucer"), category.Id);
+        var teapot = await PublishedProductAsync(TestRun.Unique("Zephyrine teapot"), category.Id);
+        var saucer = await PublishedProductAsync(TestRun.Unique("Plain saucer"), category.Id);
 
         // Both are listed before searching, so the checks below see search results, not the home listing.
         await VisitCategoryAsync(category);
@@ -51,22 +46,15 @@ public class BuyerBrowsingTests(MarketplaceFixture fixture) : BrowserTest(fixtur
 
     // US2 #3
     [Fact]
-    public async Task A_visitor_sees_a_products_variants_availability_and_cover_image_but_never_stock()
+    public async Task A_visitor_sees_a_products_price_availability_and_cover_image_but_never_stock()
     {
-        var (token, shop) = await NewMerchantAsync();
-        var product = await Fixture.CreateProductAsync(
-            token,
-            TestRun.Unique("Colour mug"),
-            [new OptionInput("Colour", ["Red", "Blue"])],
-            [new VariantInput(["Red"], 120_000, 5), new VariantInput(["Blue"], 150_000, 2)],
-            Ct);
-        product = await Fixture.UploadImageAsync(token, product, TestImages.Png, Ct);
-        await Fixture.PublishAsync(token, product, Ct);
+        var product = await Fixture.CreateProductAsync(TestRun.Unique("Colour mug"), Ct, price: 150_000, stock: 2);
+        product = await Fixture.UploadImageAsync(product, TestImages.Png, Ct);
+        await Fixture.PublishAsync(product, Ct);
 
         await VisitAsync($"/products/{product.Id}");
 
         await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = product.Name })).ToBeVisibleAsync();
-        await Expect(Page.GetByRole(AriaRole.Link, new() { Name = shop.ShopName })).ToBeVisibleAsync();
 
         // The cover is the first image: it carries the Product name and really rendered (8×8 PNG).
         var cover = Page.GetByRole(AriaRole.Img, new() { Name = product.Name });
@@ -74,65 +62,36 @@ public class BuyerBrowsingTests(MarketplaceFixture fixture) : BrowserTest(fixtur
         await Expect(cover).ToHaveJSPropertyAsync("naturalWidth", 8);
         await Expect(Page.GetByLabel("No image")).ToHaveCountAsync(0);
 
-        await Expect(Page.GetByRole(AriaRole.Columnheader, new() { Name = "Availability" })).ToBeVisibleAsync();
-        await Expect(VariantRow("Red")).ToContainTextAsync("120,000");
-        await Expect(VariantRow("Red").GetByRole(AriaRole.Cell).Last).ToHaveTextAsync("5");
-        await Expect(VariantRow("Blue")).ToContainTextAsync("150,000");
-        await Expect(VariantRow("Blue").GetByRole(AriaRole.Cell).Last).ToHaveTextAsync("2");
+        await Expect(Page.GetByText("150,000 · 2 available")).ToBeVisibleAsync();
 
         // Buyers see Availability, never stock.
-        await Expect(Page.GetByRole(AriaRole.Columnheader, new() { Name = "Stock" })).ToHaveCountAsync(0);
         await Expect(Page.GetByText("Stock")).ToHaveCountAsync(0);
-    }
-
-    // US2 #4
-    [Fact]
-    public async Task A_visitor_follows_a_product_to_its_shop_page()
-    {
-        var (token, shop) = await NewMerchantAsync();
-        var first = await PublishedProductAsync(token, TestRun.Unique("Bowl"));
-        var second = await PublishedProductAsync(token, TestRun.Unique("Plate"));
-
-        await VisitAsync($"/products/{first.Id}");
-        await Page.GetByRole(AriaRole.Link, new() { Name = shop.ShopName }).ClickAsync();
-
-        await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = shop.ShopName })).ToBeVisibleAsync();
-        await Expect(CardFor(first.Name)).ToBeVisibleAsync();
-        await Expect(CardFor(second.Name)).ToBeVisibleAsync();
     }
 
     // US2 #5
     [Fact]
-    public async Task A_visitor_never_sees_draft_or_removed_products()
+    public async Task A_visitor_never_sees_draft_or_unpublished_products()
     {
-        var (token, shop) = await NewMerchantAsync();
         var category = await Fixture.CreateCategoryAsync("Jugs", Ct);
-        var draft = await Fixture.CreateProductAsync(token, TestRun.Unique("Quillback draft jug"), null, null, Ct, category.Id);
-        var removed = await PublishedProductAsync(token, TestRun.Unique("Quillback removed jug"), category.Id);
-        await Fixture.RemoveAsync(await Accounts.TokenAsync(Accounts.Operator, Ct), removed, Ct);
-        // A Published Product of the same Shop, so the pages below are known to have loaded their listing.
-        var visible = await PublishedProductAsync(token, TestRun.Unique("Visible jug"), category.Id);
+        var draft = await Fixture.CreateProductAsync(TestRun.Unique("Quillback draft jug"), Ct, categoryId: category.Id);
+        var unpublished = await PublishedProductAsync(TestRun.Unique("Quillback unpublished jug"), category.Id);
+        await Fixture.UnpublishAsync(unpublished, Ct);
+        // A Published Product, so the listing below is known to have loaded.
+        var visible = await PublishedProductAsync(TestRun.Unique("Visible jug"), category.Id);
 
         // Home listing and search: neither appears.
         await VisitCategoryAsync(category);
         await Expect(CardFor(visible.Name)).ToBeVisibleAsync();
         await Expect(CardFor(draft.Name)).ToHaveCountAsync(0);
-        await Expect(CardFor(removed.Name)).ToHaveCountAsync(0);
+        await Expect(CardFor(unpublished.Name)).ToHaveCountAsync(0);
 
         await Page.GetByRole(AriaRole.Searchbox, new() { Name = "Search Products" }).FillAsync("Quillback");
         await Page.GetByRole(AriaRole.Button, new() { Name = "Search" }).ClickAsync();
         await Expect(CardFor(visible.Name)).ToHaveCountAsync(0);
         await Expect(Page.GetByText("No Products found.")).ToBeVisibleAsync();
 
-        // Shop page: only the Published Product appears.
-        await Page.GotoAsync($"/shops/{shop.MerchantId}");
-        await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = shop.ShopName })).ToBeVisibleAsync();
-        await Expect(CardFor(visible.Name)).ToBeVisibleAsync();
-        await Expect(CardFor(draft.Name)).ToHaveCountAsync(0);
-        await Expect(CardFor(removed.Name)).ToHaveCountAsync(0);
-
         // Direct address: the Product is not available, and its name is never shown.
-        foreach (var product in new[] { draft, removed })
+        foreach (var product in new[] { draft, unpublished })
         {
             await Page.GotoAsync($"/products/{product.Id}");
             await Expect(Page.GetByText("This Product is not available.")).ToBeVisibleAsync();
@@ -144,9 +103,8 @@ public class BuyerBrowsingTests(MarketplaceFixture fixture) : BrowserTest(fixtur
     public async Task A_visitors_latest_search_wins_over_a_slower_earlier_one()
     {
         // Arrange
-        var (token, _) = await NewMerchantAsync();
         var category = await Fixture.CreateCategoryAsync("Lanterns", Ct);
-        var lantern = await PublishedProductAsync(token, TestRun.Unique("Fennimore lantern"), category.Id);
+        var lantern = await PublishedProductAsync(TestRun.Unique("Fennimore lantern"), category.Id);
         await VisitCategoryAsync(category);
         await Expect(CardFor(lantern.Name)).ToBeVisibleAsync();
 
@@ -177,9 +135,8 @@ public class BuyerBrowsingTests(MarketplaceFixture fixture) : BrowserTest(fixtur
     public async Task A_visitor_on_a_later_page_starts_every_search_at_its_first_page()
     {
         // Arrange
-        var (token, _) = await NewMerchantAsync();
-        await PublishedProductAsync(token, TestRun.Unique("Marlowe candle"));
-        await PublishedProductAsync(token, TestRun.Unique("Marlowe candle"));
+        await PublishedProductAsync(TestRun.Unique("Marlowe candle"));
+        await PublishedProductAsync(TestRun.Unique("Marlowe candle"));
 
         // One Product per page: two pages without publishing more than the home listing can hold.
         await Page.RouteAsync(IsListing, route => route.ContinueAsync(new() { Url = route.Request.Url.Replace("pageSize=20", "pageSize=1") }));
@@ -214,11 +171,10 @@ public class BuyerBrowsingTests(MarketplaceFixture fixture) : BrowserTest(fixtur
     [Fact]
     public async Task A_visitor_filters_products_by_category_and_opens_a_sold_out_one()
     {
-        var (token, _) = await NewMerchantAsync();
         var lamps = await Fixture.CreateCategoryAsync("Lamps", Ct);
         var vases = await Fixture.CreateCategoryAsync("Vases", Ct);
-        var lamp = await Fixture.PublishedProductAsync(token, TestRun.Unique("Lamp"), Ct, [new VariantInput([], 80_000, 0)], categoryId: lamps.Id);
-        var vase = await PublishedProductAsync(token, TestRun.Unique("Vase"), vases.Id);
+        var lamp = await Fixture.PublishedProductAsync(TestRun.Unique("Lamp"), Ct, 80_000, 0, categoryId: lamps.Id);
+        var vase = await PublishedProductAsync(TestRun.Unique("Vase"), vases.Id);
 
         await VisitCategoryAsync(vases);
         await Expect(CardFor(vase.Name)).ToBeVisibleAsync();
@@ -232,14 +188,13 @@ public class BuyerBrowsingTests(MarketplaceFixture fixture) : BrowserTest(fixtur
     }
 
     [Fact]
-    public async Task A_reloaded_product_page_shows_the_merchants_changes()
+    public async Task A_reloaded_product_page_shows_the_admins_changes()
     {
-        var (token, _) = await NewMerchantAsync();
-        var bowl = await Fixture.PublishedProductAsync(token, TestRun.Unique("Bowl"), Ct, [new VariantInput([], 100_000, 5)]);
+        var bowl = await Fixture.PublishedProductAsync(TestRun.Unique("Bowl"), Ct, 100_000, 5);
         await VisitAsync($"/products/{bowl.Id}");
         await Expect(Page.GetByText("100,000 · 5 available")).ToBeVisibleAsync();
 
-        await Fixture.EditAsync(token, bowl, bowl.Name, new VariantInput([], 90_000, 3), Ct);
+        await Fixture.EditAsync(bowl, bowl.Name, 90_000, 3, Ct);
         await Page.ReloadAsync();
 
         await Expect(Page.GetByText("90,000 · 3 available")).ToBeVisibleAsync();
@@ -257,7 +212,7 @@ public class BuyerBrowsingTests(MarketplaceFixture fixture) : BrowserTest(fixtur
         await Expect(Page.GetByRole(AriaRole.Button, new() { Name = "Use light theme" })).ToBeVisibleAsync();
     }
 
-    private static bool IsListing(string url) => url.Contains("/api/marketplace/products?");
+    private static bool IsListing(string url) => url.Contains("/api/shop/products?");
 
     private static Func<string, bool> IsListingFor(string query) => url => IsListing(url) && url.Contains($"query={query}");
 
@@ -275,19 +230,8 @@ public class BuyerBrowsingTests(MarketplaceFixture fixture) : BrowserTest(fixtur
 
     private ILocator CardFor(string productName) => Cards().Filter(new() { HasText = productName });
 
-    private ILocator VariantRow(string optionValues) =>
-        Page.GetByRole(AriaRole.Row).Filter(new() { Has = Page.GetByRole(AriaRole.Cell, new() { Name = optionValues, Exact = true }) });
-
-    /// <summary>A fresh Account that owns a newly opened Merchant, and that Account's token.</summary>
-    private async Task<(string Token, OpenedMerchant Merchant)> NewMerchantAsync()
-    {
-        var account = await Accounts.CreateAsync("merchant", Ct);
-        var token = await Accounts.TokenAsync(account, Ct);
-        return (token, await Fixture.OpenMerchantAsync(token, Ct));
-    }
-
-    private Task<CreatedProduct> PublishedProductAsync(string token, string name, Guid? categoryId = null) =>
-        Fixture.PublishedProductAsync(token, name, Ct, categoryId: categoryId);
+    private Task<CreatedProduct> PublishedProductAsync(string name, Guid? categoryId = null) =>
+        Fixture.PublishedProductAsync(name, Ct, categoryId: categoryId);
 
     /// <summary>
     /// The home listing, filtered by a Category of the test's own. It shows the newest 20 Products first, so
