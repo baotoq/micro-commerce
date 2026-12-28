@@ -3,14 +3,11 @@ import { Navigate, Route, Routes } from 'react-router'
 import { ButtonLink } from '@/components/button-link'
 import { AreaNav, EmptyState, Loading } from '@/components/page'
 import { useSession } from '../session'
-import { FlashSales } from './FlashSales'
 import { ProductForm } from './ProductForm'
 import { ProductList } from './ProductList'
 import { ShopProfile } from './ShopProfile'
-import { TrafficOverview } from './TrafficOverview'
-import { Vouchers } from './Vouchers'
 
-/** The Merchant Centre: the signed-in Account's own Shop, Products and traffic. */
+/** The Merchant Centre: the signed-in Account's own Shop and Products. */
 export function MerchantCentre() {
   const { token, me } = useSession()
 
@@ -29,9 +26,6 @@ export function MerchantCentre() {
       <AreaNav
         links={[
           { to: '/merchant', label: 'Products', end: true },
-          { to: '/merchant/flash-sales', label: 'Flash Sales' },
-          { to: '/merchant/vouchers', label: 'Vouchers' },
-          { to: '/merchant/traffic', label: 'Traffic' },
           { to: '/merchant/shop', label: 'Shop profile' },
         ]}
       />
@@ -39,9 +33,6 @@ export function MerchantCentre() {
         <Route index element={<ProductList />} />
         <Route path="products/new" element={<ProductForm />} />
         <Route path="products/:id" element={<ProductForm key="edit" />} />
-        <Route path="flash-sales" element={<FlashSales />} />
-        <Route path="vouchers" element={<Vouchers />} />
-        <Route path="traffic" element={<TrafficOverview />} />
         <Route path="shop" element={<ShopProfile />} />
       </Routes>
     </section>

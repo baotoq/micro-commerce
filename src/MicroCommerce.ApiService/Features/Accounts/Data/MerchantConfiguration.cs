@@ -24,7 +24,6 @@ internal sealed class MerchantConfiguration : IEntityTypeConfiguration<Merchant>
         builder.Property(m => m.Description).HasColumnName("description").HasMaxLength(Merchant.MaxDescriptionLength);
         builder.Property(m => m.CreatedAt).HasColumnName("created_at");
         builder.Property(m => m.Version).HasColumnName("version").IsConcurrencyToken();
-        builder.Ignore(m => m.DomainEvents);
 
         builder.ComplexProperty(m => m.PickupAddress, address =>
         {

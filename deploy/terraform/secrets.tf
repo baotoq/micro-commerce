@@ -26,7 +26,6 @@ locals {
     }
     dev = {
       api-secrets = {
-        APP_API_TOKEN                        = local.password.dapr
         ConnectionStrings__micro_commerce_db = "Host=postgres.infra;Port=5432;Username=postgres;Password=${local.password.postgres};Database=micro-commerce-db"
         ConnectionStrings__blobs             = "DefaultEndpointsProtocol=http;AccountName=marketplace;AccountKey=${local.password.storage};BlobEndpoint=http://storage.infra:10000/marketplace;"
         Payments__ConfirmationKey            = local.password.payment

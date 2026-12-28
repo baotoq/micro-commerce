@@ -30,20 +30,6 @@ public class TelemetryTests(ApiFixture app) : TestBase<ApiFixture>
         await SpansAsync(trace, "StartWorkflow:CheckoutWorkflow", "RunWorkflow:CheckoutWorkflow", "RunActivity:ExpireCheckout", "RunActivity:ReleaseReservations");
     }
 
-    // US3
-    [Fact]
-    public async Task Reading_the_traffic_overview_traces_clickhouse_without_its_sql_or_password()
-    {
-        var (merchant, _, _) = await app.NewMerchantAsync();
-        var trace = Join(merchant);
-
-        (await merchant.GetAsync("/api/merchant/traffic", Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
-
-        var spans = app.Spans.InTrace(trace).Where(s => s.Source.Name == "ClickHouse.Driver").ToList();
-        spans.ShouldNotBeEmpty();
-        spans.SelectMany(s => s.TagObjects).ShouldAllBe(t => t.Key != "db.statement" && !$"{t.Value}".Contains(ApiFixture.ClickHousePassword));
-    }
-
     // US4. Other tests place Checkouts at the same time, so the totals can only be compared with "at least".
     [Fact]
     public async Task The_marketplaces_own_figures_are_exported()

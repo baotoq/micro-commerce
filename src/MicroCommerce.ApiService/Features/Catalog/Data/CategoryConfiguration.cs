@@ -20,7 +20,6 @@ internal sealed class CategoryConfiguration : IEntityTypeConfiguration<Category>
         builder.Property(c => c.Name).HasColumnName("name").HasMaxLength(Category.MaxNameLength);
         builder.Property(c => c.NormalizedName).HasColumnName("normalized_name").HasMaxLength(Category.MaxNameLength);
         builder.Property(c => c.ParentId).HasColumnName("parent_id");
-        builder.Ignore(c => c.DomainEvents);
 
         builder.HasOne<Category>().WithMany().HasForeignKey(c => c.ParentId).OnDelete(DeleteBehavior.Restrict);
 

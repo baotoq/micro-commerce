@@ -2,7 +2,6 @@ using FastEndpoints;
 using FluentValidation;
 using MicroCommerce.ApiService.Features.Accounts;
 using MicroCommerce.ApiService.Features.Buying.Data;
-using MicroCommerce.ApiService.Features.Buying.Vouchers;
 using MicroCommerce.ApiService.Features.Catalog;
 using MicroCommerce.ApiService.Infrastructure;
 using MicroCommerce.ApiService.Infrastructure.Data;
@@ -16,14 +15,13 @@ using Temporalio.Exceptions;
 
 namespace MicroCommerce.ApiService.Features.Buying;
 
-public sealed record PlaceCheckoutRequest(DeliveryAddressDto DeliveryAddress, long ExpectedTotal, IReadOnlyList<VoucherChoice>? Vouchers = null);
+public sealed record PlaceCheckoutRequest(DeliveryAddressDto DeliveryAddress, long ExpectedTotal);
 
 public sealed class PlaceCheckoutValidator : Validator<PlaceCheckoutRequest>
 {
     public PlaceCheckoutValidator()
     {
         RuleFor(x => x.ExpectedTotal).GreaterThan(0).WithMessage("expectedTotal must be above 0.");
-        RuleFor(x => x.Vouchers).MustBeVoucherChoices();
         RuleFor(x => x.DeliveryAddress).NotNull().WithMessage("deliveryAddress is required.");
         When(x => x.DeliveryAddress is not null, () =>
         {
@@ -48,7 +46,6 @@ public sealed class PlaceCheckoutEndpoint(
     ICurrentAccount currentAccount,
     BuyingDbContext db,
     BuyerCart carts,
-    VoucherDesk desk,
     IStockReservations reservations,
     ITemporalClient temporal,
     IOptions<BuyingOptions> options,
@@ -68,7 +65,7 @@ public sealed class PlaceCheckoutEndpoint(
             s.Responses[201] = "The Checkout was placed: its stock is held and the Cart is empty.";
             s.Responses[400] = "A field is missing or invalid.";
             s.Responses[401] = "Not signed in.";
-            s.Responses[409] = "checkout-open, cart-empty, cart-lines-not-buyable, vouchers-not-usable, checkout-total-changed or cart-conflict.";
+            s.Responses[409] = "checkout-open, cart-empty, cart-lines-not-buyable, checkout-total-changed or cart-conflict.";
             s.Responses[503] = "checkout-unavailable: the payment window couldn't be started.";
         });
     }
@@ -106,14 +103,7 @@ public sealed class PlaceCheckoutEndpoint(
             return;
         }
 
-        var vouchers = await desk.CheckAsync(account.Id, view.Subtotals, req.Vouchers ?? [], ct);
-        if (vouchers.Any(v => v.Refusal is not null))
-        {
-            await Send.ResultAsync(VouchersNotUsable(vouchers));
-            return;
-        }
-
-        if (view.Response.Total - vouchers.Sum(v => v.Discount) != req.ExpectedTotal)
+        if (view.Response.Total != req.ExpectedTotal)
         {
             await Send.ResultAsync(Problems.Conflict(Problems.CheckoutTotalChanged));
             return;
@@ -127,22 +117,18 @@ public sealed class PlaceCheckoutEndpoint(
             cart.Lines.Select(l => Purchase(view.Offers[l.VariantId], l.Quantity)).ToList(),
             Money.From(options.Value.ShippingFee),
             timeProvider.GetUtcNow(),
-            options.Value.PaymentWindow,
-            vouchers.Select(v => v.Usable!).ToList());
+            options.Value.PaymentWindow);
 
         var shortfalls = await reservations.ReserveAsync(
             checkout.Id,
-            account.Id,
-            cart.Lines.ToDictionary(l => l.VariantId, l => new ReservationLine(l.Quantity, view.Offers[l.VariantId].FlashSale?.FlashSaleId)),
+            cart.Lines.ToDictionary(l => l.VariantId, l => l.Quantity),
             checkout.ExpiresAt + options.Value.ReservationGrace,
             ct);
         if (shortfalls.Count > 0)
         {
             await Send.ResultAsync(NotBuyable(shortfalls.Select(s => new CheckoutLineProblem(
                 s.VariantId.Value,
-                s.Availability is null ? CartLineReason.Unavailable
-                    : s.FlashSale ? CartLineReason.FlashSaleLimit
-                    : CartLineReason.NotEnoughAvailable,
+                s.Availability is null ? CartLineReason.Unavailable : CartLineReason.NotEnoughAvailable,
                 s.Availability))));
             return;
         }
@@ -155,10 +141,9 @@ public sealed class PlaceCheckoutEndpoint(
 
         db.Checkouts.Add(checkout);
         cart.Empty();
-        IResult? refused;
         try
         {
-            refused = await SaveAsync(checkout, view.Subtotals, vouchers, ct);
+            await db.SaveChangesAsync(ct);
         }
         catch (Exception e)
         {
@@ -172,13 +157,6 @@ public sealed class PlaceCheckoutEndpoint(
 
             if (update is not DbUpdateConcurrencyException) throw;
             await Send.ResultAsync(Problems.Conflict(Problems.CartConflict));
-            return;
-        }
-
-        if (refused is not null)
-        {
-            await EndWorkflowAsync(checkout.Id);
-            await Send.ResultAsync(refused);
             return;
         }
 
@@ -200,34 +178,6 @@ public sealed class PlaceCheckoutEndpoint(
     /// <summary>Points the Buyer to the open Checkout; its ID is null when it expired in the meantime.</summary>
     private static IResult CheckoutOpen(CheckoutId? open) =>
         Problems.Conflict(Problems.CheckoutOpen, new() { ["checkoutId"] = open?.Value });
-
-    /// <summary>
-    /// Saves the Checkout and the emptied Cart, and with that uses the Vouchers. They are checked again under
-    /// their locks, so the last use goes to one Checkout only (022 FR-006). Returns the refusal when one fell through.
-    /// </summary>
-    private Task<IResult?> SaveAsync(
-        Checkout checkout, IReadOnlyDictionary<MerchantId, long> subtotals, IReadOnlyList<CheckedVoucher> vouchers, CancellationToken ct) =>
-        db.Database.CreateExecutionStrategy().ExecuteAsync(async Task<IResult?> () =>
-        {
-            await using var transaction = await db.Database.BeginTransactionAsync(ct);
-            if (vouchers.Count > 0)
-            {
-                await desk.LockAsync(vouchers.Select(v => v.Usable!.Id), ct);
-                var now = await desk.CheckAsync(checkout.AccountId, subtotals, vouchers.Select(v => v.Choice).ToList(), ct);
-                if (now.Any(v => v.Refusal is not null)) return VouchersNotUsable(now);
-                // Its Merchant changed it just now.
-                if (!now.Select(v => v.Discount).SequenceEqual(vouchers.Select(v => v.Discount))) return Problems.Conflict(Problems.CheckoutTotalChanged);
-            }
-
-            // Accepted only once committed, so that a retry saves everything again.
-            await db.SaveChangesAsync(acceptAllChangesOnSuccess: false, ct);
-            await transaction.CommitAsync(ct);
-            db.ChangeTracker.AcceptAllChanges();
-            return null;
-        });
-
-    private static IResult VouchersNotUsable(IEnumerable<CheckedVoucher> vouchers) =>
-        Problems.Conflict(Problems.VouchersNotUsable, new() { ["vouchers"] = vouchers.Where(v => v.Refusal is not null).Select(v => v.ToResponse()).ToList() });
 
     private static IResult NotBuyable(IEnumerable<CheckoutLineProblem> lines) =>
         Problems.Conflict(Problems.CartLinesNotBuyable, new() { ["lines"] = lines.ToList() });

@@ -15,12 +15,12 @@ public class DomainRuleViolationHandlerTests
         var context = new DefaultHttpContext();
 
         var handled = await new DomainRuleViolationHandler(_problemDetails)
-            .TryHandleAsync(context, new DomainRuleViolation("A sample process must wait between 1 and 300 seconds"), TestContext.Current.CancellationToken);
+            .TryHandleAsync(context, new DomainRuleViolation("A payment window must last between 1 and 300 seconds"), TestContext.Current.CancellationToken);
 
         handled.ShouldBeTrue();
         context.Response.StatusCode.ShouldBe(StatusCodes.Status422UnprocessableEntity);
         await _problemDetails.Received(1).TryWriteAsync(Arg.Is<ProblemDetailsContext>(c =>
-            c.ProblemDetails.Status == 422 && c.ProblemDetails.Detail == "A sample process must wait between 1 and 300 seconds"));
+            c.ProblemDetails.Status == 422 && c.ProblemDetails.Detail == "A payment window must last between 1 and 300 seconds"));
     }
 
     [Fact]

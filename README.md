@@ -1,7 +1,8 @@
 # MicroCommerce
 
-A Marketplace built on .NET 11, Aspire, FastEndpoints, EF Core with PostgreSQL, ClickHouse, Temporal,
-Dapr, Keycloak and a React + Vite web app, with a notification service in Go on Kratos. The domain vocabulary is in [CONTEXT.md](CONTEXT.md) and the
+A Marketplace built on .NET 11, Aspire, FastEndpoints, EF Core with PostgreSQL, Temporal,
+Dapr, Keycloak and a React + Vite web app, with a notification service in Go on Kratos. It is being rebuilt as a simple
+shop of seven small services: see [the specs](specs/README.md). The domain vocabulary is in [CONTEXT.md](CONTEXT.md) and the
 engineering rules are in [the constitution](.specify/memory/constitution.md).
 
 ## Prerequisites
@@ -38,15 +39,15 @@ export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 aspire run
 ```
 
-This starts PostgreSQL, ClickHouse, Redis, Temporal, Keycloak (with the `micro-commerce` realm imported), Azure
+This starts PostgreSQL, Redis, Temporal, Keycloak (with the `micro-commerce` realm imported), Azure
 Blob Storage as the Azurite emulator (`storage` and `blobs`, for Product images), the ApiService
 with its Dapr sidecar, the notification service with its own, Mailpit, and the web app. In Development the API also seeds a starter Category tree.
 Then:
 
 - **Dashboard**: the URL that `aspire run` prints. Every resource should become Running or Healthy.
-  **Traces** follow a click from the browser (`web-browser`) through the API, its database and ClickHouse calls and
+  **Traces** follow a click from the browser (`web-browser`) through the API, its database calls and
   the Temporal workflows. **Metrics** has the Marketplace's own figures under `apiservice` › `MicroCommerce.Buying`,
-  such as Checkouts by status and failed Payment Attempts ([035](specs/035-telemetry/spec.md)).
+  such as Checkouts by status and failed Payment Attempts.
 - **Web app**: <http://localhost:5173>.
 - **API reference (Scalar)**: `<apiservice-url>/scalar/v1`, in Development only. The OpenAPI
   document is at `<apiservice-url>/openapi/v1.json`.
@@ -62,13 +63,8 @@ Dev runs keep their containers and data volumes between runs. Keycloak imports t
 it doesn't have it yet, so after editing `deploy/k8s/infra/keycloak/realms/micro-commerce-realm.json`,
 delete the Keycloak container and its volume. **Coming from before 029?** The realm now has passkeys turned
 on (and, since 002, the `merchant` user), so delete them once. **Coming from before 019?** The same goes: without the
-notification service's client, no email is sent.
-
-The Traffic Overview (Product views and Search keywords, replicated from PostgreSQL to ClickHouse) is walked
-through in [specs/030-traffic-overview/quickstart.md](specs/030-traffic-overview/quickstart.md).
-
-The Catalog (open a Merchant, list Products, browse, Categories, moderation) is walked through in
-[specs/002-product-catalog/quickstart.md](specs/002-product-catalog/quickstart.md).
+notification service's client, no email is sent. **Coming from when it had a Traffic Overview?** ClickHouse is gone: delete
+its container and the `clickhouse-data` volume.
 
 A signed-in Buyer fills a Cart and places a Checkout, which holds the stock for 15 minutes. A Temporal
 workflow, `checkout-{id}`, then expires it and releases the stock, unless the Buyer pays first.
@@ -89,15 +85,8 @@ These settings of the ApiService change it:
 | `SimulatedProvider:Enabled` | `true` in Development | Whether the simulated payment provider exists |
 | `SimulatedProvider:ConfirmationUrl` | set by the AppHost | Where it sends its confirmations: the ApiService itself |
 
-A Merchant schedules a Flash Sale under **Merchant Centre › Flash Sales**. It starts and ends by the
-clock, and Product pages that are already open show the price, the countdown and what is left without a
-reload.
-
-A Merchant creates Vouchers under **Merchant Centre › Vouchers** and hands out their codes. A Buyer types one
-at Checkout, at most one per Shop.
-
 The bell tells an Account what happened to its Checkouts and Products, at once and without a reload. Under **See all and choose
-your emails** it turns off the emails that aren't about money ([019](specs/019-notifications/plan.md)).
+your emails** it turns off the emails that aren't about money.
 
 ## Run on Kubernetes
 
@@ -119,19 +108,18 @@ terraform -chdir=deploy/terraform output account_passwords   # to sign in
 ```
 
 Image Updater needs a GitHub token and a signing key:
-[set them up once](specs/036-gitops/quickstart.md#scenario-2-let-new-versions-deploy-themselves-us1). Without a token the
+[set them up once](docs/kubernetes.md#let-new-versions-deploy-themselves). Without a token the
 cluster stays on the image tags that are in Git.
 
-Then open <http://localhost:5173>, or Argo CD at <http://localhost:8081>. [The quickstart](specs/036-gitops/quickstart.md)
-shows how to roll back and how to try work that isn't merged with `aspire deploy`. To put load on it, kill copies and see
-what survives, follow [031's quickstart](specs/031-kubernetes-deployment/quickstart.md) from scenario 2.
+Then open <http://localhost:5173>, or Argo CD at <http://localhost:8081>. [The guide](docs/kubernetes.md)
+shows how to roll back, how to try work that isn't merged with `aspire deploy`, and how to put load on it, kill copies and
+see what survives.
 `terraform -chdir=deploy/terraform destroy` removes everything.
 
 A setting, image or Secret added to the AppHost also goes in `deploy/k8s` or `deploy/terraform/secrets.tf`; a test fails
 until it does.
 
-The cluster has no ClickHouse, so the Traffic Overview reports itself as unavailable there. Mailpit catches the emails there
-too: `kubectl -n infra port-forward service/mailpit 8025`, then open <http://localhost:8025>.
+Mailpit catches the emails there too: `kubectl -n infra port-forward service/mailpit 8025`, then open <http://localhost:8025>.
 
 ## Layout
 
@@ -144,17 +132,15 @@ Directory.Build.props                # nullable, warnings as errors, Sonar's ana
 Directory.Packages.props             # every package version, pinned centrally
 
 src/
-├── MicroCommerce.AppHost/           # Aspire: postgres, clickhouse, redis, temporal, keycloak, azurite, dapr pubsub, apiservice and notifications + sidecars, mailpit, web
-│   └── ClickHouse/                  # where ClickHouse finds PostgreSQL; values come from ${ENV}
+├── MicroCommerce.AppHost/           # Aspire: postgres, redis, temporal, keycloak, azurite, dapr pubsub, apiservice and notifications + sidecars, mailpit, web
 ├── MicroCommerce.ServiceDefaults/   # OpenTelemetry, health checks, service discovery, resilience
 ├── MicroCommerce.Domain/            # aggregates, value objects and typed IDs; references only Vogen
 ├── MicroCommerce.ApiService/
 │   ├── Features/                    # vertical slices: endpoints, validators, workflows, handlers
 │   │   ├── Accounts/                # Merchants (own DbContext, schema accounts)
-│   │   ├── Buying/                  # Carts, Checkouts, Vouchers, Payments and Refunds (own DbContext, schema buying)
-│   │   ├── Catalog/                 # Categories, Products, images, Marketplace, Reservations, Flash Sales (own DbContext, schema catalog)
-│   │   ├── SimulatedProvider/       # stands in for a payment provider; development only
-│   │   └── Traffic/                 # Product views, searches, Traffic Overview (own DbContext, schema traffic)
+│   │   ├── Buying/                  # Carts, Checkouts, Payments and Refunds (own DbContext, schema buying)
+│   │   ├── Catalog/                 # Categories, Products, images, Marketplace, Reservations (own DbContext, schema catalog)
+│   │   └── SimulatedProvider/       # stands in for a payment provider; development only
 │   └── Infrastructure/              # Data (EF Core), Messaging (Dapr), Mapping (Mapperly), OpenApi
 ├── MicroCommerce.Notifications/     # Go and Kratos v3: Notifications and emails (own schema notifications)
 │   ├── api/                         # its API in protobuf, and the code generated from it
@@ -175,8 +161,7 @@ tests/
 ├── MicroCommerce.UnitTests/         # no infrastructure
 ├── MicroCommerce.FunctionalTests/   # API in process, Testcontainers
 ├── MicroCommerce.IntegrationTests/  # whole AppHost, Aspire.Hosting.Testing
-├── MicroCommerce.E2ETests/          # whole AppHost in a real browser, Playwright
-└── load/                            # k6
+└── MicroCommerce.E2ETests/          # whole AppHost in a real browser, Playwright
 ```
 
 ## Migrations
@@ -186,11 +171,9 @@ migrations. To add one:
 
 ```bash
 cd src/MicroCommerce.ApiService
-dotnet ef migrations add <Name> --context AppDbContext      -o Infrastructure/Data/Migrations
 dotnet ef migrations add <Name> --context AccountsDbContext -o Features/Accounts/Data/Migrations
 dotnet ef migrations add <Name> --context BuyingDbContext   -o Features/Buying/Data/Migrations
 dotnet ef migrations add <Name> --context CatalogDbContext  -o Features/Catalog/Data/Migrations
-dotnet ef migrations add <Name> --context TrafficDbContext  -o Features/Traffic/Data/Migrations
 ```
 
 The notification service applies its own at startup, from `src/MicroCommerce.Notifications/internal/data/migrations`.
@@ -259,9 +242,9 @@ doesn't support 7 yet.
 | Suite | Covers | Needs |
 |-------|--------|-------|
 | `tests/MicroCommerce.UnitTests` | Domain rules, validators, the Mapperly response mappings, request context, exception handling, activities with NSubstitute doubles, and the workflow on Temporal's time-skipping test server | No database, container or running service. The Temporal test server binary is downloaded on first use and cached. |
-| `tests/MicroCommerce.FunctionalTests` | Every endpoint in process (FastEndpoints.Testing) with signed test tokens: success, validation, 401 and 403. Also the inbox de-duplication, and the workflow against a real Temporal server. Also the Helm chart that `aspire deploy` installs | A container runtime (Testcontainers: PostgreSQL, ClickHouse, Temporal and Azurite) |
-| `tests/MicroCommerce.IntegrationTests` | The whole AppHost (Aspire.Hosting.Testing): every resource healthy, real Keycloak tokens against `/api/me`, the sample process end to end through the real Dapr sidecar, an API restart while a process or a Checkout waits, and the Notifications and email that follow | A container runtime, Go and the Dapr CLI (`dapr init --slim`) |
-| `tests/MicroCommerce.E2ETests` | What a person does in Chromium against the whole AppHost: sign-in and passkeys, a Buyer's browsing, Cart, Checkout and payment up to the email in Mailpit, a Merchant's Shop, Products, Flash Sales, Vouchers and Traffic Overview, and the Platform Operator area | What the integration tests need, and port 5174 free. Chromium downloads itself on the first run |
+| `tests/MicroCommerce.FunctionalTests` | Every endpoint in process (FastEndpoints.Testing) with signed test tokens: success, validation, 401 and 403. Also the workflows against a real Temporal server. Also the Helm chart that `aspire deploy` installs | A container runtime (Testcontainers: PostgreSQL, Temporal and Azurite) |
+| `tests/MicroCommerce.IntegrationTests` | The whole AppHost (Aspire.Hosting.Testing): every resource healthy, real Keycloak tokens against `/api/me`, an API restart while a Checkout waits, and the Notifications and email that follow | A container runtime, Go and the Dapr CLI (`dapr init --slim`) |
+| `tests/MicroCommerce.E2ETests` | What a person does in Chromium against the whole AppHost: sign-in and passkeys, a Buyer's browsing, Cart, Checkout and payment up to the email in Mailpit, a Merchant's Shop and Products, and the Platform Operator area | What the integration tests need, and port 5174 free. Chromium downloads itself on the first run |
 | `src/MicroCommerce.Notifications` (Go) | Unit tests: which event says what, the configuration, and faults that a real system can't be made to have. The rest run the whole service, or its store, on real systems: tokens and verified addresses from Keycloak with the dev realm, emails in Mailpit, retries, an outage and a restart, the live stream and the daily deletion | A container runtime (Testcontainers: PostgreSQL, Temporal, Keycloak and Mailpit). `-short` runs the unit tests only, without one |
 | `src/MicroCommerce.Web` (Vitest) | The home page signed out, signed in, and with the API unreachable; the theme and the Category dialogs; the Variant grid, price, image order and authenticated image helpers | Nothing |
 
@@ -326,26 +309,3 @@ The restart test (`Category=Restart`) also runs on its own for the 10-run reliab
 ```bash
 for i in $(seq 10); do dotnet test --project tests/MicroCommerce.IntegrationTests -- --filter-trait "Category=Restart" || break; done
 ```
-
-### Load test
-
-[tests/load/flash-sale.js](tests/load/flash-sale.js) lets 200 Buyers race for 10 Flash Sale units while 50
-people keep reloading the Product page. It fails unless exactly 10 are sold and the p95 stays within the
-specs. It creates hundreds of Accounts, so run it against a throwaway Marketplace. Start one:
-
-```bash
-aspire run -- --EphemeralResources=true --FixedPorts=true
-```
-
-Then, with `keycloak-password` from the dashboard's **Parameters**:
-
-```bash
-export KEYCLOAK_ADMIN_PASSWORD=...
-docker run --rm --network host -v "$PWD/tests/load:/load:ro" \
-  -e API_URL=http://localhost:5455 -e KEYCLOAK_URL=https://localhost:8080 \
-  -e KEYCLOAK_ADMIN_PASSWORD -e K6_INSECURE_SKIP_TLS_VERIFY=true \
-  grafana/k6:2.4.0 run /load/flash-sale.js
-```
-
-The first run after a start also measures the warm-up, so go by the second one. `BUYERS`, `UNITS` and
-`VIEWERS` change the size.

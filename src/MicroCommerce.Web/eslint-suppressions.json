@@ -17,7 +17,7 @@
   },
   "src/buying/CartPage.tsx": {
     "sonarjs/prefer-read-only-props": {
-      "count": 3
+      "count": 2
     }
   },
   "src/buying/Checkouts.tsx": {
@@ -40,11 +40,6 @@
   },
   "src/buying/SimulatedProvider.tsx": {
     "a11y/prefer-tag-over-role": {
-      "count": 1
-    }
-  },
-  "src/buying/VoucherField.tsx": {
-    "sonarjs/prefer-read-only-props": {
       "count": 1
     }
   },
@@ -122,16 +117,6 @@
       "count": 1
     }
   },
-  "src/lib/traffic.ts": {
-    "sonarjs/no-nested-conditional": {
-      "count": 1
-    }
-  },
-  "src/marketplace/FlashSale.tsx": {
-    "sonarjs/prefer-read-only-props": {
-      "count": 1
-    }
-  },
   "src/marketplace/Home.tsx": {
     "sonarjs/deprecation": {
       "count": 2
@@ -142,26 +127,11 @@
       "count": 1
     }
   },
-  "src/marketplace/ProductPage.test.tsx": {
-    "sonarjs/no-nested-conditional": {
-      "count": 2
-    }
-  },
   "src/marketplace/ProductPage.tsx": {
     "sonarjs/no-nested-template-literals": {
       "count": 1
     },
     "sonarjs/prefer-read-only-props": {
-      "count": 2
-    }
-  },
-  "src/marketplace/flashSale.test.tsx": {
-    "sonarjs/public-static-readonly": {
-      "count": 1
-    }
-  },
-  "src/merchant/FlashSales.tsx": {
-    "sonarjs/deprecation": {
       "count": 2
     }
   },
@@ -203,38 +173,6 @@
   "src/merchant/ShopProfile.tsx": {
     "sonarjs/no-nested-conditional": {
       "count": 2
-    }
-  },
-  "src/merchant/TrafficOverview.test.tsx": {
-    "sonarjs/no-nested-conditional": {
-      "count": 1
-    }
-  },
-  "src/merchant/TrafficOverview.tsx": {
-    "sonarjs/no-nested-conditional": {
-      "count": 1
-    },
-    "sonarjs/prefer-read-only-props": {
-      "count": 1
-    }
-  },
-  "src/merchant/ViewsChart.tsx": {
-    "a11y/prefer-tag-over-role": {
-      "count": 2
-    },
-    "sonarjs/prefer-read-only-props": {
-      "count": 1
-    }
-  },
-  "src/merchant/Vouchers.tsx": {
-    "sonarjs/deprecation": {
-      "count": 2
-    },
-    "sonarjs/no-nested-template-literals": {
-      "count": 1
-    },
-    "sonarjs/prefer-read-only-props": {
-      "count": 1
     }
   },
   "src/notifications/NotificationText.tsx": {

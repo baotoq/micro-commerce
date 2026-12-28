@@ -1,4 +1,4 @@
-export type CartLineReason = 'Unavailable' | 'NotEnoughAvailable' | 'FlashSaleLimit' | 'OwnMerchant' | 'TotalTooLarge'
+export type CartLineReason = 'Unavailable' | 'NotEnoughAvailable' | 'OwnMerchant' | 'TotalTooLarge'
 
 export type CartLine = {
   variantId: string
@@ -17,20 +17,6 @@ export type CartLine = {
 }
 
 export type Cart = { lines: CartLine[]; itemsTotal: number; shippingTotal: number; total: number }
-
-export type VoucherChoice = { merchantId: string; code: string }
-
-/** Why a Voucher can't be used. */
-export type VoucherRefusal = 'Unknown' | 'NotStarted' | 'Ended' | 'UsedUp' | 'AlreadyUsed' | 'BelowMinimum'
-
-/** What the Cart would cost with some Vouchers. The minimum is there only when it isn't reached. */
-export type CheckoutPreview = {
-  itemsTotal: number
-  discountTotal: number
-  shippingTotal: number
-  total: number
-  vouchers: { merchantId: string; code: string; discount: number; reason: VoucherRefusal | null; minimumSpend: number | null }[]
-}
 
 export type DeliveryAddress = { recipientName: string; phone: string; street: string; ward: string; province: string }
 
@@ -53,15 +39,12 @@ export type Checkout = {
   paidAt: string | null
   deliveryAddress: DeliveryAddress
   itemsTotal: number
-  discountTotal: number
   shippingTotal: number
   total: number
   merchants: {
     merchantId: string
     shopName: string
     subtotal: number
-    voucherCode: string | null
-    discount: number
     shippingFee: number
     lines: OrderLine[]
   }[]

@@ -70,7 +70,7 @@ public sealed class AddCartLineEndpoint(ICurrentAccount currentAccount, BuyerCar
         }
 
         var variantId = VariantId.From(req.VariantId);
-        if (!(await catalog.GetOffersAsync([variantId], account.Id, ct)).ContainsKey(variantId))
+        if (!(await catalog.GetOffersAsync([variantId], ct)).ContainsKey(variantId))
         {
             await Send.NotFoundAsync(ct);
             return;

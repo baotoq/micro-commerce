@@ -78,7 +78,6 @@ IResourceBuilder<IResourceWithConnectionString> blobs = publishing
     }).AddBlobs("blobs");
 
 var api = builder.AddDotnetProject("apiservice", "../MicroCommerce.ApiService/MicroCommerce.ApiService.csproj")
-    .WithEnvironment("APP_API_TOKEN", daprAppApiToken)
     .WithExternalHttpEndpoints()
     // Over plain HTTP, so the check doesn't depend on the machine trusting the ASP.NET dev certificate.
     .WithHttpHealthCheck("/health", endpointName: "http")
@@ -98,39 +97,9 @@ var api = builder.AddDotnetProject("apiservice", "../MicroCommerce.ApiService/Mi
 api.WithEnvironment("Payments__ConfirmationKey", paymentConfirmationKey)
     .WithEnvironment("SimulatedProvider__ConfirmationUrl", api.GetEndpoint("http"));
 
-// The Traffic Overview's figures (constitution 1.6.0). ClickHouse subscribes to PostgreSQL itself, with the
-// address and credentials below; the API tells it which tables (TrafficReplication). Local runs only: the
-// bind mounts can't be published, and without ClickHouse only the Traffic Overview is unavailable.
-if (!publishing)
-{
-    // Logical replication feeds ClickHouse (030 research R1). The limit keeps a ClickHouse that is gone for
-    // long from filling the disk with WAL: it loses its replication slot instead (R2).
-    postgres.WithArgs("-c", "wal_level=logical", "-c", "max_slot_wal_keep_size=1GB");
-
-    var clickhousePassword = AddSecret("clickhouse-password");
-    var postgresEndpoint = postgres.GetEndpoint("tcp");
-    var clickhouse = builder.AddContainer("clickhouse", "clickhouse/clickhouse-server", "26.12.8.12")
-        .WithHttpEndpoint(targetPort: 8123, name: "http")
-        .WithHttpHealthCheck("/ping")
-        .WithBindMount("./ClickHouse/marketplace-postgres.xml", "/etc/clickhouse-server/config.d/marketplace-postgres.xml", isReadOnly: true)
-        .WithBindMount("./ClickHouse/traffic-user.xml", "/etc/clickhouse-server/users.d/traffic-user.xml", isReadOnly: true)
-        .WithEnvironment("CLICKHOUSE_USER", "traffic")
-        .WithEnvironment("CLICKHOUSE_PASSWORD", clickhousePassword)
-        .WithEnvironment("MC_POSTGRES_HOST", postgresEndpoint.Property(EndpointProperty.Host))
-        .WithEnvironment("MC_POSTGRES_PORT", postgresEndpoint.Property(EndpointProperty.Port))
-        .WithEnvironment("MC_POSTGRES_DATABASE", db.Resource.DatabaseName)
-        .WithEnvironment("MC_POSTGRES_USER", "postgres")
-        .WithEnvironment("MC_POSTGRES_PASSWORD", postgres.Resource.PasswordParameter);
-    if (!ephemeral)
-    {
-        clickhouse.WithVolume("clickhouse-data", "/var/lib/clickhouse").WithLifetime(ContainerLifetime.Persistent);
-    }
-
-    // No WaitFor: the API starts without ClickHouse and keeps trying to reach it.
-    var clickhouseHttp = clickhouse.GetEndpoint("http");
-    api.WithEnvironment("ConnectionStrings__clickhouse", ReferenceExpression.Create(
-        $"Host={clickhouseHttp.Property(EndpointProperty.Host)};Port={clickhouseHttp.Property(EndpointProperty.Port)};Username=traffic;Password={clickhousePassword};Timeout=5"));
-}
+// Not used any more. Data volumes from before ClickHouse was removed hold a logical replication slot, and
+// PostgreSQL refuses to start on one without this. The limit keeps the slot from filling the disk.
+if (!publishing) postgres.WithArgs("-c", "wal_level=logical", "-c", "max_slot_wal_keep_size=1GB");
 
 var web = builder.AddViteApp("web", "../MicroCommerce.Web")
     .WithPnpm()
@@ -225,18 +194,18 @@ else
         .WithMetadata("redisPassword", redis.Resource.PasswordParameter!);
 
     api.WithDaprSidecar(sidecar => AddPubSub(sidecar, "apiservice"));
-    notifications.WithDaprSidecar(sidecar => AddPubSub(sidecar, "notifications"));
+    // The sidecar resource has no WithEnvironment; the toolkit copies environment callbacks from it onto the
+    // daprd process. daprd then sends the token as the dapr-api-token header.
+    notifications.WithDaprSidecar(sidecar => AddPubSub(sidecar, "notifications")
+        .WithAnnotation(new EnvironmentCallbackAnnotation(c => c.EnvironmentVariables["APP_API_TOKEN"] = daprAppApiToken.Resource)));
 
     // No WaitFor: without the service, only the bell and the emails are missing.
     web.WithReference(notifications.GetEndpoint("http"));
 
-    void AddPubSub(IResourceBuilder<IDaprSidecarResource> sidecar, string appId) => sidecar
+    IResourceBuilder<IDaprSidecarResource> AddPubSub(IResourceBuilder<IDaprSidecarResource> sidecar, string appId) => sidecar
         // Only pub/sub is used. With the addresses left at their defaults, daprd waits for a placement and a
         // scheduler service that `dapr init --slim` doesn't start, and never reports healthy.
         .WithOptions(new DaprSidecarOptions { AppId = appId, PlacementHostAddress = "", SchedulerHostAddress = "" })
-        // The sidecar resource has no WithEnvironment; the toolkit copies environment callbacks
-        // from it onto the daprd process. daprd then sends the token as the dapr-api-token header.
-        .WithAnnotation(new EnvironmentCallbackAnnotation(c => c.EnvironmentVariables["APP_API_TOKEN"] = daprAppApiToken.Resource))
         .WithReference(pubsub);
 }
 

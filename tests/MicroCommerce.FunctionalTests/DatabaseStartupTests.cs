@@ -4,7 +4,7 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
-using MicroCommerce.ApiService.Infrastructure.Data;
+using MicroCommerce.ApiService.Features.Catalog.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -48,8 +48,6 @@ public class DatabaseStartupTests : IAsyncLifetime
             b.UseSetting("Aspire:Npgsql:EntityFrameworkCore:PostgreSQL:DisableRetry", "true");
             // This test is about the database: no blob storage, and no blob health check either.
             b.UseSetting("ConnectionStrings:blobs", "UseDevelopmentStorage=true");
-            // Nor ClickHouse: nothing listens on port 1, and the API must become healthy without it (030 FR-009).
-            b.UseSetting("ConnectionStrings:clickhouse", "Host=127.0.0.1;Port=1;Username=traffic;Timeout=2");
             b.UseSetting("Aspire:Azure:Storage:Blobs:DisableHealthChecks", "true");
         });
     }
@@ -78,7 +76,7 @@ public class DatabaseStartupTests : IAsyncLifetime
         }
 
         await using var scope = _factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
         (await db.Database.GetPendingMigrationsAsync(ct)).ShouldBeEmpty();
     }
 

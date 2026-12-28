@@ -26,7 +26,6 @@
     --color-sidebar-primary: var(--sidebar-primary);
     --color-sidebar-foreground: var(--sidebar-foreground);
     --color-sidebar: var(--sidebar);
-    --color-sale: var(--sale);
     --color-brand: var(--brand);
     --color-chart-5: var(--chart-5);
     --color-chart-4: var(--chart-4);
@@ -77,7 +76,6 @@
     --accent-foreground: oklch(0.205 0 0);
     --destructive: oklch(0.577 0.245 27.325);
     --brand: var(--primary);
-    --sale: oklch(0.55 0.2 27);
     --border: oklch(0.922 0 0);
     --input: oklch(0.922 0 0);
     --ring: oklch(0.708 0 0);
@@ -115,7 +113,6 @@
     --destructive: oklch(0.704 0.191 22.216);
     /* The primary colour is too dark for text and lines on a dark page. */
     --brand: oklch(0.623 0.214 259.815);
-    --sale: oklch(0.74 0.16 27);
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 15%);
     --ring: oklch(0.556 0 0);

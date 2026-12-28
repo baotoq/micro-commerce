@@ -8,7 +8,7 @@ namespace MicroCommerce.IntegrationTests;
 /// <summary>
 /// The whole Catalog through the real AppHost: a seeded Merchant owner signs in with Keycloak, opens a
 /// Merchant, lists a Product in the starter Category tree, uploads an image to Azurite and publishes;
-/// an anonymous visitor then finds the Product and downloads its image (User Stories 1, 2, 3 and 5), and the Merchant sees the view.
+/// an anonymous visitor then finds the Product and downloads its image (User Stories 1, 2, 3 and 5).
 /// </summary>
 public class CatalogSmokeTests(AppHostFixture fixture)
 {
@@ -21,8 +21,6 @@ public class CatalogSmokeTests(AppHostFixture fixture)
     private sealed record Card(Guid Id, string? CoverImageUrl);
 
     private sealed record Page(List<Card> Items);
-
-    private sealed record Traffic(long TotalViews);
 
     [Fact]
     public async Task A_merchant_lists_a_product_with_an_image_and_a_visitor_finds_it()
@@ -69,21 +67,6 @@ public class CatalogSmokeTests(AppHostFixture fixture)
         var image = await api.GetAsync(card.CoverImageUrl!, ct);
         image.StatusCode.ShouldBe(HttpStatusCode.OK);
         image.Content.Headers.ContentType!.MediaType.ShouldBe("image/png");
-
-        // The visitor's view reaches the Merchant's Traffic Overview through ClickHouse (030).
-        (await api.PostAsJsonAsync($"/api/marketplace/products/{product.Id}/views", new { }, ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        using var arrival = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        arrival.CancelAfter(TimeSpan.FromSeconds(30));
-        while (await TotalViewsAsync(arrival.Token) != 1) await Task.Delay(500, arrival.Token);
-
-        // Null while ClickHouse is still taking its first snapshot (503).
-        async Task<long?> TotalViewsAsync(CancellationToken token)
-        {
-            using var request = new HttpRequestMessage(HttpMethod.Get, "/api/merchant/traffic?days=7");
-            request.Headers.Authorization = bearer;
-            var response = await api.SendAsync(request, token);
-            return response.IsSuccessStatusCode ? (await response.Content.ReadFromJsonAsync<Traffic>(token))!.TotalViews : null;
-        }
 
         async Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, object body, HttpStatusCode expected)
         {

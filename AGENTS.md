@@ -28,7 +28,7 @@ A pull request that changes what a user sees MUST show screenshots of the change
 - Commit the images to the branch in the feature's `specs/<NNN-name>/screenshots/`, or in
   `docs/screenshots/<topic>/` when there is no spec. Embed them with a URL pinned to the commit, so they
   still load after the branch is deleted:
-  `![Traffic page](https://raw.githubusercontent.com/baotoq/micro-commerce/<commit-sha>/<path>.png)`
+  `![Cart page](https://raw.githubusercontent.com/baotoq/micro-commerce/<commit-sha>/<path>.png)`
 - The repository is public: use seeded or made-up data only, with no passwords, tokens or personal data in
   the picture.
 - If you can't take a screenshot, say so and why in the description. Don't leave it out silently.

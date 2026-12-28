@@ -22,9 +22,6 @@ public enum CartLineReason
     /// <summary>The quantity is above Availability.</summary>
     NotEnoughAvailable,
 
-    /// <summary>The quantity is above what the Account can still buy at the Flash Sale price.</summary>
-    FlashSaleLimit,
-
     /// <summary>It belongs to the Account's own Merchant.</summary>
     OwnMerchant,
 
@@ -54,13 +51,7 @@ public sealed record CartLineResponse(
 public sealed record CartResponse(IReadOnlyList<CartLineResponse> Lines, long ItemsTotal, long ShippingTotal, long Total);
 
 /// <summary>A Cart as shown, and the offers it was read from.</summary>
-public sealed record CartView(CartResponse Response, IReadOnlyDictionary<VariantId, VariantOffer> Offers)
-{
-    /// <summary>What the lines that can be bought add up to, by Merchant.</summary>
-    public IReadOnlyDictionary<MerchantId, long> Subtotals => Response.Lines.Where(l => l.Reason is null)
-        .GroupBy(l => Offers[VariantId.From(l.VariantId)].MerchantId)
-        .ToDictionary(g => g.Key, g => g.Sum(l => l.LineTotal!.Value));
-}
+public sealed record CartView(CartResponse Response, IReadOnlyDictionary<VariantId, VariantOffer> Offers);
 
 /// <summary>Loads, saves and shows a Cart. Prices and Availability are always read live from Catalog.</summary>
 public sealed class BuyerCart(BuyingDbContext db, ICatalogLookup catalog, IMerchantDirectory merchants, IOptions<BuyingOptions> options)
@@ -94,7 +85,7 @@ public sealed class BuyerCart(BuyingDbContext db, ICatalogLookup catalog, IMerch
 
     public async Task<CartView> ViewAsync(Cart cart, CancellationToken ct)
     {
-        var offers = await catalog.GetOffersAsync(cart.Lines.Select(l => l.VariantId).ToList(), cart.Id, ct);
+        var offers = await catalog.GetOffersAsync(cart.Lines.Select(l => l.VariantId).ToList(), ct);
         var own = await merchants.FindByAccountAsync(cart.Id, ct);
 
         var shippingFee = options.Value.ShippingFee;
@@ -116,7 +107,6 @@ public sealed class BuyerCart(BuyingDbContext db, ICatalogLookup catalog, IMerch
             CartLineReason? reason =
                 own?.Id == offer.MerchantId ? CartLineReason.OwnMerchant
                 : line.Quantity > offer.Availability ? CartLineReason.NotEnoughAvailable
-                : line.Quantity > offer.FlashSale?.CanBuy ? CartLineReason.FlashSaleLimit
                 : lineTotal > Money.MaxValue - itemsTotal - shippingTotal - fee ? CartLineReason.TotalTooLarge
                 : null;
             if (reason is null)
@@ -130,12 +120,7 @@ public sealed class BuyerCart(BuyingDbContext db, ICatalogLookup catalog, IMerch
                 line.VariantId.Value, line.Quantity, offer.ProductId.Value, offer.ProductName, offer.OptionValues,
                 offer.MerchantId.Value, offer.ShopName, offer.UnitPrice.Value,
                 reason == CartLineReason.TotalTooLarge ? null : lineTotal, offer.CoverImageUrl,
-                reason switch
-                {
-                    CartLineReason.NotEnoughAvailable => offer.Availability,
-                    CartLineReason.FlashSaleLimit => offer.FlashSale!.CanBuy,
-                    _ => null,
-                }, reason));
+                reason == CartLineReason.NotEnoughAvailable ? offer.Availability : null, reason));
         }
 
         return new CartView(new CartResponse(lines, itemsTotal, shippingTotal, itemsTotal + shippingTotal), offers);

@@ -21,12 +21,11 @@ const Retention = 90 * 24 * time.Hour
 type Kind string
 
 const (
-	CheckoutPaymentDue   Kind = "checkout-payment-due"
-	CheckoutPaid         Kind = "checkout-paid"
-	CheckoutExpired      Kind = "checkout-expired"
-	RefundCompleted      Kind = "refund-completed"
-	CartFlashSaleStarted Kind = "cart-flash-sale-started"
-	ProductRemoved       Kind = "product-removed"
+	CheckoutPaymentDue Kind = "checkout-payment-due"
+	CheckoutPaid       Kind = "checkout-paid"
+	CheckoutExpired    Kind = "checkout-expired"
+	RefundCompleted    Kind = "refund-completed"
+	ProductRemoved     Kind = "product-removed"
 )
 
 // Rule is one row of the table in 019 FR-001.
@@ -47,7 +46,6 @@ var Rules = []Rule{
 	{Kind: RefundCompleted, Label: "A Refund is complete", Email: true},
 	{Kind: ProductRemoved, Label: "One of your Products is removed", Email: true},
 	{Kind: CheckoutExpired},
-	{Kind: CartFlashSaleStarted},
 }
 
 // RuleOf finds the rule of a kind; false when there is no such kind.
@@ -79,16 +77,14 @@ type Draft struct {
 var ErrInvalidEvent = errors.New("invalid event")
 
 type event struct {
-	EventID      string    `json:"eventId"`
-	AccountID    uuid.UUID `json:"accountId"`
-	CheckoutID   uuid.UUID `json:"checkoutId"`
-	Total        int64     `json:"total"`
-	ExpiresAt    time.Time `json:"expiresAt"`
-	Amount       int64     `json:"amount"`
-	EndsAt       time.Time `json:"endsAt"`
-	ProductNames []string  `json:"productNames"`
-	ProductID    uuid.UUID `json:"productId"`
-	ProductName  string    `json:"productName"`
+	EventID     string    `json:"eventId"`
+	AccountID   uuid.UUID `json:"accountId"`
+	CheckoutID  uuid.UUID `json:"checkoutId"`
+	Total       int64     `json:"total"`
+	ExpiresAt   time.Time `json:"expiresAt"`
+	Amount      int64     `json:"amount"`
+	ProductID   uuid.UUID `json:"productId"`
+	ProductName string    `json:"productName"`
 }
 
 // FromEvent writes the Notification for an event (contracts/events.md).
@@ -135,14 +131,6 @@ func FromEvent(kind Kind, data []byte) (Draft, error) {
 	case RefundCompleted:
 		d.Title = "Refund complete"
 		d.Text = fmt.Sprintf("%s was paid back to you.", money(e.Amount))
-	case CartFlashSaleStarted:
-		if e.EndsAt.IsZero() || len(e.ProductNames) == 0 {
-			return missing("endsAt or productNames")
-		}
-		d.RelevantUntil = &e.EndsAt
-		d.Link = "/cart"
-		d.Title = "Flash Sale in your Cart"
-		d.Text = products(e.ProductNames) + " at a lower price while the Flash Sale lasts."
 	case ProductRemoved:
 		if e.ProductID == uuid.Nil || e.ProductName == "" {
 			return missing("productId or productName")
@@ -154,17 +142,6 @@ func FromEvent(kind Kind, data []byte) (Draft, error) {
 		return Draft{}, fmt.Errorf("%w: unknown kind", ErrInvalidEvent)
 	}
 	return d, nil
-}
-
-func products(names []string) string {
-	switch n := len(names) - 1; n {
-	case 0:
-		return fmt.Sprintf("“%s” is", names[0])
-	case 1:
-		return fmt.Sprintf("“%s” and 1 more Product are", names[0])
-	default:
-		return fmt.Sprintf("“%s” and %d more Products are", names[0], n)
-	}
 }
 
 // money writes an amount as the web app does: 120,000.

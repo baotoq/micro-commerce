@@ -35,7 +35,7 @@ export function NotificationsPage() {
       {markRead.error && <ErrorAlert>{errorMessage(markRead.error)}</ErrorAlert>}
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
         {result.totalCount === 0 ? (
-          <EmptyState icon={<BellIcon />}>Nothing has happened yet. Payments, Refunds and Flash Sales in your Cart show up here.</EmptyState>
+          <EmptyState icon={<BellIcon />}>Nothing has happened yet. Payments and Refunds show up here.</EmptyState>
         ) : (
           <div className="flex flex-col gap-6">
             <Card className="py-2">

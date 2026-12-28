@@ -4,7 +4,6 @@ import { SearchIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
-import { recordSearch } from '../lib/traffic'
 import { flatten } from './categories'
 import { ProductGrid } from './ProductGrid'
 import { categoriesQuery } from './queries'
@@ -19,9 +18,7 @@ export function Home() {
 
   const search = (e: FormEvent) => {
     e.preventDefault()
-    const text = draft.trim()
-    setQuery(text)
-    if (text) recordSearch(text)
+    setQuery(draft.trim())
   }
 
   return (

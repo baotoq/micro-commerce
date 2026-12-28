@@ -54,43 +54,6 @@ public class PaymentEndpointsTests(ApiFixture app) : TestBase<ApiFixture>
         await ShouldConflictAsync(await SendDecisionAsync(started.AttemptId, true), "simulated-payment-decided");
     }
 
-    // 022 FR-013
-    [Fact]
-    public async Task A_checkout_with_a_voucher_is_paid_with_the_total_after_the_discount()
-    {
-        var (merchant, shop, _) = await app.NewMerchantAsync();
-        var product = await merchant.PublishedAsync(price: 100_000, stock: 5);
-        (await merchant.PostAsJsonAsync("/api/merchant/vouchers", new
-        {
-            code = "MINUS25",
-            discountPercent = 25,
-            startsAt = DateTimeOffset.UtcNow.AddMinutes(-1),
-            endsAt = DateTimeOffset.UtcNow.AddDays(1),
-            totalUses = 1,
-        }, Ct)).StatusCode.ShouldBe(HttpStatusCode.Created);
-        var buyer = app.ClientFor(TestActor.Buyer());
-        await buyer.AddedToCartAsync(product.Variants[0].Id, 2);
-        var placed = await buyer.PostAsJsonAsync("/api/checkouts", new
-        {
-            deliveryAddress = BuyingHelpers.Delivery,
-            expectedTotal = 180_000,
-            vouchers = new[] { new { merchantId = shop.MerchantId, code = "MINUS25" } },
-        }, Ct);
-        placed.StatusCode.ShouldBe(HttpStatusCode.Created, await placed.Content.ReadAsStringAsync(Ct));
-        var checkout = (await placed.Content.ReadFromJsonAsync<CheckoutDto>(Ct))!;
-
-        var started = await StartedAsync(buyer, checkout.Id);
-        (await ProviderPaymentAsync(started.AttemptId)).Amount.ShouldBe(180_000);
-        await DecideAsync(started.AttemptId, approve: true);
-
-        var paid = await UntilAsync(buyer, checkout.Id, c => c.Status == "Paid");
-        (paid.DiscountTotal, paid.Total).ShouldBe((50_000, 180_000));
-        paid.Refunds.ShouldBeEmpty();
-        // A Paid Checkout keeps its use.
-        using var vouchers = JsonDocument.Parse(await merchant.GetStringAsync("/api/merchant/vouchers", Ct));
-        vouchers.RootElement.GetProperty("items")[0].GetProperty("used").GetInt32().ShouldBe(1);
-    }
-
     // US1 #4
     [Fact]
     public async Task Only_the_buyer_can_pay_a_checkout()
