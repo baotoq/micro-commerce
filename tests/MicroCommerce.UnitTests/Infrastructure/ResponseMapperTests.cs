@@ -8,21 +8,20 @@ namespace MicroCommerce.UnitTests.Infrastructure;
 public class ResponseMapperTests
 {
     [Fact]
-    public void An_account_maps_to_its_response_with_its_merchant()
+    public void An_account_maps_to_its_response()
     {
         var accountId = Guid.NewGuid();
-        var merchant = new MerchantSummary(Guid.NewGuid(), "Shop");
-        var account = new CurrentAccount(AccountId.From(accountId), "An", "an@example.com", IsPlatformOperator: true);
+        var account = new CurrentAccount(AccountId.From(accountId), "An", "an@example.com", IsAdmin: true);
 
-        account.ToResponse(merchant).ShouldBe(new MeResponse(accountId, "An", "an@example.com", true, merchant));
+        account.ToResponse().ShouldBe(new MeResponse(accountId, "An", "an@example.com", true));
     }
 
     [Fact]
-    public void An_account_without_an_email_or_a_merchant_maps_them_to_null()
+    public void An_account_without_an_email_maps_it_to_null()
     {
         var accountId = Guid.NewGuid();
-        var account = new CurrentAccount(AccountId.From(accountId), "An", Email: null, IsPlatformOperator: false);
+        var account = new CurrentAccount(AccountId.From(accountId), "An", Email: null, IsAdmin: false);
 
-        account.ToResponse(merchant: null).ShouldBe(new MeResponse(accountId, "An", null, false));
+        account.ToResponse().ShouldBe(new MeResponse(accountId, "An", null, false));
     }
 }

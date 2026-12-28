@@ -3,10 +3,10 @@ using MicroCommerce.Domain.SharedKernel;
 namespace MicroCommerce.Domain.Catalog;
 
 /// <summary>
-/// A node in the Marketplace-wide Category tree, maintained by Platform Operators. A Category's parent
+/// A node in the shop's Category tree, maintained by Admins. A Category's parent
 /// is set when it is created and never changes. The rules that involve Products (only leaves hold
 /// Products; a Category holding Products gains no children; only empty leaves are deleted) need
-/// the Products, so the Catalog's handlers enforce them under a row lock (research R4).
+/// the Products, so the Catalog's handlers enforce them under a row lock.
 /// </summary>
 public sealed class Category : AggregateRoot<CategoryId>
 {

@@ -26,7 +26,7 @@ import (
 
 const (
 	taskQueue = "notifications"
-	// giveUpAfter is how long an email is tried (019 FR-006).
+	// giveUpAfter is how long an email is tried.
 	giveUpAfter = 24 * time.Hour
 	cleanupID   = "notifications-cleanup"
 )

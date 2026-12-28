@@ -16,34 +16,16 @@ public class MeEndpointTests(ApiFixture App) : TestBase<ApiFixture>
         me.AccountId.ShouldBe(Guid.Parse(buyer.Subject));
         me.DisplayName.ShouldBe(buyer.Name);
         me.Email.ShouldBe(buyer.Email);
-        me.IsPlatformOperator.ShouldBeFalse();
+        me.IsAdmin.ShouldBeFalse();
     }
 
     [Fact]
-    public async Task A_fresh_account_owns_no_merchant()
+    public async Task Admin_role_is_reported()
     {
-        var (_, me) = await App.ClientFor(TestActor.Buyer()).GETAsync<GetMeEndpoint, MeResponse>();
-
-        me.Merchant.ShouldBeNull();
-    }
-
-    [Fact]
-    public async Task The_merchant_shows_once_opened()
-    {
-        var (client, shop, _) = await App.NewMerchantAsync();
-
-        var (_, me) = await client.GETAsync<GetMeEndpoint, MeResponse>();
-
-        me.Merchant.ShouldBe(new MerchantSummary(shop.MerchantId, shop.ShopName));
-    }
-
-    [Fact]
-    public async Task Platform_operator_role_is_reported()
-    {
-        var (rsp, me) = await App.ClientFor(TestActor.PlatformOperator()).GETAsync<GetMeEndpoint, MeResponse>();
+        var (rsp, me) = await App.ClientFor(TestActor.Admin()).GETAsync<GetMeEndpoint, MeResponse>();
 
         rsp.StatusCode.ShouldBe(HttpStatusCode.OK);
-        me.IsPlatformOperator.ShouldBeTrue();
+        me.IsAdmin.ShouldBeTrue();
     }
 
     [Fact]
@@ -79,7 +61,7 @@ public class MeEndpointTests(ApiFixture App) : TestBase<ApiFixture>
     public async Task Tampered_token_is_unauthorized()
     {
         var parts = TestIdentity.TokenFor(TestActor.Buyer()).Split('.');
-        var otherPayload = TestIdentity.TokenFor(TestActor.PlatformOperator()).Split('.')[1];
+        var otherPayload = TestIdentity.TokenFor(TestActor.Admin()).Split('.')[1];
         var tampered = string.Join('.', parts[0], otherPayload, parts[2]);
 
         var (rsp, _) = await App.ClientFor(tampered).GETAsync<GetMeEndpoint, MeResponse>();

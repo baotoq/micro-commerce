@@ -13,14 +13,14 @@ public static class Inbox
 
     private sealed record Found(List<Email> Messages);
 
-    public static async Task<List<Email>> EmailsToAsync(this MarketplaceFixture fixture, TestAccount account, CancellationToken ct)
+    public static async Task<List<Email>> EmailsToAsync(this ShopFixture fixture, TestAccount account, CancellationToken ct)
     {
         var query = Uri.EscapeDataString($"to:\"{account.Email}\"");
         return (await fixture.MailpitClient.GetFromJsonAsync<Found>($"/api/v1/search?query={query}", JsonSerializerOptions.Web, ct))!.Messages;
     }
 
     /// <summary>Waits for the Account's first email.</summary>
-    public static async Task<Email> FirstEmailToAsync(this MarketplaceFixture fixture, TestAccount account, CancellationToken ct)
+    public static async Task<Email> FirstEmailToAsync(this ShopFixture fixture, TestAccount account, CancellationToken ct)
     {
         var deadline = DateTimeOffset.UtcNow + Patience;
         while (true)
@@ -32,6 +32,6 @@ public static class Inbox
     }
 
     /// <summary>The page on which Mailpit shows an email as its reader would see it.</summary>
-    public static string EmailPage(this MarketplaceFixture fixture, Email email) =>
+    public static string EmailPage(this ShopFixture fixture, Email email) =>
         new Uri(fixture.MailpitClient.BaseAddress!, $"/view/{email.Id}.html").ToString();
 }

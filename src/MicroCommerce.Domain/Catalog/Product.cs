@@ -3,24 +3,21 @@ using MicroCommerce.Domain.SharedKernel;
 namespace MicroCommerce.Domain.Catalog;
 
 /// <summary>
-/// A Merchant's listing: name, description, one leaf Category, up to two Options, the Variants that
-/// are exactly their combinations, and up to 9 ordered images. Every change bumps <see cref="Version"/>,
-/// the optimistic concurrency token for the whole aggregate (FR-019, research R5). The leaf rule needs
-/// other Categories, so the Catalog's handlers check it under a row lock.
+/// What the shop sells: name, description, one leaf Category, one price, its stock, and up to 9 ordered images. Every
+/// change bumps <see cref="Version"/>, the optimistic concurrency token for the whole aggregate (038 FR-005). The leaf rule
+/// needs other Categories, so the Catalog's handlers check it under a row lock.
 /// </summary>
 public sealed class Product : AggregateRoot<ProductId>
 {
     public const int MaxNameLength = 200;
     public const int MaxDescriptionLength = 5000;
+    public const int MaxImages = 9;
 
-    private readonly List<Variant> _variants = [];
     private readonly List<ProductImage> _images = [];
 
     private Product()
     {
     }
-
-    public MerchantId MerchantId { get; private init; }
 
     public string Name { get; private set; } = null!;
 
@@ -28,12 +25,12 @@ public sealed class Product : AggregateRoot<ProductId>
 
     public CategoryId CategoryId { get; private set; }
 
+    public Money Price { get; private set; }
+
+    /// <summary>Units on hand, 0 or more. Buyers see Availability, never stock (041 FR-001).</summary>
+    public int Stock { get; private set; }
+
     public ProductStatus Status { get; private set; }
-
-    public IReadOnlyList<ProductOption> Options { get; private set; } = [];
-
-    /// <summary>In combination order.</summary>
-    public IReadOnlyList<Variant> Variants => _variants.OrderBy(v => v.Position).ToList();
 
     /// <summary>In position order; the first is the cover.</summary>
     public IReadOnlyList<ProductImage> Images => _images.OrderBy(i => i.Position).ToList();
@@ -43,55 +40,34 @@ public sealed class Product : AggregateRoot<ProductId>
     public int Version { get; private set; }
 
     public static Product Create(
-        ProductId id,
-        MerchantId merchantId,
-        string name,
-        string? description,
-        CategoryId categoryId,
-        IReadOnlyList<ProductOption> options,
-        IReadOnlyList<VariantSpec> variants,
-        DateTimeOffset now)
+        ProductId id, string name, string? description, CategoryId categoryId, Money price, int stock, DateTimeOffset now)
     {
-        var product = new Product
-        {
-            Id = id,
-            MerchantId = merchantId,
-            Status = ProductStatus.Draft,
-            CreatedAt = now,
-            Version = 1,
-        };
-        product.SetDetails(name, description, categoryId);
-        product.SetVariants(options, variants);
+        var product = new Product { Id = id, Status = ProductStatus.Draft, CreatedAt = now, Version = 1 };
+        product.SetDetails(name, description, categoryId, price, stock);
         return product;
     }
 
-    /// <summary>Changes everything the Merchant edits. The status stays; surviving combinations keep their Variant IDs.</summary>
-    public void Edit(string name, string? description, CategoryId categoryId, IReadOnlyList<ProductOption> options, IReadOnlyList<VariantSpec> variants)
+    /// <summary>Changes everything an Admin edits. The status stays.</summary>
+    public void Edit(string name, string? description, CategoryId categoryId, Money price, int stock)
     {
-        EnsureNotRemoved();
-        SetDetails(name, description, categoryId);
-        SetVariants(options, variants);
+        SetDetails(name, description, categoryId, price, stock);
         Version++;
     }
 
     /// <summary>
-    /// Sold units leave stock (007 FR-008), whatever the Product's status now. It bumps the version, so a Merchant
-    /// who read the old stock can't save it back. A Variant that was edited away has no stock to lower.
+    /// Sold units leave stock (041 FR-004), whatever the Product's status now. Never below 0: an Admin may have lowered
+    /// the stock below what was reserved. It bumps the version, so an Admin who read the old stock can't save it back.
     /// </summary>
-    public void DeductStock(VariantId variantId, int quantity)
+    public void DeductStock(int quantity)
     {
         if (quantity <= 0) throw new DomainRuleViolation("The quantity sold must be above 0");
-        if (_variants.SingleOrDefault(v => v.Id == variantId) is not { } variant) return;
-        variant.Deduct(quantity);
+        Stock = Math.Max(0, Stock - quantity);
         Version++;
     }
 
-    public const int MaxImages = 9;
-
-    /// <summary>Appends an image; the first image is the cover (FR-020, FR-021).</summary>
+    /// <summary>Appends an image; the first image is the cover.</summary>
     public void AddImage(ProductImageId id, ImageFormat format, long sizeBytes, DateTimeOffset now)
     {
-        EnsureNotRemoved();
         if (_images.Count >= MaxImages) throw new ImageLimitReachedException();
         if (sizeBytes is <= 0 or > ProductImage.MaxSizeBytes)
             throw new DomainRuleViolation($"An image must be at most {ProductImage.MaxSizeBytes} bytes");
@@ -103,7 +79,6 @@ public sealed class Product : AggregateRoot<ProductId>
     /// <summary>Puts the images in the given order, which must name each current image exactly once.</summary>
     public void ReorderImages(IReadOnlyList<ProductImageId> order)
     {
-        EnsureNotRemoved();
         if (order.Count != _images.Count || order.Distinct().Count() != order.Count || order.Any(id => _images.All(i => i.Id != id)))
             throw new DomainRuleViolation("The new order must list each of the Product's images exactly once");
 
@@ -113,7 +88,6 @@ public sealed class Product : AggregateRoot<ProductId>
 
     public void RemoveImage(ProductImageId id)
     {
-        EnsureNotRemoved();
         var image = _images.SingleOrDefault(i => i.Id == id) ?? throw new DomainRuleViolation("The Product has no such image");
         _images.Remove(image);
         foreach (var (position, remaining) in _images.OrderBy(i => i.Position).Index()) remaining.Position = position;
@@ -122,33 +96,18 @@ public sealed class Product : AggregateRoot<ProductId>
 
     public bool HasImage(ProductImageId id) => _images.Any(i => i.Id == id);
 
-    /// <summary>A Platform Operator removes the Product. Final, and repeating it changes nothing (FR-038).</summary>
-    public void Remove()
-    {
-        if (Status == ProductStatus.Removed) return;
-        Status = ProductStatus.Removed;
-        Version++;
-    }
-
     public void Publish() => MoveTo(ProductStatus.Published);
 
     public void Unpublish() => MoveTo(ProductStatus.Draft);
 
     private void MoveTo(ProductStatus status)
     {
-        EnsureNotRemoved();
         if (Status == status) return;
         Status = status;
         Version++;
     }
 
-    private void EnsureNotRemoved()
-    {
-        if (Status == ProductStatus.Removed)
-            throw new ProductRemovedException();
-    }
-
-    private void SetDetails(string name, string? description, CategoryId categoryId)
+    private void SetDetails(string name, string? description, CategoryId categoryId, Money price, int stock)
     {
         var trimmedName = name?.Trim() ?? string.Empty;
         if (trimmedName.Length is 0 or > MaxNameLength)
@@ -157,36 +116,15 @@ public sealed class Product : AggregateRoot<ProductId>
         var trimmedDescription = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
         if (trimmedDescription?.Length > MaxDescriptionLength)
             throw new DomainRuleViolation($"A Product description must be at most {MaxDescriptionLength} characters");
+        if (stock < 0) throw new DomainRuleViolation("Stock must be 0 or more");
 
         Name = trimmedName;
         Description = trimmedDescription;
         CategoryId = categoryId;
-    }
-
-    private void SetVariants(IReadOnlyList<ProductOption> options, IReadOnlyList<VariantSpec> specs)
-    {
-        ProductOption.CheckSet(options);
-        var matched = VariantCombinations.Match(options, specs);
-
-        var existing = _variants.ToDictionary(v => VariantCombinations.Key(Options, v.OptionValues), StringComparer.Ordinal);
-        var next = new List<Variant>(matched.Count);
-        foreach (var (position, (values, spec)) in matched.Index())
-        {
-            var key = VariantCombinations.Key(options, values);
-            var variant = existing.Remove(key, out var kept) ? kept : Variant.Create(VariantId.New(), values, spec);
-            variant.Update(values, spec);
-            variant.Position = position;
-            next.Add(variant);
-        }
-
-        Options = options.ToList();
-        _variants.Clear();
-        _variants.AddRange(next);
+        Price = price;
+        Stock = stock;
     }
 }
 
-/// <summary>A Platform Operator removed the Product, so its Merchant can't change it any more (FR-038).</summary>
-public sealed class ProductRemovedException() : DomainRuleViolation("A Platform Operator removed this Product, so it can't be changed");
-
-/// <summary>A Product already has the most images it may have (FR-020).</summary>
+/// <summary>A Product already has the most images it may have (038 FR-001).</summary>
 public sealed class ImageLimitReachedException() : DomainRuleViolation($"A Product can have at most {Product.MaxImages} images");

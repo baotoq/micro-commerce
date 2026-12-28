@@ -5,7 +5,7 @@ using MicroCommerce.Domain.Catalog;
 
 namespace MicroCommerce.ApiService.Features.Catalog.ProductImages;
 
-/// <summary>Where Product image bytes live: one blob per image, named <c>{productId}/{imageId}</c> (research R7).</summary>
+/// <summary>Where Product image bytes live: one blob per image, named <c>{productId}/{imageId}</c>.</summary>
 public interface IProductImageStore
 {
     Task PutAsync(ProductId productId, ProductImageId imageId, Stream content, string contentType, CancellationToken ct);

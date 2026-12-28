@@ -13,13 +13,13 @@ import { useSession } from '../session'
 import { useCartUpdates } from './queries'
 import type { Cart } from './types'
 
-/** Adds the chosen Variant to the Cart. A signed-out visitor signs in first, then comes back. */
-export function AddToCart({ variantId, availability }: { variantId: string; availability: number }) {
+/** Adds the Product to the Cart. A signed-out visitor signs in first, then comes back. */
+export function AddToCart({ productId, availability }: Readonly<{ productId: string; availability: number }>) {
   const auth = useAuth()
   const { token } = useSession()
   const [quantity, setQuantity] = useState(1)
   const add = useMutation({
-    mutationFn: () => sendJson<Cart>('/api/cart/lines', { token, body: { variantId, quantity } }),
+    mutationFn: () => sendJson<Cart>('/api/cart/lines', { token, body: { productId, quantity } }),
     ...useCartUpdates(),
   })
 

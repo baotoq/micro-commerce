@@ -18,8 +18,8 @@ internal sealed class CartConfiguration : IEntityTypeConfiguration<Cart>
         {
             line.ToTable("cart_lines");
             line.WithOwner().HasForeignKey("account_id");
-            line.HasKey("account_id", nameof(CartLine.VariantId));
-            line.Property(l => l.VariantId).HasColumnName("variant_id").ValueGeneratedNever();
+            line.HasKey("account_id", nameof(CartLine.ProductId));
+            line.Property(l => l.ProductId).HasColumnName("product_id").ValueGeneratedNever();
             line.Property(l => l.Quantity).HasColumnName("quantity");
             line.Property(l => l.Position).HasColumnName("position");
         });

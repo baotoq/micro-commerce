@@ -3,13 +3,11 @@ using System.Text.Json;
 using FastEndpoints;
 using FastEndpoints.OpenApi;
 using MicroCommerce.ApiService.Features.Accounts;
-using MicroCommerce.ApiService.Features.Accounts.Data;
 using MicroCommerce.ApiService.Features.Buying;
 using MicroCommerce.ApiService.Features.Buying.Data;
 using MicroCommerce.ApiService.Features.Buying.Payments;
 using MicroCommerce.ApiService.Features.Catalog;
 using MicroCommerce.ApiService.Features.Catalog.Data;
-using MicroCommerce.ApiService.Features.Catalog.Moderation;
 using MicroCommerce.ApiService.Features.SimulatedProvider;
 using MicroCommerce.ApiService.Infrastructure;
 using MicroCommerce.ApiService.Infrastructure.Data;
@@ -24,7 +22,7 @@ using Temporalio.Extensions.OpenTelemetry;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
-// What the service defaults don't know about (035): workflows and the Marketplace's own figures.
+// What the service defaults don't know about: workflows and the shop's own figures.
 builder.Services.AddOpenTelemetry()
     .WithTracing(t => t.AddSource(
         TracingInterceptor.ClientSource.Name,
@@ -32,20 +30,18 @@ builder.Services.AddOpenTelemetry()
         TracingInterceptor.ActivitiesSource.Name))
     .WithMetrics(m => m.AddMeter(BuyingMetrics.MeterName));
 
-// One database, one schema per area (002 research R2).
-builder.AddNpgsqlDbContext<AccountsDbContext>("micro-commerce-db",
-    configureDbContextOptions: o => o.UseNpgsql(AccountsDbContext.ConfigureNpgsql));
+// One database, one schema per area.
 builder.AddNpgsqlDbContext<CatalogDbContext>("micro-commerce-db",
     configureDbContextOptions: o => o.UseNpgsql(CatalogDbContext.ConfigureNpgsql));
 builder.AddNpgsqlDbContext<BuyingDbContext>("micro-commerce-db",
     configureDbContextOptions: o => o.UseNpgsql(BuyingDbContext.ConfigureNpgsql));
 
-// Product images in Azure Blob Storage, Azurite locally (constitution 1.1.0, research R7).
+// Product images in Azure Blob Storage, Azurite locally.
 builder.AddAzureBlobServiceClient("blobs");
 builder.Services.AddSingleton<MicroCommerce.ApiService.Features.Catalog.ProductImages.IProductImageStore,
     MicroCommerce.ApiService.Features.Catalog.ProductImages.BlobProductImageStore>();
 
-// Development brings the schema up to date itself, retrying until PostgreSQL is reachable (FR-004).
+// Development brings the schema up to date itself, retrying until PostgreSQL is reachable.
 // So does the local cluster (031), where several copies may do it at once.
 if (builder.Configuration.GetValue("Database:MigrateOnStartup", builder.Environment.IsDevelopment()))
 {
@@ -69,16 +65,13 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 
 builder.Services.AddAuthorizationBuilder()
-    .AddPolicy(AuthPolicies.PlatformOperator, p => p.RequireRole(AuthPolicies.PlatformOperatorRole));
+    .AddPolicy(AuthPolicies.Admin, p => p.RequireRole(AuthPolicies.AdminRole));
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentAccount, HttpCurrentAccount>();
-builder.Services.AddScoped<IMerchantDirectory, EfMerchantDirectory>();
-builder.Services.AddScoped<CurrentMerchant>();
-builder.Services.AddScoped<ICurrentMerchant>(sp => sp.GetRequiredService<CurrentMerchant>());
-builder.Services.AddScoped<MicroCommerce.ApiService.Features.Catalog.MerchantProducts.MerchantCatalog>();
-builder.Services.AddScoped<MicroCommerce.ApiService.Features.Catalog.Marketplace.IProductSearch, MicroCommerce.ApiService.Features.Catalog.Marketplace.PostgresProductSearch>();
+builder.Services.AddScoped<MicroCommerce.ApiService.Features.Catalog.AdminProducts.AdminCatalog>();
+builder.Services.AddScoped<MicroCommerce.ApiService.Features.Catalog.Storefront.IProductSearch, MicroCommerce.ApiService.Features.Catalog.Storefront.PostgresProductSearch>();
 
-// What Catalog publishes to other areas (008 plan R1), and the Buying area.
+// What Catalog publishes to other areas, and the Buying area.
 builder.Services.AddScoped<ICatalogLookup, CatalogLookup>();
 builder.Services.AddScoped<IStockReservations, StockReservations>();
 builder.Services.AddScoped<BuyerCart>();
@@ -92,11 +85,11 @@ builder.Services.AddOptions<PaymentsOptions>().BindConfiguration(PaymentsOptions
     if (o.ConfirmationKey.Length == 0) o.ConfirmationKey = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 });
 
-// Messaging through the Dapr sidecar (research R6).
+// Messaging through the Dapr sidecar.
 builder.Services.AddDaprClient();
 builder.Services.AddSingleton<IIntegrationEventPublisher, DaprIntegrationEventPublisher>();
 
-// Durable workflows: a hosted Temporal worker inside the API (research R5).
+// Durable workflows: a hosted Temporal worker inside the API.
 builder.Services.AddTemporalClient(options =>
 {
     options.TargetHost = builder.Configuration["Temporal:Address"] ?? "localhost:7233";
@@ -104,18 +97,16 @@ builder.Services.AddTemporalClient(options =>
     // The workers take it over from the client. It carries the trace from a request into the workflow it starts.
     options.Interceptors = [new TracingInterceptor()];
 });
-builder.Services.AddHostedTemporalWorker(CheckoutWorkflow.TaskQueue)
-    .AddScopedActivities<CheckoutActivities>()
+builder.Services.AddHostedTemporalWorker(OrderWorkflow.TaskQueue)
+    .AddScopedActivities<OrderActivities>()
     .AddScopedActivities<RefundActivities>()
-    .AddWorkflow<CheckoutWorkflow>()
-    .AddWorkflow<RefundWorkflow>();
-builder.Services.AddSingleton<CatalogWorkflows>();
-builder.Services.AddHostedTemporalWorker(CatalogWorkflows.TaskQueue)
-    .AddScopedActivities<ProductRemovedActivities>()
-    .AddWorkflow<ProductRemovedWorkflow>();
+    .AddScopedActivities<DeliverOrderActivities>()
+    .AddWorkflow<OrderWorkflow>()
+    .AddWorkflow<RefundWorkflow>()
+    .AddWorkflow<DeliverOrderWorkflow>();
 
 // Development, tests and the local cluster (031) pay with a simulated provider. Everywhere else its routes and
-// its worker don't exist, and nothing can be paid until a real one is chosen (009 FR-013).
+// its worker don't exist, and nothing can be paid until a real one is chosen.
 var simulatedProvider = builder.Configuration.GetValue($"{SimulatedProviderOptions.Section}:Enabled", builder.Environment.IsDevelopment());
 if (simulatedProvider)
 {
@@ -151,7 +142,7 @@ app.UseFastEndpoints(c =>
     c.Endpoints.RoutePrefix = "api";
     c.Endpoints.Filter = ep => simulatedProvider || ep.EndpointTags?.Contains(SimulatedProviderGroup.Tag) is not true;
     c.Errors.UseProblemDetails();
-    // RFC 9457 validation problems with one entry per field, e.g. errors.delaySeconds (FR-015).
+    // RFC 9457 validation problems with one entry per field, e.g. errors.delaySeconds.
     c.Errors.ProducesMetadataType = typeof(HttpValidationProblemDetails);
     c.Errors.ResponseBuilder = (failures, _, statusCode) => new HttpValidationProblemDetails(
         failures

@@ -5,7 +5,7 @@ namespace MicroCommerce.E2ETests.Journeys;
 /// 001's quickstart, Scenario 2 (SC-007).
 /// </summary>
 [Trait("Journey", "SignIn")]
-public class SignInTests(MarketplaceFixture fixture) : BrowserTest(fixture)
+public class SignInTests(ShopFixture fixture) : BrowserTest(fixture)
 {
     // US1 #2
     [Fact]
@@ -14,20 +14,20 @@ public class SignInTests(MarketplaceFixture fixture) : BrowserTest(fixture)
         await SignInAsync(Accounts.Buyer);
 
         await Expect(Page.GetByText("Bea Buyer", new() { Exact = true })).ToBeVisibleAsync();
-        await Expect(Page.GetByRole(AriaRole.Link, new() { Name = "Open your Shop" })).ToBeVisibleAsync();
-        await Expect(Page.GetByRole(AriaRole.Link, new() { Name = "Platform operations" })).ToHaveCountAsync(0);
+        await Expect(Page.GetByRole(AriaRole.Link, new() { Name = "Orders" })).ToBeVisibleAsync();
+        await Expect(Page.GetByRole(AriaRole.Link, new() { Name = "Admin", Exact = true })).ToHaveCountAsync(0);
     }
 
     // US1 #2
     [Fact]
-    public async Task A_platform_operator_signs_in_and_sees_the_platform_operator_role()
+    public async Task An_admin_signs_in_and_sees_the_admin_role()
     {
-        await SignInAsync(Accounts.Operator);
+        await SignInAsync(Accounts.Admin);
 
-        await Expect(Page.GetByText("Olive Operator", new() { Exact = true })).ToBeVisibleAsync();
-        await Expect(Page.GetByRole(AriaRole.Link, new() { Name = "Platform operations" })).ToBeVisibleAsync();
-        await Page.GetByRole(AriaRole.Button, new() { Name = "Olive Operator" }).ClickAsync();
-        await Expect(Page.GetByText("Platform Operator", new() { Exact = true })).ToBeVisibleAsync();
+        await Expect(Page.GetByText("Ada Admin", new() { Exact = true })).ToBeVisibleAsync();
+        await Expect(Page.GetByRole(AriaRole.Link, new() { Name = "Admin", Exact = true })).ToBeVisibleAsync();
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Ada Admin" }).ClickAsync();
+        await Expect(Page.GetByRole(AriaRole.Menu).GetByText("Admin", new() { Exact = true })).ToBeVisibleAsync();
     }
 
     [Fact]
@@ -38,11 +38,9 @@ public class SignInTests(MarketplaceFixture fixture) : BrowserTest(fixture)
         await ChooseFromAccountMenuAsync(Accounts.Buyer, "Sign out");
 
         await Expect(Page.GetByRole(AriaRole.Button, new() { Name = "Sign in" })).ToBeVisibleAsync();
-        await Page.GotoAsync("/checkouts");
-        await Expect(Page.GetByText("Sign in to see your Checkouts.")).ToBeVisibleAsync();
-        await Page.GotoAsync("/merchant");
-        await Expect(Page.GetByText("Sign in to use the Merchant Centre.")).ToBeVisibleAsync();
-        await Page.GotoAsync("/ops");
-        await Expect(Page.GetByText("Sign in as a Platform Operator.")).ToBeVisibleAsync();
+        await Page.GotoAsync("/orders");
+        await Expect(Page.GetByText("Sign in to see your Orders.")).ToBeVisibleAsync();
+        await Page.GotoAsync("/admin");
+        await Expect(Page.GetByText("Sign in as an Admin.")).ToBeVisibleAsync();
     }
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 /**
- * Loads an image that needs the bearer token (Merchant Centre and Platform Operator routes) and
+ * Loads an image that needs the bearer token (the Admin routes) and
  * returns an object URL for <img src>. An <img> request can't carry the token itself (research R10).
  * The object URL is revoked when the URL or token changes, or the component unmounts.
  */

@@ -17,14 +17,12 @@ public class VogenIdSchemaTransformerTests
     [Theory]
     [InlineData(typeof(AccountId))]
     [InlineData(typeof(AccountId?))]
-    [InlineData(typeof(MerchantId))]
-    [InlineData(typeof(CheckoutId))]
+    [InlineData(typeof(OrderId))]
     [InlineData(typeof(PaymentAttemptId))]
     [InlineData(typeof(RefundId))]
     [InlineData(typeof(CategoryId))]
     [InlineData(typeof(CategoryId?))]
     [InlineData(typeof(ProductId))]
-    [InlineData(typeof(VariantId))]
     [InlineData(typeof(ProductImageId))]
     public async Task Typed_id_schema_becomes_a_uuid_string(Type type)
     {

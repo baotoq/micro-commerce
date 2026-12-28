@@ -1,7 +1,7 @@
 using FastEndpoints;
 using FluentValidation;
 using MicroCommerce.ApiService.Features.Accounts;
-using MicroCommerce.ApiService.Features.Catalog.MerchantProducts;
+using MicroCommerce.ApiService.Features.Catalog.AdminProducts;
 using MicroCommerce.ApiService.Infrastructure;
 using MicroCommerce.Domain.Catalog;
 using Microsoft.EntityFrameworkCore;
@@ -28,19 +28,19 @@ public sealed class UploadImageValidator : Validator<UploadImageRequest>
 }
 
 /// <summary>
-/// A Merchant adds an image to its Product. The content is judged before anything is attached; the
-/// blob is written first and deleted again if the Product can't be saved (FR-020, FR-022, research R7).
+/// An Admin adds an image to a Product. The content is judged before anything is attached; the
+/// blob is written first and deleted again if the Product can't be saved.
 /// </summary>
 public sealed class UploadImageEndpoint(
-    MerchantCatalog catalog,
+    AdminCatalog catalog,
     IProductImageStore store,
     TimeProvider timeProvider,
-    ILogger<UploadImageEndpoint> logger) : Endpoint<UploadImageRequest, MerchantProductResponse>
+    ILogger<UploadImageEndpoint> logger) : Endpoint<UploadImageRequest, AdminProductResponse>
 {
     public override void Configure()
     {
         Post("/products/{id}/images");
-        Group<MerchantCentreGroup>();
+        Group<AdminGroup>();
         AllowFileUploads();
         // The image may be 5 MB; the rest is room for the multipart envelope.
         MaxRequestBodySize(6 * 1024 * 1024);
@@ -49,8 +49,8 @@ public sealed class UploadImageEndpoint(
             s.Summary = "Upload a Product image (JPEG, PNG or WebP, at most 5 MB)";
             s.Responses[201] = "The image was added at the end.";
             s.Responses[400] = "file is missing, over 5 MB, or not a JPEG, PNG or WebP image by its content.";
-            s.Responses[404] = "No such Product among the Merchant's own.";
-            s.Responses[409] = "image-limit-reached, product-removed, or product-version-conflict (a concurrent change; retry).";
+            s.Responses[404] = "No such Product.";
+            s.Responses[409] = "image-limit-reached or product-version-conflict (a concurrent change; retry).";
         });
     }
 
@@ -99,7 +99,7 @@ public sealed class UploadImageEndpoint(
         }
         catch (Exception e) when (e is ImageLimitReachedException or DbUpdateConcurrencyException)
         {
-            // Never leave an unreferenced blob behind if we can help it (FR-022).
+            // Never leave an unreferenced blob behind if we can help it.
             if (!await store.TryDeleteAsync(product.Id, imageId, CancellationToken.None))
                 logger.LogWarning("Orphaned image blob {ProductId}/{ImageId} could not be deleted", product.Id, imageId);
             await Send.ResultAsync(Problems.Conflict(e is ImageLimitReachedException ? Problems.ImageLimitReached : Problems.ProductVersionConflict));

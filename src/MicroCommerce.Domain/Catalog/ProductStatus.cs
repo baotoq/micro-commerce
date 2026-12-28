@@ -1,9 +1,8 @@
 namespace MicroCommerce.Domain.Catalog;
 
-/// <summary>Draft ⇄ Published by the Merchant; any status → Removed by a Platform Operator (final).</summary>
+/// <summary>Draft ⇄ Published. Buyers only see Published Products.</summary>
 public enum ProductStatus
 {
     Draft,
     Published,
-    Removed,
 }

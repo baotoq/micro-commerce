@@ -1,4 +1,4 @@
-# The Marketplace's own services, the same in every environment. An overlay adds the namespace, the images and
+# The shop's own services, the same in every environment. An overlay adds the namespace, the images and
 # what differs.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization

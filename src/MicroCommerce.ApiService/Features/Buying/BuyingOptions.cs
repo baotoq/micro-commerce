@@ -4,7 +4,7 @@ public sealed class BuyingOptions
 {
     public const string Section = "Buying";
 
-    /// <summary>How long a placed Checkout may stay Awaiting Payment (008 FR-010).</summary>
+    /// <summary>How long a placed Order may stay Awaiting Payment.</summary>
     public TimeSpan PaymentWindow { get; init; } = TimeSpan.FromMinutes(15);
 
     /// <summary>
@@ -13,7 +13,7 @@ public sealed class BuyingOptions
     /// </summary>
     public TimeSpan ReservationGrace { get; init; } = TimeSpan.FromMinutes(5);
 
-    /// <summary>The flat Shipping Fee per Merchant, until a Carrier quotes one (008 FR-009).</summary>
+    /// <summary>The Shipping Fee of every Order (042 FR-006).</summary>
     public long ShippingFee { get; init; } = 30_000;
 
     public bool IsValid => PaymentWindow > TimeSpan.Zero && ReservationGrace >= TimeSpan.Zero && ShippingFee is > 0 and <= Domain.Catalog.Money.MaxValue;

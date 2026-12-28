@@ -17,13 +17,12 @@ var publishing = builder.ExecutionContext.IsPublishMode;
 var fixedPorts = builder.Configuration.GetValue("FixedPorts", !ephemeral);
 
 // --WebPort pins only the web app's port. The browser e2e suite passes 5174, the realm's second
-// redirect URI, so it can run next to a dev Marketplace on 5173 and 8080; Keycloak keeps a random port.
+// redirect URI, so it can run next to a dev run on 5173 and 8080; Keycloak keeps a random port.
 var webPort = builder.Configuration.GetValue<int?>("WebPort");
 
 // Generated once and kept in user secrets; shown in the dashboard's Parameters view. Never committed.
 var buyerPassword = AddSecret("dev-buyer-password");
-var operatorPassword = AddSecret("dev-operator-password");
-var merchantPassword = AddSecret("dev-merchant-password");
+var adminPassword = AddSecret("dev-admin-password");
 var daprAppApiToken = AddSecret("dapr-app-api-token");
 var paymentConfirmationKey = AddSecret("payment-confirmation-key");
 // Lets the notification service (019) look up an Account's verified email address in Keycloak.
@@ -39,14 +38,13 @@ var temporal = builder.AddContainer("temporal", "temporalio/temporal", "1.11.0")
     .WithEndpoint(targetPort: 7233, name: "grpc")
     .WithHttpEndpoint(targetPort: 8233, name: "ui");
 
-// The dev realm (clients, Platform Operator role, seeded Accounts) is imported when Keycloak doesn't
+// The dev realm (clients, the admin role, seeded Accounts) is imported when Keycloak doesn't
 // have it yet. Its passwords are ${MC_*} placeholders that Keycloak fills from the environment.
 // The persistent volume keeps an imported realm, so delete the volume after editing the realm file.
 // The stable port keeps the token issuer, and so the browser's OIDC session, the same across runs.
 var keycloak = builder.AddKeycloak("keycloak", port: fixedPorts ? 8080 : null)
     .WithEnvironment("MC_BUYER_PASSWORD", buyerPassword)
-    .WithEnvironment("MC_OPERATOR_PASSWORD", operatorPassword)
-    .WithEnvironment("MC_MERCHANT_PASSWORD", merchantPassword)
+    .WithEnvironment("MC_ADMIN_PASSWORD", adminPassword)
     .WithEnvironment("MC_NOTIFICATIONS_CLIENT_SECRET", notificationsClientSecret);
 if (!publishing) keycloak.WithRealmImport("../../deploy/k8s/infra/keycloak/realms"); // A bind mount; the cluster gets a ConfigMap.
 var keycloakIssuer = ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}/realms/micro-commerce");
@@ -121,7 +119,7 @@ if (!publishing)
 
 if (ephemeral)
 {
-    // Vite allows one dev server per project. Test runs start next to each other and next to a dev Marketplace.
+    // Vite allows one dev server per project. Test runs start next to each other and next to a dev run.
     web.WithArgs("--bypass-lock");
 }
 

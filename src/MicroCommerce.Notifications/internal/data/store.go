@@ -79,7 +79,7 @@ func (s *Store) Migrate(ctx context.Context) error {
 }
 
 // Add saves a Notification once per Account and event, and returns its ID each time. It returns uuid.Nil when the
-// event is no longer worth telling: its time has passed, or the Checkout to pay is already paid or expired.
+// event is no longer worth telling: its time has passed, or the Order to pay is already paid or cancelled.
 func (s *Store) Add(ctx context.Context, d biz.Draft, now time.Time) (id uuid.UUID, added bool, err error) {
 	id, err = uuid.NewV7()
 	if err != nil {
@@ -87,11 +87,11 @@ func (s *Store) Add(ctx context.Context, d biz.Draft, now time.Time) (id uuid.UU
 	}
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `
-			INSERT INTO notifications.notifications AS n (id, account_id, event_id, kind, title, text, link, checkout_id, relevant_until, created_at)
+			INSERT INTO notifications.notifications AS n (id, account_id, event_id, kind, title, text, link, order_id, relevant_until, created_at)
 			SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9::timestamptz, $10
 			WHERE ($9::timestamptz IS NULL OR $9 > $10) AND NOT (`+overtaken("$4::text", "$8::uuid")+`)
 			ON CONFLICT ON CONSTRAINT one_per_event DO NOTHING`,
-			id, d.AccountID, d.EventID, d.Kind, d.Title, d.Text, d.Link, d.CheckoutID, d.RelevantUntil, now)
+			id, d.AccountID, d.EventID, d.Kind, d.Title, d.Text, d.Link, d.OrderID, d.RelevantUntil, now)
 		if err != nil {
 			return err
 		}
@@ -110,11 +110,11 @@ func (s *Store) Add(ctx context.Context, d biz.Draft, now time.Time) (id uuid.UU
 	return id, added, nil
 }
 
-// overtaken is the SQL condition that a payment reminder came after the news that its Checkout was paid or expired.
-func overtaken(kind, checkoutID string) string {
+// overtaken is the SQL condition that a payment reminder came after the news that its Order was paid or cancelled.
+func overtaken(kind, orderID string) string {
 	return fmt.Sprintf(`%s = '%s' AND EXISTS (
-		SELECT 1 FROM notifications.notifications later WHERE later.checkout_id = %s AND later.kind IN ('%s', '%s'))`,
-		kind, biz.CheckoutPaymentDue, checkoutID, biz.CheckoutPaid, biz.CheckoutExpired)
+		SELECT 1 FROM notifications.notifications later WHERE later.order_id = %s AND later.kind IN ('%s', '%s'))`,
+		kind, biz.OrderPaymentDue, orderID, biz.OrderPaid, biz.OrderCancelled)
 }
 
 // List returns a page of an Account's Notifications; the first page is 1.
@@ -168,7 +168,7 @@ func (s *Store) PendingEmail(ctx context.Context, id uuid.UUID, now time.Time) (
 	rows, _ := s.pool.Query(ctx, `
 		SELECT account_id, kind, title, text, link FROM notifications.notifications n
 		WHERE id = $1 AND emailed_at IS NULL AND (relevant_until IS NULL OR relevant_until > $2)
-			AND NOT (`+overtaken("n.kind", "n.checkout_id")+`)
+			AND NOT (`+overtaken("n.kind", "n.order_id")+`)
 			AND NOT EXISTS (SELECT 1 FROM notifications.email_opt_outs o WHERE o.account_id = n.account_id AND o.kind = n.kind)`, id, now)
 	email, err := pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[biz.Email])
 	if errors.Is(err, pgx.ErrNoRows) {

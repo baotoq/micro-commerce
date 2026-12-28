@@ -21,9 +21,7 @@ public class AppHostFixture : IAsyncLifetime
 
     public string BuyerPassword { get; } = NewSecret();
 
-    public string OperatorPassword { get; } = NewSecret();
-
-    public string MerchantPassword { get; } = NewSecret();
+    public string AdminPassword { get; } = NewSecret();
 
     /// <summary>A client for where the API listens now: a restart moves it to another port.</summary>
     public HttpClient ApiClient => App.CreateHttpClient("apiservice", "http");
@@ -40,13 +38,12 @@ public class AppHostFixture : IAsyncLifetime
             [
                 "--EphemeralResources=true",
                 $"--Parameters:dev-buyer-password={BuyerPassword}",
-                $"--Parameters:dev-operator-password={OperatorPassword}",
-                $"--Parameters:dev-merchant-password={MerchantPassword}",
+                $"--Parameters:dev-admin-password={AdminPassword}",
                 $"--Parameters:dapr-app-api-token={NewSecret()}",
             ],
             cts.Token);
 
-        // Short enough to watch a Checkout expire on its own timer (CheckoutExpiryTests).
+        // Short enough to watch an Order expire on its own timer (OrderExpiryTests).
         builder.CreateResourceBuilder((IResourceWithEnvironment)builder.Resources.Single(r => r.Name == "apiservice"))
             .WithEnvironment("Buying__PaymentWindow", PaymentWindow.ToString("c"));
 

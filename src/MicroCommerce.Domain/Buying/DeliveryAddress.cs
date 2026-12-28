@@ -2,7 +2,7 @@ using MicroCommerce.Domain.SharedKernel;
 
 namespace MicroCommerce.Domain.Buying;
 
-/// <summary>Where a Checkout's Orders are delivered. Personal data: never logged (008 FR-015).</summary>
+/// <summary>Where an Order is delivered. Personal data: never logged.</summary>
 public sealed record DeliveryAddress
 {
     public const int MaxRecipientNameLength = 100;

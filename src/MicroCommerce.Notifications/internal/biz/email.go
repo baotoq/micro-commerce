@@ -12,7 +12,7 @@ import (
 	"go.opentelemetry.io/otel/metric"
 )
 
-var emails, _ = otel.Meter("MicroCommerce.Notifications").Int64Counter("marketplace.notification_emails",
+var emails, _ = otel.Meter("MicroCommerce.Notifications").Int64Counter("shop.notification_emails",
 	metric.WithUnit("{email}"), metric.WithDescription("Emails that were accepted by the email service, or not needed after all."))
 
 // Email is a Notification that is still to be emailed.

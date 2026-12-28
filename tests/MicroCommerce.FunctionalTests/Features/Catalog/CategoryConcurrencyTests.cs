@@ -9,22 +9,21 @@ using Microsoft.Extensions.DependencyInjection;
 namespace MicroCommerce.FunctionalTests.Features.Catalog;
 
 /// <summary>
-/// The leaf rule holds when a Product create races a child being added to the same Category (FR-035,
-/// research R4). The child is added through CategoryRules directly, so this test doesn't depend on
-/// the Platform Operator endpoints of User Story 6.
+/// The leaf rule holds when a Product create races a child being added to the same Category (038). The child is added through CategoryRules directly, so this test doesn't depend on
+/// the Category endpoints.
 /// </summary>
 public class CategoryConcurrencyTests(ApiFixture App) : TestBase<ApiFixture>
 {
     [Fact]
     public async Task A_product_never_ends_up_in_a_category_with_children()
     {
-        var (merchant, _, _) = await App.NewMerchantAsync();
+        var admin = App.NewAdmin();
 
         for (var i = 0; i < 20; i++)
         {
             var leaf = await AddTopLevelCategoryAsync();
 
-            var create = merchant.PostAsJsonAsync("/api/merchant/products",
+            var create = admin.PostAsJsonAsync("/api/admin/products",
                 ProductHelpers.ProductRequest(CatalogTestData.Unique("Racer"), leaf.Value), TestContext.Current.CancellationToken);
             var addChild = AddChildAsync(leaf);
             await Task.WhenAll(create, addChild);

@@ -1,7 +1,7 @@
 using FastEndpoints;
 using FluentValidation;
 using MicroCommerce.ApiService.Features.Accounts;
-using MicroCommerce.ApiService.Features.Catalog.MerchantProducts;
+using MicroCommerce.ApiService.Features.Catalog.AdminProducts;
 using MicroCommerce.Domain.Catalog;
 
 namespace MicroCommerce.ApiService.Features.Catalog.ProductImages;
@@ -17,19 +17,19 @@ public sealed class ReorderImagesValidator : Validator<ReorderImagesRequest>
     }
 }
 
-/// <summary>A Merchant puts its Product's images in a new order; the first is the cover (FR-021).</summary>
-public sealed class ReorderImagesEndpoint(MerchantCatalog catalog) : Endpoint<ReorderImagesRequest, MerchantProductResponse>
+/// <summary>An Admin puts a Product's images in a new order; the first is the cover.</summary>
+public sealed class ReorderImagesEndpoint(AdminCatalog catalog) : Endpoint<ReorderImagesRequest, AdminProductResponse>
 {
     public override void Configure()
     {
         Put("/products/{id}/images/order");
-        Group<MerchantCentreGroup>();
+        Group<AdminGroup>();
         Summary(s =>
         {
             s.Summary = "Reorder a Product's images";
             s.Responses[400] = "imageIds isn't the current images in some order.";
-            s.Responses[404] = "No such Product among the Merchant's own.";
-            s.Responses[409] = "product-version-conflict (stale version) or product-removed.";
+            s.Responses[404] = "No such Product.";
+            s.Responses[409] = "product-version-conflict: stale version.";
         });
     }
 

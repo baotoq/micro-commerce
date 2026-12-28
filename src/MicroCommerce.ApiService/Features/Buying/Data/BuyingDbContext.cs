@@ -14,7 +14,7 @@ public class BuyingDbContext(DbContextOptions<BuyingDbContext> options) : DbCont
 
     public DbSet<Cart> Carts => Set<Cart>();
 
-    public DbSet<Checkout> Checkouts => Set<Checkout>();
+    public DbSet<Order> Orders => Set<Order>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -28,8 +28,8 @@ public class BuyingDbContext(DbContextOptions<BuyingDbContext> options) : DbCont
         configurationBuilder.RegisterAllInVogenEfCoreConverters();
 
     /// <summary>
-    /// Keeps the migration history in this area's schema. Split queries, because a Checkout has two
-    /// collections and one joined query would return every Merchant with every line.
+    /// Keeps the migration history in this area's schema. Split queries, because an Order has three
+    /// collections, and one joined query would return every combination of their rows.
     /// </summary>
     public static void ConfigureNpgsql(Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure.NpgsqlDbContextOptionsBuilder npgsql) =>
         npgsql.MigrationsHistoryTable("__EFMigrationsHistory", Schema).UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);

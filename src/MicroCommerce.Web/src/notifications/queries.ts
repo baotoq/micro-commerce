@@ -1,6 +1,6 @@
 import { keepPreviousData, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getJson, sendJson } from '../api'
-import type { Page } from '../marketplace/types'
+import type { Page } from '../shop/types'
 
 /** Something that happened to the Account, and where to see it. */
 export type Notification = { id: string; kind: string; title: string; text: string; link: string; createdAt: string; readAt: string | null }

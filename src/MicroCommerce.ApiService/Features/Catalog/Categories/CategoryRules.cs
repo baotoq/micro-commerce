@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace MicroCommerce.ApiService.Features.Catalog.Categories;
 
 /// <summary>
-/// Keeps every Product in a leaf Category when changes race (FR-035, research R4). Adding a child,
+/// Keeps every Product in a leaf Category when changes race (038 FR-001). Adding a child,
 /// putting a Product into a Category and deleting a Category all lock that Category's row first, so
 /// they run one after another and each sees what the other committed.
 /// </summary>

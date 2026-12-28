@@ -12,6 +12,6 @@ public static class CheckoutForm
         await page.GetByLabel("Province").SelectOptionAsync("Hồ Chí Minh");
     }
 
-    public static Task PlaceCheckoutAsync(this IPage page) =>
-        page.GetByRole(AriaRole.Button, new() { Name = "Place Checkout" }).ClickAsync();
+    public static Task PlaceOrderAsync(this IPage page) =>
+        page.GetByRole(AriaRole.Button, new() { Name = "Place Order" }).ClickAsync();
 }

@@ -23,7 +23,7 @@ internal sealed class CategoryConfiguration : IEntityTypeConfiguration<Category>
 
         builder.HasOne<Category>().WithMany().HasForeignKey(c => c.ParentId).OnDelete(DeleteBehavior.Restrict);
 
-        // NULLS NOT DISTINCT: top-level Categories (no parent) are siblings too (FR-034, research R4).
+        // NULLS NOT DISTINCT: top-level Categories (no parent) are siblings too.
         builder.HasIndex(c => new { c.ParentId, c.NormalizedName })
             .IsUnique()
             .AreNullsDistinct(false)

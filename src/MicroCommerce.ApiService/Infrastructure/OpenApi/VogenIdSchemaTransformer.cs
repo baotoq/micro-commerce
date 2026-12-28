@@ -16,13 +16,11 @@ public sealed class VogenIdSchemaTransformer : IOpenApiSchemaTransformer
     public static readonly IReadOnlySet<Type> IdTypes = new HashSet<Type>
     {
         typeof(AccountId),
-        typeof(MerchantId),
-        typeof(CheckoutId),
+        typeof(OrderId),
         typeof(PaymentAttemptId),
         typeof(RefundId),
         typeof(CategoryId),
         typeof(ProductId),
-        typeof(VariantId),
         typeof(ProductImageId),
     };
 

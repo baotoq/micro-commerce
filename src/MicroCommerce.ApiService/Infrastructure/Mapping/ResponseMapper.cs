@@ -12,9 +12,8 @@ namespace MicroCommerce.ApiService.Infrastructure.Mapping;
 [Mapper(RequiredMappingStrategy = RequiredMappingStrategy.Target)]
 public static partial class ResponseMapper
 {
-    /// <param name="merchant">Not part of the token: GetMe reads it from the Merchant directory.</param>
     [MapProperty(nameof(CurrentAccount.Id), nameof(MeResponse.AccountId))]
-    public static partial MeResponse ToResponse(this CurrentAccount account, MerchantSummary? merchant);
+    public static partial MeResponse ToResponse(this CurrentAccount account);
 
     // Typed IDs leave the domain as the primitive they wrap.
     private static Guid ToGuid(AccountId id) => id.Value;

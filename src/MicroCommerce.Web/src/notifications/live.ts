@@ -15,7 +15,7 @@ function saysChanged(line: string) {
  */
 async function follow(token: string, signal: AbortSignal, onChange: () => void): Promise<'missing' | 'ended'> {
   const response = await fetch('/api/notifications/live', { headers: { Authorization: `Bearer ${token}` }, signal })
-  // The notification service isn't part of this Marketplace.
+  // The notification service isn't part of this deployment.
   if (response.status === 404) return 'missing'
   if (!response.ok || !response.body) throw new Error(`GET /api/notifications/live failed with ${response.status}`)
 

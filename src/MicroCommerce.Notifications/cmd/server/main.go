@@ -1,5 +1,5 @@
-// The notification service tells Accounts what happened to their Checkouts and Products, in the web app and by email
-// (specs/044-notifications). It learns it from events, so an outage here never holds up the Marketplace.
+// The notification service tells Accounts what happened to their Orders, in the web app and by email
+// (specs/044-notifications). It learns it from events, so an outage here never holds up the shop.
 package main
 
 import (

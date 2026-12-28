@@ -111,8 +111,8 @@ func TestAFailureInsideStaysInside(t *testing.T) {
 func TestAFailureIsDeliveredAgain(t *testing.T) {
 	api, s, e := newAPI(t, fakeAuth{})
 	event := func() *http.Request {
-		r := httptest.NewRequest(http.MethodPost, "/dapr/events/checkout-paid",
-			strings.NewReader(`{"data":{"eventId":"e1","accountId":"`+alice.String()+`","checkoutId":"`+saved.String()+`","total":1}}`))
+		r := httptest.NewRequest(http.MethodPost, "/dapr/events/order-paid",
+			strings.NewReader(`{"data":{"eventId":"e1","accountId":"`+alice.String()+`","orderId":"`+saved.String()+`","total":1}}`))
 		r.Header.Set("dapr-api-token", "sidecar")
 		return r
 	}

@@ -5,7 +5,7 @@ import { ButtonLink } from '@/components/button-link'
 import { EmptyState, ErrorAlert, Loading } from '@/components/page'
 import { Picture } from '@/components/picture'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { sendJson } from '../api'
 import { errorMessage } from '../lib/forms'
@@ -20,21 +20,19 @@ function reasonText(reason: CartLineReason, line: CartLine): string {
       return 'No longer available. Remove it to continue.'
     case 'NotEnoughAvailable':
       return line.availability === 0 ? 'Sold out.' : `Only ${line.availability} available.`
-    case 'OwnMerchant':
-      return "You can't buy from your own Shop."
     case 'TotalTooLarge':
       return 'This line takes the total past the largest amount allowed.'
   }
 }
 
-/** The signed-in Buyer's Cart, read live and grouped by Shop (006). */
+/** The signed-in Buyer's Cart, read live. */
 export function CartPage() {
   const { token } = useSession()
   const { data: cart, error: loadError } = useQuery(cartQuery(token))
   const change = useMutation({
     /** A null quantity removes the line. */
     mutationFn: ({ line, quantity }: { line: CartLine; quantity: number | null }) =>
-      sendJson<Cart>(`/api/cart/lines/${line.variantId}`, quantity === null ? { token, method: 'DELETE' } : { token, method: 'PUT', body: { quantity } }),
+      sendJson<Cart>(`/api/cart/lines/${line.productId}`, quantity === null ? { token, method: 'DELETE' } : { token, method: 'PUT', body: { quantity } }),
     ...useCartUpdates(),
   })
 
@@ -52,29 +50,14 @@ export function CartPage() {
         </EmptyState>
       ) : (
         <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
-          <div className="flex flex-col gap-6">
-            {[...Map.groupBy(cart.lines, (line) => line.shopId)].map(([shopId, lines]) => (
-              <Card key={shopId ?? 'unavailable'}>
-                <CardHeader>
-                  <h3 className="font-medium">
-                    {shopId ? (
-                      <Link to={`/shops/${shopId}`} className="underline-offset-4 hover:underline">
-                        {lines[0]!.shopName}
-                      </Link>
-                    ) : (
-                      'No longer available'
-                    )}
-                  </h3>
-                </CardHeader>
-                <CardContent>
-                  <CartLines lines={lines} busy={change.isPending} onChange={(line, quantity) => change.mutate({ line, quantity })} />
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+          <Card>
+            <CardContent>
+              <CartLines lines={cart.lines} busy={change.isPending} onChange={(line, quantity) => change.mutate({ line, quantity })} />
+            </CardContent>
+          </Card>
           <Card className="lg:sticky lg:top-24">
             <CardContent className="flex flex-col gap-4">
-              <Totals items={cart.itemsTotal} shipping={cart.shippingTotal} total={cart.total} />
+              <Totals items={cart.itemsTotal} shipping={cart.shippingFee} total={cart.total} />
               {cart.lines.some((l) => l.reason) ? (
                 <p className="text-sm text-destructive">Fix the marked lines to continue.</p>
               ) : (
@@ -90,24 +73,27 @@ export function CartPage() {
   )
 }
 
-function CartLines({ lines, busy, onChange }: { lines: CartLine[]; busy: boolean; onChange: (line: CartLine, quantity: number | null) => void }) {
+function CartLines({
+  lines,
+  busy,
+  onChange,
+}: Readonly<{ lines: CartLine[]; busy: boolean; onChange: (line: CartLine, quantity: number | null) => void }>) {
   return (
     <ul className="divide-y">
       {lines.map((line) => {
         const name = line.productName ?? 'Unavailable Product'
         return (
-          <li key={line.variantId} className="flex gap-4 py-4 first:pt-0 last:pb-0">
+          <li key={line.productId} className="flex gap-4 py-4 first:pt-0 last:pb-0">
             <Picture src={line.coverImageUrl} className="size-20" />
             <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-4 gap-y-3">
               <div className="flex min-w-32 flex-1 flex-col gap-1">
-                {line.productId ? (
+                {line.productName ? (
                   <Link to={`/products/${line.productId}`} className="font-medium underline-offset-4 hover:underline">
                     {name}
                   </Link>
                 ) : (
                   <span className="font-medium">{name}</span>
                 )}
-                {line.optionValues.length > 0 && <span className="text-muted-foreground">{line.optionValues.join(' / ')}</span>}
                 {line.unitPrice !== null && <span className="text-muted-foreground tabular-nums">{formatPrice(line.unitPrice)} each</span>}
                 {line.reason && <span className="text-destructive">{reasonText(line.reason, line)}</span>}
               </div>
@@ -127,7 +113,12 @@ function CartLines({ lines, busy, onChange }: { lines: CartLine[]; busy: boolean
 }
 
 /** Saves when the Buyer leaves the field or presses Enter, not on every keystroke. */
-function QuantityInput({ name, line, disabled, onChange }: { name: string; line: CartLine; disabled: boolean; onChange: (quantity: number) => void }) {
+function QuantityInput({
+  name,
+  line,
+  disabled,
+  onChange,
+}: Readonly<{ name: string; line: CartLine; disabled: boolean; onChange: (quantity: number) => void }>) {
   const commit = (input: HTMLInputElement) => {
     if (input.valueAsNumber === line.quantity) return
     if (input.value !== '' && input.reportValidity()) onChange(input.valueAsNumber)

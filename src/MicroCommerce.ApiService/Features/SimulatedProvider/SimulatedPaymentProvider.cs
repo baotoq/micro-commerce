@@ -16,8 +16,8 @@ public sealed class SimulatedProviderOptions
 }
 
 /// <summary>
-/// A payment provider that moves no real money, for development and tests only (009 FR-013). It keeps its
-/// payments and refunds in Temporal, so they survive restarts, and it never touches the Marketplace's data.
+/// A payment provider that moves no real money, for development and tests only. It keeps its
+/// payments and refunds in Temporal, so they survive restarts, and it never touches the shop's data.
 /// </summary>
 public sealed class SimulatedPaymentProvider(ITemporalClient temporal) : IPaymentProvider
 {

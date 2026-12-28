@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using MicroCommerce.ApiService.Features.Buying;
-using MicroCommerce.ApiService.Features.Catalog.Moderation;
 using MicroCommerce.Domain.SharedKernel;
 using Microsoft.Extensions.DependencyInjection;
 using Temporalio.Client;
@@ -17,64 +16,65 @@ public class AnnouncementTests(ApiFixture app) : TestBase<ApiFixture>
     private sealed record Started(Guid AttemptId);
 
     [Fact]
-    public async Task A_paid_checkout_is_announced_once_to_its_buyer()
+    public async Task A_paid_order_is_announced_once_to_its_buyer()
     {
-        var (actor, buyer, checkout) = await PlacedAsync();
+        var (actor, buyer, order) = await PlacedAsync();
 
-        await PayAsync(buyer, checkout.Id);
+        await PayAsync(buyer, order.Id);
 
-        var paid = await PublishedAsync<CheckoutPaidV1>(e => e.CheckoutId == checkout.Id);
-        (paid.AccountId, paid.Total, paid.EventId).ShouldBe((Guid.Parse(actor.Subject), checkout.Total, $"checkout-paid:{checkout.Id}"));
-        Published<CheckoutExpiredV1>().ShouldNotContain(e => e.CheckoutId == checkout.Id);
+        var paid = await PublishedAsync<OrderPaidV1>(e => e.OrderId == order.Id);
+        (paid.AccountId, paid.Total, paid.EventId).ShouldBe((Guid.Parse(actor.Subject), order.Total, $"order-paid:{order.Id}"));
+        Published<OrderCancelledV1>().ShouldNotContain(e => e.OrderId == order.Id);
     }
 
     [Fact]
-    public async Task An_expired_checkout_and_the_refund_of_its_late_payment_are_announced()
+    public async Task An_expired_order_and_the_refund_of_its_late_payment_are_announced()
     {
-        var (actor, buyer, checkout) = await PlacedAsync();
-        var attempt = await StartAsync(buyer, checkout.Id);
+        var (actor, buyer, order) = await PlacedAsync();
+        var attempt = await StartAsync(buyer, order.Id);
         var workflow = app.Services.GetRequiredService<ITemporalClient>()
-            .GetWorkflowHandle<CheckoutWorkflow>(CheckoutWorkflow.WorkflowId(CheckoutId.From(checkout.Id)));
+            .GetWorkflowHandle<OrderWorkflow>(OrderWorkflow.WorkflowId(OrderId.From(order.Id)));
 
         await workflow.SignalAsync(wf => wf.PaymentWindowElapsedAsync());
-        (await PublishedAsync<CheckoutExpiredV1>(e => e.CheckoutId == checkout.Id)).AccountId.ShouldBe(Guid.Parse(actor.Subject));
+        (await PublishedAsync<OrderCancelledV1>(e => e.OrderId == order.Id)).AccountId.ShouldBe(Guid.Parse(actor.Subject));
         await ApproveAsync(attempt);
 
-        var refund = await PublishedAsync<RefundCompletedV1>(e => e.CheckoutId == checkout.Id);
-        (refund.AccountId, refund.Amount).ShouldBe((Guid.Parse(actor.Subject), checkout.Total));
+        var refund = await PublishedAsync<RefundCompletedV1>(e => e.OrderId == order.Id);
+        (refund.AccountId, refund.Amount).ShouldBe((Guid.Parse(actor.Subject), order.Total));
     }
 
     [Fact]
-    public async Task A_removed_product_is_announced_once_to_the_merchants_owner()
+    public async Task A_delivered_order_is_announced_once_to_its_buyer()
     {
-        var (merchant, _, owner) = await app.NewMerchantAsync();
-        var product = await merchant.PublishedAsync();
-        var platform = app.ClientFor(TestActor.PlatformOperator());
+        var (actor, buyer, order) = await PlacedAsync();
+        await PayAsync(buyer, order.Id);
+        await PublishedAsync<OrderPaidV1>(e => e.OrderId == order.Id);
+        var admin = app.NewAdmin();
 
-        (await platform.PostAsync($"/api/ops/products/{product.Id}/remove", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
-        var removed = await PublishedAsync<ProductRemovedV1>(e => e.ProductId == product.Id);
-        (removed.AccountId, removed.ProductName).ShouldBe((Guid.Parse(owner.Subject), product.Name));
+        (await admin.PostAsync($"/api/admin/orders/{order.Id}/deliver", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var delivered = await PublishedAsync<OrderDeliveredV1>(e => e.OrderId == order.Id);
+        (delivered.AccountId, delivered.EventId).ShouldBe((Guid.Parse(actor.Subject), $"order-delivered:{order.Id}"));
 
-        // Removing it again is allowed, and announces at most the same event.
-        (await platform.PostAsync($"/api/ops/products/{product.Id}/remove", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
-        Published<ProductRemovedV1>().Where(e => e.ProductId == product.Id).Select(e => e.EventId).Distinct().ShouldHaveSingleItem();
+        // Asking again is allowed, and announces nothing more.
+        (await admin.PostAsync($"/api/admin/orders/{order.Id}/deliver", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        Published<OrderDeliveredV1>().Count(e => e.OrderId == order.Id).ShouldBe(1);
     }
 
-    private async Task<(TestActor Actor, HttpClient Buyer, CheckoutDto Checkout)> PlacedAsync()
+    private async Task<(TestActor Actor, HttpClient Buyer, OrderDto Order)> PlacedAsync()
     {
-        var (merchant, _, _) = await app.NewMerchantAsync();
-        var product = await merchant.PublishedAsync();
+        var admin = app.NewAdmin();
+        var product = await admin.PublishedAsync();
         var actor = TestActor.Buyer();
         var buyer = app.ClientFor(actor);
-        await buyer.AddedToCartAsync(product.Variants[0].Id);
+        await buyer.AddedToCartAsync(product.Id);
         return (actor, buyer, await buyer.PlacedAsync());
     }
 
-    private async Task PayAsync(HttpClient buyer, Guid checkoutId) => await ApproveAsync(await StartAsync(buyer, checkoutId));
+    private async Task PayAsync(HttpClient buyer, Guid orderId) => await ApproveAsync(await StartAsync(buyer, orderId));
 
-    private static async Task<Guid> StartAsync(HttpClient buyer, Guid checkoutId)
+    private static async Task<Guid> StartAsync(HttpClient buyer, Guid orderId)
     {
-        var response = await buyer.PostAsync($"/api/checkouts/{checkoutId}/payment-attempts", null, Ct);
+        var response = await buyer.PostAsync($"/api/orders/{orderId}/payment-attempts", null, Ct);
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
         return (await response.Content.ReadFromJsonAsync<Started>(Ct))!.AttemptId;
     }

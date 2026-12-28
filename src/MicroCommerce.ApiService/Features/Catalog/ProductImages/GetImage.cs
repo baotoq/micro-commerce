@@ -1,9 +1,8 @@
 using FastEndpoints;
 using MicroCommerce.ApiService.Features.Accounts;
 using MicroCommerce.ApiService.Features.Catalog.Data;
-using MicroCommerce.ApiService.Features.Catalog.Marketplace;
-using MicroCommerce.ApiService.Features.Catalog.MerchantProducts;
-using MicroCommerce.ApiService.Features.Catalog.Moderation;
+using MicroCommerce.ApiService.Features.Catalog.Storefront;
+using MicroCommerce.ApiService.Features.Catalog.AdminProducts;
 using MicroCommerce.Domain.Catalog;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Net.Http.Headers;
@@ -14,8 +13,8 @@ public sealed record ImageRequest(Guid ProductId, Guid ImageId);
 
 /// <summary>
 /// Streams one Product image. An image ID's content never changes, so the ETag is the ID, and
-/// browsers revalidate (<c>no-cache</c>): a hidden Product's images stop being served at once
-/// (FR-025, research R7).
+/// browsers revalidate (<c>no-cache</c>): a Draft's images stop being served at once
+///.
 /// </summary>
 internal static class ImageStreaming
 {
@@ -53,12 +52,12 @@ internal static class ImageStreaming
 }
 
 /// <summary>A Published Product's image, for anyone.</summary>
-public sealed class GetMarketplaceImageEndpoint(CatalogDbContext db, IProductImageStore store) : Endpoint<ImageRequest>
+public sealed class GetStorefrontImageEndpoint(CatalogDbContext db, IProductImageStore store) : Endpoint<ImageRequest>
 {
     public override void Configure()
     {
         Get("/products/{productId}/images/{imageId}");
-        Group<MarketplaceGroup>();
+        Group<StorefrontGroup>();
         Summary(s => s.Responses[404] = "No such image, or its Product isn't Published.");
     }
 
@@ -70,31 +69,13 @@ public sealed class GetMarketplaceImageEndpoint(CatalogDbContext db, IProductIma
     }
 }
 
-/// <summary>One of the signed-in Merchant's own Product images, in any status.</summary>
-public sealed class GetMerchantImageEndpoint(MerchantCatalog catalog, IProductImageStore store) : Endpoint<ImageRequest>
+/// <summary>Any Product's image, also a Draft's, for Admins.</summary>
+public sealed class GetAdminImageEndpoint(CatalogDbContext db, IProductImageStore store) : Endpoint<ImageRequest>
 {
     public override void Configure()
     {
         Get("/products/{productId}/images/{imageId}");
-        Group<MerchantCentreGroup>();
-        Summary(s => s.Responses[404] = "No such image among the Merchant's own Products.");
-    }
-
-    public override async Task HandleAsync(ImageRequest req, CancellationToken ct)
-    {
-        var productId = ProductId.From(req.ProductId);
-        var product = await catalog.Products.AsNoTracking().SingleOrDefaultAsync(p => p.Id == productId, ct);
-        await ImageStreaming.SendAsync(HttpContext, store, product, req.ImageId, isPrivate: true, ct);
-    }
-}
-
-/// <summary>Any Product's image, for Platform Operators reviewing it.</summary>
-public sealed class GetOperatorImageEndpoint(CatalogDbContext db, IProductImageStore store) : Endpoint<ImageRequest>
-{
-    public override void Configure()
-    {
-        Get("/products/{productId}/images/{imageId}");
-        Group<OpsGroup>();
+        Group<AdminGroup>();
         Summary(s => s.Responses[404] = "No such image.");
     }
 

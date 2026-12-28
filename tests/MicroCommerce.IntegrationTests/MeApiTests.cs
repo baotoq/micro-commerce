@@ -7,7 +7,7 @@ namespace MicroCommerce.IntegrationTests;
 /// <summary>A real Keycloak token for a seeded Account is accepted by <c>GET /api/me</c> (FR-007 to FR-009).</summary>
 public class MeApiTests(AppHostFixture fixture)
 {
-    private sealed record Me(Guid AccountId, string DisplayName, string? Email, bool IsPlatformOperator);
+    private sealed record Me(Guid AccountId, string DisplayName, string? Email, bool IsAdmin);
 
     [Fact]
     public async Task Seeded_buyer_signs_in_and_gets_their_account()
@@ -19,18 +19,18 @@ public class MeApiTests(AppHostFixture fixture)
         me.DisplayName.ShouldBe("Bea Buyer");
         me.Email.ShouldBe("buyer@micro-commerce.test");
         me.AccountId.ShouldNotBe(Guid.Empty);
-        me.IsPlatformOperator.ShouldBeFalse();
+        me.IsAdmin.ShouldBeFalse();
     }
 
     [Fact]
-    public async Task Seeded_operator_is_a_platform_operator()
+    public async Task Seeded_admin_is_an_admin()
     {
         var ct = TestContext.Current.CancellationToken;
 
-        var me = await GetMeAsync(await fixture.OperatorTokenAsync(ct), ct);
+        var me = await GetMeAsync(await fixture.AdminTokenAsync(ct), ct);
 
-        me.DisplayName.ShouldBe("Olive Operator");
-        me.IsPlatformOperator.ShouldBeTrue();
+        me.DisplayName.ShouldBe("Ada Admin");
+        me.IsAdmin.ShouldBeTrue();
     }
 
     [Fact]

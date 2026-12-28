@@ -1,13 +1,9 @@
-export type CartLineReason = 'Unavailable' | 'NotEnoughAvailable' | 'OwnMerchant' | 'TotalTooLarge'
+export type CartLineReason = 'Unavailable' | 'NotEnoughAvailable' | 'TotalTooLarge'
 
 export type CartLine = {
-  variantId: string
+  productId: string
   quantity: number
-  productId: string | null
   productName: string | null
-  optionValues: string[]
-  shopId: string | null
-  shopName: string | null
   unitPrice: number | null
   lineTotal: number | null
   coverImageUrl: string | null
@@ -16,38 +12,42 @@ export type CartLine = {
   reason: CartLineReason | null
 }
 
-export type Cart = { lines: CartLine[]; itemsTotal: number; shippingTotal: number; total: number }
+export type Cart = { lines: CartLine[]; itemsTotal: number; shippingFee: number; total: number }
 
 export type DeliveryAddress = { recipientName: string; phone: string; street: string; ward: string; province: string }
 
 export type OrderLine = {
-  variantId: string
   productId: string
   productName: string
-  optionValues: string[]
   unitPrice: number
   quantity: number
 }
 
-export type RefundCause = 'CheckoutExpired' | 'AlreadyPaid' | 'WrongAmount'
+export type RefundCause = 'OrderCancelled' | 'AlreadyPaid' | 'WrongAmount'
 
-export type Checkout = {
+export const orderStatuses = ['AwaitingPayment', 'Paid', 'Delivered', 'Cancelled'] as const
+
+export type OrderStatus = (typeof orderStatuses)[number]
+
+export const statusText: Record<OrderStatus, string> = {
+  AwaitingPayment: 'Awaiting Payment',
+  Paid: 'Paid',
+  Delivered: 'Delivered',
+  Cancelled: 'Cancelled',
+}
+
+export type Order = {
   id: string
-  status: 'AwaitingPayment' | 'Paid' | 'Expired'
+  status: OrderStatus
   placedAt: string
   expiresAt: string
   paidAt: string | null
+  deliveredAt: string | null
   deliveryAddress: DeliveryAddress
   itemsTotal: number
-  shippingTotal: number
+  shippingFee: number
   total: number
-  merchants: {
-    merchantId: string
-    shopName: string
-    subtotal: number
-    shippingFee: number
-    lines: OrderLine[]
-  }[]
+  lines: OrderLine[]
   /** Oldest first. */
   attempts: { id: string; status: 'InProgress' | 'Succeeded' | 'Failed' | 'Abandoned'; startedAt: string }[]
   refunds: { id: string; amount: number; cause: RefundCause; requestedAt: string; completedAt: string | null }[]

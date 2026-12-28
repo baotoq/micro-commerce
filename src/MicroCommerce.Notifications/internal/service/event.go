@@ -19,7 +19,7 @@ const (
 	operationReceive   = "/dapr/Receive"
 )
 
-// EventService takes the Marketplace's events from the Dapr sidecar. Dapr sets the shape of these calls, so they aren't
+// EventService takes the shop's events from the Dapr sidecar. Dapr sets the shape of these calls, so they aren't
 // in the proto file.
 type EventService struct{ uc *biz.NotificationUsecase }
 

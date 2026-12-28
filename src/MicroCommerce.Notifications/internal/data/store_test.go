@@ -82,11 +82,11 @@ func pending(t *testing.T, id uuid.UUID, at time.Time) bool {
 	return yes
 }
 
-// reminder returns one with 5 minutes left, and the news that its Checkout was paid.
+// reminder returns one with 5 minutes left, and the news that its Order was paid.
 func reminder() (due, paid biz.Draft) {
-	account, checkout, deadline := uuid.New(), uuid.New(), now.Add(5*time.Minute)
-	due, paid = draft(account, biz.CheckoutPaymentDue, "due"), draft(account, biz.CheckoutPaid, "paid")
-	due.CheckoutID, due.RelevantUntil, paid.CheckoutID = &checkout, &deadline, &checkout
+	account, order, deadline := uuid.New(), uuid.New(), now.Add(5*time.Minute)
+	due, paid = draft(account, biz.OrderPaymentDue, "due"), draft(account, biz.OrderPaid, "paid")
+	due.OrderID, due.RelevantUntil, paid.OrderID = &order, &deadline, &order
 	return due, paid
 }
 
@@ -107,7 +107,7 @@ func TestAnEventThatArrivesManyTimesAtOnceIsSavedOnce(t *testing.T) {
 	for i := range ids {
 		wg.Go(func() {
 			var err error
-			if ids[i], added[i], err = s.Add(t.Context(), draft(account, biz.CheckoutPaid, "e"), now); err != nil {
+			if ids[i], added[i], err = s.Add(t.Context(), draft(account, biz.OrderPaid, "e"), now); err != nil {
 				t.Error(err)
 			}
 		})
@@ -131,9 +131,9 @@ func TestAnAccountSeesOnlyItsOwnNewestFirstByPage(t *testing.T) {
 	s := open(t)
 	alice, bob := uuid.New(), uuid.New()
 	for i, event := range []string{"first", "second", "third"} {
-		add(t, draft(alice, biz.CheckoutPaid, event), now.Add(time.Duration(i)*time.Minute))
+		add(t, draft(alice, biz.OrderPaid, event), now.Add(time.Duration(i)*time.Minute))
 	}
-	add(t, draft(bob, biz.CheckoutPaid, "first"), now)
+	add(t, draft(bob, biz.OrderPaid, "first"), now)
 
 	page, err := s.List(t.Context(), alice, 1, 2)
 	if err != nil {
@@ -150,9 +150,9 @@ func TestAnAccountSeesOnlyItsOwnNewestFirstByPage(t *testing.T) {
 func TestReadingKeepsTheFirstTimeAndStaysWithinTheAccount(t *testing.T) {
 	s := open(t)
 	alice, bob := uuid.New(), uuid.New()
-	one, _ := add(t, draft(alice, biz.CheckoutPaid, "one"), now)
-	add(t, draft(alice, biz.CheckoutPaid, "two"), now)
-	theirs, _ := add(t, draft(bob, biz.CheckoutPaid, "one"), now)
+	one, _ := add(t, draft(alice, biz.OrderPaid, "one"), now)
+	add(t, draft(alice, biz.OrderPaid, "two"), now)
+	theirs, _ := add(t, draft(bob, biz.OrderPaid, "one"), now)
 
 	if err := s.MarkRead(t.Context(), alice, theirs, now); !errors.Is(err, biz.ErrNotFound) {
 		t.Errorf("Alice read Bob's: %v", err)
@@ -191,7 +191,7 @@ func TestAReminderThatComesTooLateIsNotSaved(t *testing.T) {
 	}
 }
 
-func TestAReminderIsNotEmailedOnceTheCheckoutIsPaid(t *testing.T) {
+func TestAReminderIsNotEmailedOnceTheOrderIsPaid(t *testing.T) {
 	due, paid := reminder()
 	id, _ := add(t, due, now)
 	if !pending(t, id, now) || pending(t, id, *due.RelevantUntil) {
@@ -210,7 +210,7 @@ func TestAReminderIsNotEmailedOnceTheCheckoutIsPaid(t *testing.T) {
 func TestAnEmailIsPendingUntilItIsSentOrTurnedOff(t *testing.T) {
 	s := open(t)
 	account := uuid.New()
-	sent, _ := add(t, draft(account, biz.CheckoutPaid, "sent"), now)
+	sent, _ := add(t, draft(account, biz.OrderPaid, "sent"), now)
 	if err := s.MarkEmailed(t.Context(), sent, now); err != nil {
 		t.Fatal(err)
 	}
@@ -218,16 +218,16 @@ func TestAnEmailIsPendingUntilItIsSentOrTurnedOff(t *testing.T) {
 		t.Error("pending after it was sent")
 	}
 
-	due, _ := add(t, draft(account, biz.CheckoutPaymentDue, "due"), now)
+	due, _ := add(t, draft(account, biz.OrderPaymentDue, "due"), now)
 	for range 2 {
-		if err := s.SetEmail(t.Context(), account, biz.CheckoutPaymentDue, false); err != nil {
+		if err := s.SetEmail(t.Context(), account, biz.OrderPaymentDue, false); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if kinds, err := s.OptOuts(t.Context(), account); err != nil || len(kinds) != 1 || pending(t, due, now) {
 		t.Errorf("turned off %v, %v", kinds, err)
 	}
-	if err := s.SetEmail(t.Context(), account, biz.CheckoutPaymentDue, true); err != nil || !pending(t, due, now) {
+	if err := s.SetEmail(t.Context(), account, biz.OrderPaymentDue, true); err != nil || !pending(t, due, now) {
 		t.Errorf("not pending after it was turned on again: %v", err)
 	}
 }
@@ -235,8 +235,8 @@ func TestAnEmailIsPendingUntilItIsSentOrTurnedOff(t *testing.T) {
 func TestOldNotificationsAreDeleted(t *testing.T) {
 	s := open(t)
 	account := uuid.New()
-	add(t, draft(account, biz.CheckoutPaid, "old"), now.AddDate(-1, 0, 0))
-	add(t, draft(account, biz.CheckoutPaid, "new"), now)
+	add(t, draft(account, biz.OrderPaid, "old"), now.AddDate(-1, 0, 0))
+	add(t, draft(account, biz.OrderPaid, "new"), now)
 	if deleted, err := s.DeleteOlderThan(t.Context(), now.AddDate(0, 0, -90)); err != nil || deleted != 1 {
 		t.Errorf("deleted %d, %v", deleted, err)
 	}
@@ -252,8 +252,8 @@ func TestEveryChangeIsHeard(t *testing.T) {
 	go func() { ended <- s.Listen(ctx, func() { close(listening) }, func(a uuid.UUID) { heard <- a }) }()
 	<-listening
 	account := uuid.New()
-	id, _ := add(t, draft(account, biz.CheckoutPaid, "e"), now)
-	add(t, draft(account, biz.CheckoutPaid, "e"), now) // Already there: nothing changes.
+	id, _ := add(t, draft(account, biz.OrderPaid, "e"), now)
+	add(t, draft(account, biz.OrderPaid, "e"), now) // Already there: nothing changes.
 	if err := s.MarkRead(ctx, account, id, now); err != nil {
 		t.Fatal(err)
 	}

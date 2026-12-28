@@ -4,8 +4,7 @@ using MicroCommerce.Domain.SharedKernel;
 namespace MicroCommerce.Domain.Catalog;
 
 /// <summary>
-/// Stock of a Variant held for a placed Checkout. It names its Variant by ID only, so a Merchant can
-/// still edit a reserved Variant away. One past its deadline stops counting by itself (007 FR-005).
+/// Stock of a Product held for a placed Order. One past its deadline stops counting by itself (041 FR-005).
 /// </summary>
 public sealed class Reservation
 {
@@ -13,9 +12,9 @@ public sealed class Reservation
     {
     }
 
-    public CheckoutId CheckoutId { get; private init; }
+    public OrderId OrderId { get; private init; }
 
-    public VariantId VariantId { get; private init; }
+    public ProductId ProductId { get; private init; }
 
     public int Quantity { get; private init; }
 
@@ -24,27 +23,27 @@ public sealed class Reservation
     /// <summary>When it stops counting even if nobody releases it.</summary>
     public DateTimeOffset HoldUntil { get; private init; }
 
-    public static Reservation Hold(CheckoutId checkoutId, VariantId variantId, int quantity, DateTimeOffset holdUntil)
+    public static Reservation Hold(OrderId orderId, ProductId productId, int quantity, DateTimeOffset holdUntil)
     {
         if (quantity <= 0) throw new DomainRuleViolation("A Reservation needs a quantity above 0");
         return new Reservation
         {
-            CheckoutId = checkoutId,
-            VariantId = variantId,
+            OrderId = orderId,
+            ProductId = productId,
             Quantity = quantity,
             State = ReservationState.Reserved,
             HoldUntil = holdUntil,
         };
     }
 
-    /// <summary>Frees the stock. Changes nothing once the Reservation has ended (007 FR-009).</summary>
+    /// <summary>Frees the stock. Changes nothing once the Reservation has ended (041 FR-006).</summary>
     public void Release()
     {
         if (State == ReservationState.Reserved) State = ReservationState.Released;
     }
 
     /// <summary>
-    /// Its Checkout was Paid, so the units leave stock. True only the first time, so that they leave it once.
+    /// Its Order was Paid, so the units leave stock. True only the first time, so that they leave it once.
     /// It works past the deadline too: a payment made in time counts, however late it is handled.
     /// </summary>
     public bool Consume()
@@ -59,7 +58,7 @@ public sealed class Reservation
         r => r.State == ReservationState.Reserved && r.HoldUntil > now;
 }
 
-/// <summary>Reserved → Released, or Consumed once its Checkout is Paid.</summary>
+/// <summary>Reserved → Released, or Consumed once its Order is Paid.</summary>
 public enum ReservationState
 {
     Reserved,
@@ -69,6 +68,6 @@ public enum ReservationState
 
 public static class Availability
 {
-    /// <summary>Stock less what is reserved, never below 0: a Merchant can lower stock below what is held (007 FR-004).</summary>
+    /// <summary>Stock less what is reserved, never below 0: an Admin can lower stock below what is held (041 FR-001).</summary>
     public static int Of(int stock, int reserved) => Math.Max(0, stock - reserved);
 }

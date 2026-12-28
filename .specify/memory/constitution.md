@@ -1,7 +1,7 @@
 <!--
 Sync Impact Report
-- Version: 1.15.0 → 1.16.0 (MINOR: a stack per service, and rules between services)
-- Why: the shop is rebuilt as small services in several languages (specs/037-shop). ClickHouse and k6 are gone.
+- Version: 1.16.0 → 1.16.1 (PATCH: wording)
+- Why: one shop with Admins replaces the marketplace of many Merchants (specs/037-shop). No rule changes.
 - Templates: none affected.
 -->
 # MicroCommerce Constitution
@@ -10,16 +10,16 @@ Sync Impact Report
 
 ### I. Ubiquitous Language
 
-`CONTEXT.md` is the glossary of the Marketplace and the source of truth for domain terms.
+`CONTEXT.md` is the glossary of the shop and the source of truth for domain terms.
 
 - Code, specs, API routes, UI text, tests and commit messages MUST use the glossary's terms, such as
-  Account, Merchant, Variant, Checkout and Order. They MUST NOT use the terms the glossary lists under
-  _Avoid_, such as User, Seller, SKU or Sub-order.
+  Account, Admin, Product, Reservation and Order. They MUST NOT use the terms the glossary lists under
+  _Avoid_, such as User, Customer, SKU or Basket.
 - A new domain concept, or a change of meaning to an existing one, MUST update `CONTEXT.md` in the same
   change that introduces it.
 - Where the glossary and code disagree, the glossary wins and the code is the defect.
 
-**Rationale**: A marketplace has many near-synonyms (order, checkout, payment, refund). One shared
+**Rationale**: A shop has many near-synonyms (order, checkout, purchase, payment, refund). One shared
 vocabulary keeps specs, code and conversations about the same thing.
 
 ### II. Domain-Centred Design
@@ -37,7 +37,7 @@ vocabulary keeps specs, code and conversations about the same thing.
   are in `specs/037-shop`.
 
 **Rationale**: The rules, such as Reservations, deadlines and all-or-nothing
-Checkout, are the product. Keeping them isolated and explicit makes them testable and safe to change.
+Orders, are the product. Keeping them isolated and explicit makes them testable and safe to change.
 
 ### III. Test-First, Fast and Isolated Tests (NON-NEGOTIABLE)
 
@@ -58,9 +58,8 @@ and tests that get run catch regressions.
 ### IV. Secure by Default
 
 - Every backend operation MUST require an authenticated Account unless it is explicitly marked
-  public, such as Storefront browsing. Authorisation for roles (Buyer, Merchant owner, Platform
-  Operator) is checked on the server for every request.
-- Request-scoped context, such as the signed-in Account, its Merchant and correlation data, MUST come
+  public, such as Storefront browsing. Authorisation for roles (Buyer, Admin) is checked on the server for every request.
+- Request-scoped context, such as the signed-in Account, its role and correlation data, MUST come
   from the validated credential and request context. It MUST NOT come from fields in the request
   body. Commands and queries carry only client-provided input.
 - All input and external data MUST be validated at the trust boundary before it reaches the domain.
@@ -69,8 +68,8 @@ and tests that get run catch regressions.
 - Passwords and sign-in flows are delegated to the identity provider. The services never store
   credentials.
 
-**Rationale**: A marketplace moves other people's money. One endpoint that trusts a body-supplied
-`merchantId` is enough to let a Merchant act on another Merchant's Orders.
+**Rationale**: A shop moves other people's money. One endpoint that trusts a body-supplied `accountId` is
+enough to let one Buyer act on another Buyer's Orders.
 
 ### V. Durable and Idempotent Processes
 
@@ -121,7 +120,7 @@ The approved stack. Changing an item here is a constitution amendment.
   treated as errors.
 - **Local orchestration**: .NET Aspire. One AppHost command starts every component.
 - **Cluster deployment**: Kubernetes with Kustomize, in `deploy/k8s`: infrastructure in the namespace `infra`, the
-  Marketplace's own services in one namespace per environment. Local clusters (kind) only, until a spec justifies
+  shop's own services in one namespace per environment. Local clusters (kind) only, until a spec justifies
   more. Terraform creates the cluster, and Argo CD deploys to it what `master` says. GitHub Actions pushes the images
   to GHCR; it can't write to the repository or reach a cluster. Argo CD Image Updater commits the new image tags. For
   work that isn't merged, `aspire deploy` installs a Helm chart generated from the AppHost; a test keeps the two in
@@ -177,4 +176,4 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Compliance**: `/speckit-plan` runs the Constitution Check gate. `/speckit-analyze` flags
   violations in spec, plan and tasks. Code review confirms them before merge.
 
-**Version**: 1.16.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-27
+**Version**: 1.16.1 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-28

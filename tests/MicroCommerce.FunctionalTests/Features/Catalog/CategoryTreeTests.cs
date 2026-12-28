@@ -2,13 +2,13 @@ using System.Net;
 
 namespace MicroCommerce.FunctionalTests.Features.Catalog;
 
-/// <summary>The Category tree is public, and Development seeds the starter tree (FR-033).</summary>
+/// <summary>The Category tree is public, and Development seeds the starter tree (038).</summary>
 public class CategoryTreeTests(ApiFixture app) : TestBase<ApiFixture>
 {
     [Fact]
     public async Task Anyone_reads_the_seeded_tree_nested_and_sorted_by_name()
     {
-        var response = await app.Client.GetAsync("/api/marketplace/categories", TestContext.Current.CancellationToken);
+        var response = await app.Client.GetAsync("/api/shop/categories", TestContext.Current.CancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         var tree = await CatalogTestData.CategoryTreeAsync(app.Client);

@@ -50,8 +50,8 @@ describe('App', () => {
     respond({
       '/health': () => ok(),
       '/api/me': () =>
-        ok({ accountId: '6f0c4f3e-2b1a-4d6e-9a51-0c8e1d7b2a10', displayName: 'Bea Buyer', email: 'buyer@micro-commerce.test', isPlatformOperator: false }),
-      '/api/cart': () => ok({ lines: [{}, {}], itemsTotal: 0, shippingTotal: 0, total: 0 }),
+        ok({ accountId: '6f0c4f3e-2b1a-4d6e-9a51-0c8e1d7b2a10', displayName: 'Bea Buyer', email: 'buyer@micro-commerce.test', isAdmin: false }),
+      '/api/cart': () => ok({ lines: [{}, {}], itemsTotal: 0, shippingFee: 0, total: 0 }),
     })
 
     renderWithQueries(
@@ -62,26 +62,24 @@ describe('App', () => {
 
     expect(await screen.findByText('Bea Buyer')).toBeTruthy()
     expect(await screen.findByRole('link', { name: 'Cart (2)' })).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Open your Shop' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Bea Buyer' }))
     expect(await screen.findByText('6f0c4f3e-2b1a-4d6e-9a51-0c8e1d7b2a10')).toBeTruthy()
     expect(screen.getByRole('menuitem', { name: 'Sign out' })).toBeTruthy()
-    expect(screen.queryByText('Platform Operator')).toBeNull()
     const meCall = vi.mocked(fetch).mock.calls.find(([url]) => url === '/api/me')
     expect(meCall?.[1]?.headers).toEqual({ Authorization: 'Bearer token-123' })
   })
 
-  it('links to the Merchant Centre when the Account owns a Merchant', async () => {
+  it('links to the Admin area for an Admin', async () => {
     vi.mocked(useAuth).mockReturnValue(signedIn as unknown as Auth)
     respond({
       '/health': () => ok(),
       '/api/me': () =>
         ok({
           accountId: '6f0c4f3e-2b1a-4d6e-9a51-0c8e1d7b2a10',
-          displayName: 'Mia Merchant',
+          displayName: 'Ada Admin',
           email: null,
-          isPlatformOperator: false,
-          merchant: { merchantId: '0b9a3c1e-5d2f-4e8a-9c7b-1a2b3c4d5e6f', shopName: 'Sunny Mugs' },
+          isAdmin: true,
         }),
     })
 
@@ -91,7 +89,7 @@ describe('App', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByRole('link', { name: 'Merchant Centre' })).toBeTruthy()
+    expect(await screen.findByRole('link', { name: 'Admin' })).toBeTruthy()
   })
 
   it('sends the Account to Keycloak to add a passkey', async () => {

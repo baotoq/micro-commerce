@@ -1,7 +1,7 @@
 using FastEndpoints;
 using FluentValidation;
+using MicroCommerce.ApiService.Features.Accounts;
 using MicroCommerce.ApiService.Features.Catalog.Data;
-using MicroCommerce.ApiService.Features.Catalog.Moderation;
 using MicroCommerce.ApiService.Infrastructure;
 using MicroCommerce.ApiService.Infrastructure.Data;
 using MicroCommerce.Domain.Catalog;
@@ -36,18 +36,18 @@ internal static class CategoryNames
 
     public static bool Valid(string? name) => name?.Trim().Length is > 0 and <= Category.MaxNameLength;
 
-    /// <summary>Whether the save hit the unique sibling-name index (FR-034).</summary>
+    /// <summary>Whether the save hit the unique sibling-name index.</summary>
     public static bool IsSiblingNameClash(this DbUpdateException e) => e.UniqueViolationConstraint() == CategoryIndexes.SiblingName;
 }
 
-/// <summary>A Platform Operator adds a top-level Category or a child (FR-034, FR-035).</summary>
+/// <summary>An Admin adds a top-level Category or a child.</summary>
 public sealed class CreateCategoryEndpoint(CatalogDbContext db, ILogger<CreateCategoryEndpoint> logger)
     : Endpoint<CreateCategoryRequest, CategoryResponse>
 {
     public override void Configure()
     {
         Post("/categories");
-        Group<OpsGroup>();
+        Group<AdminGroup>();
         Summary(s =>
         {
             s.Summary = "Create a Category";
@@ -101,18 +101,18 @@ public sealed class CreateCategoryEndpoint(CatalogDbContext db, ILogger<CreateCa
         }
 
         logger.LogInformation("Category {CategoryId} created", category!.Id);
-        HttpContext.Response.Headers.Location = $"/api/ops/categories/{category.Id.Value}";
+        HttpContext.Response.Headers.Location = $"/api/admin/categories/{category.Id.Value}";
         await Send.ResponseAsync(CategoryResponse.From(category), StatusCodes.Status201Created, ct);
     }
 }
 
-/// <summary>One Category, for Platform Operators.</summary>
+/// <summary>One Category, for Admins.</summary>
 public sealed class GetCategoryEndpoint(CatalogDbContext db) : Endpoint<CategoryIdRequest, CategoryResponse>
 {
     public override void Configure()
     {
         Get("/categories/{id}");
-        Group<OpsGroup>();
+        Group<AdminGroup>();
         Summary(s => s.Responses[404] = "No such Category.");
     }
 
@@ -130,13 +130,13 @@ public sealed class GetCategoryEndpoint(CatalogDbContext db) : Endpoint<Category
     }
 }
 
-/// <summary>A Platform Operator renames a Category; its Products stay in it (FR-034).</summary>
+/// <summary>An Admin renames a Category; its Products stay in it.</summary>
 public sealed class RenameCategoryEndpoint(CatalogDbContext db) : Endpoint<RenameCategoryRequest, CategoryResponse>
 {
     public override void Configure()
     {
         Put("/categories/{id}");
-        Group<OpsGroup>();
+        Group<AdminGroup>();
         Summary(s =>
         {
             s.Summary = "Rename a Category";
@@ -170,13 +170,13 @@ public sealed class RenameCategoryEndpoint(CatalogDbContext db) : Endpoint<Renam
     }
 }
 
-/// <summary>A Platform Operator deletes a Category with neither children nor Products (FR-034).</summary>
+/// <summary>An Admin deletes a Category with neither children nor Products.</summary>
 public sealed class DeleteCategoryEndpoint(CatalogDbContext db, ILogger<DeleteCategoryEndpoint> logger) : Endpoint<CategoryIdRequest>
 {
     public override void Configure()
     {
         Delete("/categories/{id}");
-        Group<OpsGroup>();
+        Group<AdminGroup>();
         Summary(s =>
         {
             s.Summary = "Delete a Category";

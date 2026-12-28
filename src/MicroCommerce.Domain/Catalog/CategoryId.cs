@@ -2,7 +2,7 @@ using Vogen;
 
 namespace MicroCommerce.Domain.Catalog;
 
-/// <summary>Identifies a node in the Marketplace-wide Category tree.</summary>
+/// <summary>Identifies a node in the shop's Category tree.</summary>
 [ValueObject<Guid>]
 public readonly partial struct CategoryId
 {

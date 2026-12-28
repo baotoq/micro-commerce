@@ -12,7 +12,7 @@ namespace MicroCommerce.ApiService.Features.SimulatedProvider;
 
 public sealed record SimulatedPayment(Guid AttemptId, long Amount, string ReturnPath);
 
-/// <summary>What to do with a payment: when to confirm it and how many times (009 FR-013).</summary>
+/// <summary>What to do with a payment: when to confirm it and how many times.</summary>
 public sealed record SimulatedDecision(bool Approve, int DelaySeconds, int Times);
 
 public sealed record SimulatedPaymentState(Guid AttemptId, long Amount, string ReturnPath, SimulatedPaymentStatus Status);
@@ -28,7 +28,7 @@ public enum SimulatedPaymentStatus
     Closed,
 }
 
-/// <summary>One payment at the simulated provider: it waits for a decision, then confirms it to the Marketplace.</summary>
+/// <summary>One payment at the simulated provider: it waits for a decision, then confirms it to the shop.</summary>
 [Workflow]
 public sealed class SimulatedPaymentWorkflow
 {
