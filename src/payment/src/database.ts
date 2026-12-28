@@ -44,7 +44,7 @@ export async function transact<T>(db: Database, work: (tx: Transaction) => Promi
     return result
   } catch (error) {
     // A connection that can't even roll back is thrown away.
-    await tx.query('ROLLBACK').then(() => tx.release(), (broken: Error) => tx.release(broken))
+    await tx.query('ROLLBACK').then(() => tx.release(), (error_: Error) => tx.release(error_))
     throw error
   }
 }

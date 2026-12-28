@@ -29,4 +29,4 @@ if (process.env.OTEL_EXPORTER_OTLP_ENDPOINT) {
 }
 
 /** Sends what is left. */
-export const stopTelemetry = async () => sdk?.shutdown()
+export const stopTelemetry = (): Promise<void> => sdk?.shutdown() ?? Promise.resolve()
