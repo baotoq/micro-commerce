@@ -217,6 +217,20 @@ func TestAPaidOrderWaitsForInventoryTheBrokerAndCart(t *testing.T) {
 	want(t, s, "open payment", "consume", "order-paid", "empty cart")
 }
 
+// Once Inventory is back, the units must leave stock before somebody else can buy them.
+func TestThePaidUnitsLeaveStockSoonAfterALongOutage(t *testing.T) {
+	const outage = 35 * time.Second
+	s := seeThrough(t, func(s *shop, env *testsuite.TestWorkflowEnvironment) {
+		s.away["consume"] = outage
+		env.RegisterDelayedCallback(pay(s, env), time.Second)
+	})
+
+	want(t, s, "open payment", "empty cart", "consume", "order-paid")
+	if after := s.at["consume"] - outage; after > longestPause {
+		t.Errorf("they left %s after Inventory was back", after)
+	}
+}
+
 func TestOnlyAPaidOrderIsDelivered(t *testing.T) {
 	for status, ok := range map[biz.Status]bool{biz.Paid: true, biz.AwaitingPayment: false, biz.Cancelled: false} {
 		var suite testsuite.WorkflowTestSuite

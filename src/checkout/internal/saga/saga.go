@@ -26,6 +26,9 @@ const (
 	reminderLead = 5 * time.Minute
 	// closeLimit is how long Payment may be away when the payment window closes. The stock is held for longer than that.
 	closeLimit = time.Minute
+	// longestPause is between two tries of a step, however long a service was away. Temporal's own grows to 100 seconds, and
+	// stock whose hold ran out meanwhile could be sold again in that time.
+	longestPause = 10 * time.Second
 	// saveLimit is by when the request that placed the Order has saved it and emptied the Cart, if all is well.
 	saveLimit = 15 * time.Second
 	// deliverLimit is how long an Admin waits. Saving is quick; only the news can take longer, and nobody waits for that.
@@ -48,7 +51,7 @@ type Placed struct {
 // exists without its timer, and the stock is released even if that save failed.
 func SeeThrough(ctx workflow.Context, order Placed) error {
 	var a *activities
-	step := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 30 * time.Second})
+	step := untilItWorks(ctx)
 
 	var paid, abandoned bool
 	workflow.Go(ctx, func(ctx workflow.Context) {
@@ -105,6 +108,14 @@ func SeeThrough(ctx workflow.Context, order Placed) error {
 	}
 	emptied.Receive(ctx, nil)
 	return nil
+}
+
+// untilItWorks is for the steps that must happen, however long that takes.
+func untilItWorks(ctx workflow.Context) workflow.Context {
+	return workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
+		StartToCloseTimeout: 30 * time.Second,
+		RetryPolicy:         &temporal.RetryPolicy{MaximumInterval: longestPause},
+	})
 }
 
 func inOrder(ctx workflow.Context, steps ...func(workflow.Context) workflow.Future) error {
@@ -193,7 +204,7 @@ func emptyCart(ctx workflow.Context, order Placed) {
 
 // Deliver marks a Paid Order as Delivered, then tells the Buyer.
 func Deliver(ctx workflow.Context, order uuid.UUID) error {
-	step := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 30 * time.Second})
+	step := untilItWorks(ctx)
 	return inOrder(step, func(ctx workflow.Context) workflow.Future {
 		return workflow.ExecuteActivity(ctx, (*activities).MarkDelivered, order)
 	},

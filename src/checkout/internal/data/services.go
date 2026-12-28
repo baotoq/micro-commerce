@@ -10,6 +10,7 @@ import (
 	kgrpc "github.com/go-kratos/kratos/v3/transport/grpc"
 	"github.com/google/uuid"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/backoff"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -24,6 +25,13 @@ import (
 
 // A Buyer waits for these calls. They take a few milliseconds when all is well.
 const callTimeout = 3 * time.Second
+
+// reconnect is how soon a service that was away is found again. gRPC's own pause grows to two minutes, during which every call
+// fails although the service is back. That is longer than the saga waits for Payment (042 FR-005).
+var reconnect = grpc.ConnectParams{
+	Backoff:           backoff.Config{BaseDelay: 500 * time.Millisecond, Multiplier: 1.6, Jitter: 0.2, MaxDelay: 2 * time.Second},
+	MinConnectTimeout: callTimeout,
+}
 
 // token proves to another service that a call comes from one of the shop's own.
 type token string
@@ -55,7 +63,7 @@ func Dial(ctx context.Context, c *conf.Data) (*Services, error) {
 			kgrpc.WithMiddleware(tracing.Client()),
 			// None of them offers gRPC's own health check.
 			kgrpc.WithHealthCheck(false),
-			kgrpc.WithOptions(grpc.WithPerRPCCredentials(token(c.Token))))
+			kgrpc.WithOptions(grpc.WithPerRPCCredentials(token(c.Token)), grpc.WithConnectParams(reconnect)))
 		if err != nil {
 			errs = append(errs, fmt.Errorf("connect to %s: %w", c.Address, err))
 			return nil
