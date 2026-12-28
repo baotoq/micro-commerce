@@ -14,10 +14,6 @@ dotnet_diagnostic.S4581.severity = none
 
 # What Sonar already found when its rules joined the build. Fix the finding and delete its line; don't add any.
 
-[src/shop/MicroCommerce.ApiService/Program.cs]
-dotnet_diagnostic.S1118.severity = none
-dotnet_diagnostic.S1192.severity = none
-
 [src/aspire/MicroCommerce.AppHost/AppHost.cs]
 dotnet_diagnostic.S1313.severity = none
 dotnet_diagnostic.S3776.severity = none
@@ -28,21 +24,12 @@ dotnet_diagnostic.S107.severity = none
 dotnet_diagnostic.S1075.severity = none
 dotnet_diagnostic.S8969.severity = none
 
-[src/shop/MicroCommerce.Domain/Buying/Cart.cs]
+[src/cart/MicroCommerce.Cart/Domain/Cart.cs]
 dotnet_diagnostic.S2365.severity = none
-
-[src/shop/MicroCommerce.Domain/SharedKernel/DomainRuleViolation.cs]
-dotnet_diagnostic.S3376.severity = none
 
 [src/aspire/MicroCommerce.ServiceDefaults/Extensions.cs]
 dotnet_diagnostic.S125.severity = none
 dotnet_diagnostic.S3241.severity = none
 
-[tests/MicroCommerce.FunctionalTests/ApiFixture.cs]
-dotnet_diagnostic.S2325.severity = none
-
-[tests/MicroCommerce.FunctionalTests/Performance/BuyingPerformanceTests.cs]
-dotnet_diagnostic.S2094.severity = none
-
-[tests/MicroCommerce.IntegrationTests/StartupTests.cs]
+[src/aspire/MicroCommerce.IntegrationTests/StartupTests.cs]
 dotnet_diagnostic.S2699.severity = none

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\aspire\MicroCommerce.ServiceDefaults\MicroCommerce.ServiceDefaults.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Again, although the reference above brings it: it generates the code of the contracts here. -->
+    <PackageReference Include="Grpc.AspNetCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Vogen" />
+  </ItemGroup>
+
+  <!-- The client is for the tests. -->
+  <ItemGroup>
+    <Protobuf Include="..\proto\inventory\v1\inventory.proto" ProtoRoot="..\proto" GrpcServices="Both" />
+  </ItemGroup>
+
+</Project>

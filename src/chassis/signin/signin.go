@@ -87,7 +87,7 @@ func AdminOnly(next middleware.Handler) middleware.Handler {
 	}
 }
 
-// OIDC validates the identity provider's access tokens, as the .NET API does.
+// OIDC validates the identity provider's access tokens, as the C# services do.
 type OIDC struct {
 	authority string
 	audience  string

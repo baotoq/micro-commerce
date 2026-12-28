@@ -47,8 +47,8 @@ export function startTelemetry(collector = `${window.location.origin}/otlp`) {
     logs: { exportConfig: { url: `${collector}/v1/logs` }, processors: [summaries] },
     instrumentations: [
       new FetchInstrumentation({
-        // The second one stays open for as long as the page does.
-        ignoreUrls: [`${origin}/health`, `${origin}/api/notifications/live`],
+        // It stays open for as long as the page does.
+        ignoreUrls: [`${origin}/api/notifications/live`],
         sanitizeUrl: withoutQuery,
         requestHook: nameAfterRoute,
       }),

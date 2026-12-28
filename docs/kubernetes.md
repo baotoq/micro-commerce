@@ -1,6 +1,6 @@
 # Run on Kubernetes
 
-The shop on a local [kind](https://kind.sigs.k8s.io/) cluster. What is deployed is in [deploy/k8s](../deploy/k8s).
+The shop on a local [kind](https://kind.sigs.k8s.io/) cluster. Only Inventory, Notifications and the web app are deployed so far. What is deployed is in [deploy/k8s](../deploy/k8s).
 
 ## Prerequisites
 
@@ -68,7 +68,7 @@ Expected: 2 copies again within seconds.
 ## See it scale
 
 ```bash
-kubectl -n dev get hpa api --watch                 # in one terminal
+kubectl -n dev get hpa inventory --watch                 # in one terminal
 node deploy/load.mjs --rps 0 --seconds 75          # in another
 ```
 
@@ -80,11 +80,11 @@ Start `node deploy/load.mjs`, which sends 100 requests per second for a minute, 
 one of these. Read the load generator's summary afterwards.
 
 ```bash
-# Stop one API copy normally. Expected: 0 failed.
-kubectl -n dev delete $(kubectl -n dev get pods -l app.kubernetes.io/name=api -o name | head -1)
+# Stop one copy of Inventory normally. Expected: 0 failed.
+kubectl -n dev delete $(kubectl -n dev get pods -l app.kubernetes.io/name=inventory -o name | head -1)
 
-# Kill every API copy at once. Expected: an outage of around 10 seconds.
-kubectl -n dev delete pods -l app.kubernetes.io/name=api --grace-period=0 --force
+# Kill every copy of it at once. Expected: an outage of around 10 seconds.
+kubectl -n dev delete pods -l app.kubernetes.io/name=inventory --grace-period=0 --force
 
 # Kill the database. Expected: failed requests until it is back, with the data intact.
 kubectl -n infra delete pod postgres-0
@@ -99,7 +99,7 @@ terraform -chdir=deploy/terraform apply -var gitops=false
 aspire deploy                           # everything in one namespace, marketplace
 ```
 
-An API pod may restart once while Temporal starts. The passwords are generated for this cluster:
+A notifications pod may restart once while Temporal starts. The passwords are generated for this cluster:
 
 ```bash
 kubectl -n marketplace get secret keycloak-secrets -o go-template='{{range $k, $v := .data}}{{$k}}: {{$v | base64decode}}{{"\n"}}{{end}}'

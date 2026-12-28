@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { queryOptions, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useAuth } from 'react-oidc-context'
 import { CircleUserRoundIcon, FingerprintIcon, LogOutIcon, ReceiptTextIcon, ShieldIcon, ShoppingBagIcon, ShoppingCartIcon } from 'lucide-react'
 import { Link } from 'react-router'
@@ -23,20 +23,9 @@ import { Bell } from './notifications/Bell'
 import { AppRoutes } from './router'
 import { useSession } from './session'
 
-const healthQuery = queryOptions({
-  queryKey: ['health'],
-  queryFn: async () => {
-    const response = await fetch('/health')
-    if (!response.ok) throw new Error(`GET /health failed with ${response.status}`)
-    return true
-  },
-  // The visitor should know at once, not after more attempts.
-  retry: false,
-})
-
 function Account() {
   const auth = useAuth()
-  const { me, meError } = useSession()
+  const { me } = useSession()
 
   if (auth.isLoading) return <p className="text-sm text-muted-foreground">Checking your session…</p>
 
@@ -70,7 +59,6 @@ function Account() {
             <DropdownMenuSeparator />
           </>
         )}
-        {meError && <p className="px-1.5 py-1 text-xs text-destructive">Couldn't load your Account.</p>}
         {/* Keycloak registers the passkey on its own page, then returns here. The web app never sees it. */}
         <DropdownMenuItem onClick={() => void auth.signinRedirect({ extraQueryParams: { kc_action: 'webauthn-register-passwordless' } })}>
           <FingerprintIcon /> Add a passkey
@@ -110,17 +98,13 @@ function HeaderNav() {
 /** What the visitor should know before anything else on the page. */
 function Notices() {
   const auth = useAuth()
-  const { meError } = useSession()
-  const { isError: unreachable } = useQuery(healthQuery)
   // Read on load, before the sign-in callback clears the query string. Keycloak adds it when an action it was
   // asked for (kc_action above) ends: "success", "cancelled" or "error".
   const [passkeyAdded] = useState(() => new URLSearchParams(window.location.search).get('kc_action_status') === 'success')
 
   return (
     <div className="flex flex-col gap-4 not-empty:mb-6">
-      {unreachable && <ErrorAlert>MicroCommerce can't be reached right now. Try again in a moment.</ErrorAlert>}
       {auth.error && <ErrorAlert>Sign-in isn't available yet. The identity provider may still be starting.</ErrorAlert>}
-      {auth.isAuthenticated && meError && <ErrorAlert>Couldn't load your Account: {meError}</ErrorAlert>}
       {auth.isAuthenticated && passkeyAdded && (
         <Alert role="status">
           <FingerprintIcon />

@@ -1,14 +1,15 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/shop/MicroCommerce.ApiService/MicroCommerce.ApiService.csproj" />
     <Project Path="src/aspire/MicroCommerce.AppHost/MicroCommerce.AppHost.csproj" />
-    <Project Path="src/shop/MicroCommerce.Domain/MicroCommerce.Domain.csproj" />
     <Project Path="src/aspire/MicroCommerce.ServiceDefaults/MicroCommerce.ServiceDefaults.csproj" />
+    <Project Path="src/cart/MicroCommerce.Cart/MicroCommerce.Cart.csproj" />
+    <Project Path="src/inventory/MicroCommerce.Inventory/MicroCommerce.Inventory.csproj" />
   </Folder>
-  <Folder Name="/tests/">
-    <Project Path="tests/MicroCommerce.E2ETests/MicroCommerce.E2ETests.csproj" />
-    <Project Path="tests/MicroCommerce.FunctionalTests/MicroCommerce.FunctionalTests.csproj" />
-    <Project Path="tests/MicroCommerce.IntegrationTests/MicroCommerce.IntegrationTests.csproj" />
-    <Project Path="tests/MicroCommerce.UnitTests/MicroCommerce.UnitTests.csproj" />
+  <Folder Name="/src/tests/">
+    <Project Path="src/cart/MicroCommerce.Cart.Tests/MicroCommerce.Cart.Tests.csproj" />
+    <Project Path="src/inventory/MicroCommerce.Inventory.Tests/MicroCommerce.Inventory.Tests.csproj" />
+    <Project Path="src/aspire/MicroCommerce.E2ETests/MicroCommerce.E2ETests.csproj" />
+    <Project Path="src/aspire/MicroCommerce.IntegrationTests/MicroCommerce.IntegrationTests.csproj" />
+    <Project Path="src/aspire/MicroCommerce.ToolingTests/MicroCommerce.ToolingTests.csproj" />
   </Folder>
 </Solution>

@@ -66,8 +66,8 @@ test('an API call is traced by its route, and the API joins the trace', async ()
   expect(text).not.toContain('secret-gift')
 })
 
-test('the health check is not traced, and other origins get no trace header', async () => {
-  await fetch('/health')
+test('the open stream of Notifications is not traced, and other origins get no trace header', async () => {
+  await fetch('/api/notifications/live')
   await (await fetch('https://identity.example/token', { headers: { Authorization: 'Bearer top-secret' } })).text()
 
   expect(new Headers(network.mock.calls[1]![1]?.headers).has('traceparent')).toBe(false)

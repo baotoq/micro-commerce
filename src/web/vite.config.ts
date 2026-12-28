@@ -3,12 +3,13 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { fileURLToPath } from 'node:url'
 
-// Aspire injects the ApiService's address through service discovery. Proxying keeps the browser
-// same-origin, so the API needs no CORS policy (research R9).
-const apiUrl = process.env.services__apiservice__https__0 ?? process.env.services__apiservice__http__0
+// Aspire injects each service's address through service discovery. Proxying keeps the browser same-origin, so no
+// service needs a CORS policy.
+const cartUrl = process.env.services__cart__http__0
 const catalogUrl = process.env.services__catalog__http__0
 const notificationsUrl = process.env.services__notifications__http__0
 const checkoutUrl = process.env.services__checkout__http__0
+const inventoryUrl = process.env.services__inventory__http__0
 const mediaUrl = process.env.services__media__http__0
 const paymentUrl = process.env.services__payment__http__0
 
@@ -46,7 +47,6 @@ export default defineConfig(({ command }) => ({
     port: process.env.PORT ? Number(process.env.PORT) : undefined,
     strictPort: true,
     proxy: {
-      // Before /api: the first match wins.
       ...(catalogUrl && Object.fromEntries(
         ['/api/shop', '/api/admin/products', '/api/admin/categories'].map((path) => [path, { target: catalogUrl, changeOrigin: true }]),
       )),
@@ -58,10 +58,10 @@ export default defineConfig(({ command }) => ({
       ...(paymentUrl && Object.fromEntries(
         ['/api/payments', '/api/refunds', '/api/simulated-provider'].map((path) => [path, { target: paymentUrl, changeOrigin: true }]),
       )),
-      ...(apiUrl && {
-        '/api': { target: apiUrl, changeOrigin: true, secure: false },
-        '/health': { target: apiUrl, changeOrigin: true, secure: false },
-      }),
+      ...(cartUrl && { '/api/cart': { target: cartUrl, changeOrigin: true } }),
+      ...(inventoryUrl && Object.fromEntries(
+        ['/api/availability', '/api/admin/stock'].map((path) => [path, { target: inventoryUrl, changeOrigin: true }]),
+      )),
       ...otlpProxy,
     },
   },

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <Import Project="..\..\aspire\Testing\ServiceTests.props" />
+
+  <PropertyGroup>
+    <!-- As the service's: a namespace named Cart would hide the class. -->
+    <RootNamespace>MicroCommerce.Carts.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MicroCommerce.Cart\MicroCommerce.Cart.csproj" />
+  </ItemGroup>
+
+</Project>

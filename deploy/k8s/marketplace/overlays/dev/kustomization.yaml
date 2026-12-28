@@ -8,9 +8,9 @@ resources:
 
 # Argo CD Image Updater commits the tags (../../../argocd/image-updater.yaml).
 images:
-  - name: api
-    newName: ghcr.io/baotoq/micro-commerce/apiservice
-    newTag: f3478f76cabd98ae504694cb8d63c9e3d8cf2cbd
+  - name: inventory
+    newName: ghcr.io/baotoq/micro-commerce/inventory
+    newTag: 1.0.0 # Not a real one: Image Updater replaces it once the first image is delivered.
   - name: notifications
     newName: ghcr.io/baotoq/micro-commerce/notifications
     newTag: 1.0.11
