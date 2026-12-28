@@ -7,7 +7,7 @@
   "engines": { "node": ">=24" },
   "scripts": {
     "start": "node --import ./src/telemetry.ts ./src/main.ts",
-    "generate": "proto-loader-gen-types --longs=Number --oneofs --defaults --grpcLib=@grpc/grpc-js --importFileExtension=.ts --outDir=src/generated proto/payment/v1/payment.proto",
+    "generate": "proto-loader-gen-types --longs=Number --oneofs --defaults --grpcLib=@grpc/grpc-js --importFileExtension=.ts --outDir=src/generated proto/payment/v1/payment.proto && node ./generate-openapi.ts",
     "lint": "tsc --noEmit && eslint . --max-warnings 0",
     "test": "vitest run"
   },
@@ -29,6 +29,7 @@
     "pg": "8.23.1"
   },
   "devDependencies": {
+    "@fastify/swagger": "9.10.0",
     "@testcontainers/postgresql": "12.2.4",
     "@types/node": "24.19.5",
     "@types/pg": "8.23.1",
@@ -38,6 +39,7 @@
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "typescript-7": "npm:typescript@7.1.2",
     "typescript-eslint": "8.77.0",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
   }
 }

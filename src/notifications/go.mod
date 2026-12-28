@@ -5,6 +5,7 @@ go 1.27.5
 require (
 	github.com/baotoq/micro-commerce/chassis v0.0.0
 	github.com/go-kratos/kratos/v3 v3.0.0
+	github.com/google/gnostic v0.7.1
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.14.1
 	github.com/testcontainers/testcontainers-go v0.45.0
@@ -51,6 +52,7 @@ require (
 	github.com/go-playground/form/v4 v4.3.0 // indirect
 	github.com/gogo/protobuf v1.3.2 // indirect
 	github.com/golang/mock v1.6.0 // indirect
+	github.com/google/gnostic-models v0.7.0 // indirect
 	github.com/gorilla/mux v1.8.1 // indirect
 	github.com/gorilla/websocket v1.5.3 // indirect
 	github.com/grpc-ecosystem/go-grpc-middleware/v2 v2.3.2 // indirect
