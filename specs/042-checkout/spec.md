@@ -28,3 +28,5 @@ Turns a Cart into an Order and sees it through. Go with Kratos v3 and Temporal, 
 - **FR-009**: It MUST ask Payment for a Refund when money arrives for an Order that can't be paid any more.
 - **FR-010**: The Cart MUST lose only what the Order bought, once. When Cart is away at that moment, the saga does it later.
 - **FR-011**: What Temporal keeps about an Order MUST NOT hold the Delivery Address or any contact details.
+- **FR-012**: When a service comes back after an outage, however long, Checkout MUST reach it again within seconds, and MUST
+  repeat a step that waited for it within 10 seconds.

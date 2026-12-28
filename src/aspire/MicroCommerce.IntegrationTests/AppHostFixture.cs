@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Globalization;
 using System.Security.Cryptography;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -13,7 +15,8 @@ public class AppHostFixture : IAsyncLifetime
 {
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromMinutes(5);
 
-    public static readonly TimeSpan PaymentWindow = TimeSpan.FromSeconds(5);
+    /// <summary>Long enough for a service to crash and come back within it, and short enough to wait for its end.</summary>
+    public static readonly TimeSpan PaymentWindow = TimeSpan.FromSeconds(30);
 
     private string _originalWorkingDirectory = null!;
 
@@ -26,9 +29,6 @@ public class AppHostFixture : IAsyncLifetime
     public HttpClient CartClient { get; private set; } = null!;
 
     public HttpClient InventoryClient { get; private set; } = null!;
-
-    /// <summary>A client for where Checkout listens now: a restart moves it to another port.</summary>
-    public HttpClient CheckoutClient => App.CreateHttpClient("checkout", "http");
 
     public HttpClient CatalogClient { get; private set; } = null!;
 
@@ -49,7 +49,6 @@ public class AppHostFixture : IAsyncLifetime
             ],
             cts.Token);
 
-        // Short enough to watch an Order expire on its own timer (OrderExpiryTests).
         builder.CreateResourceBuilder((IResourceWithEnvironment)builder.Resources.Single(r => r.Name == "checkout"))
             .WithEnvironment("PAYMENT_WINDOW", PaymentWindow.TotalSeconds + "s");
 
@@ -75,6 +74,23 @@ public class AppHostFixture : IAsyncLifetime
         InventoryClient = App.CreateHttpClient("inventory", "http");
         CatalogClient = App.CreateHttpClient("catalog", "http");
         KeycloakClient = App.CreateHttpClient("keycloak", "http");
+    }
+
+    /// <summary>Kills a service and everything it started, as a crash or a lost machine does: nothing is finished or said goodbye to.</summary>
+    public async Task CrashAsync(string service, CancellationToken ct)
+    {
+        App.ResourceNotifications.TryGetCurrentState(service, out var running).ShouldBeTrue();
+        var pid = Convert.ToInt32(running.Snapshot.Properties.Single(p => p.Name == "executable.pid").Value, CultureInfo.InvariantCulture);
+        using (var process = Process.GetProcessById(pid)) process.Kill(entireProcessTree: true);
+        await App.ResourceNotifications.WaitForResourceAsync(service, KnownResourceStates.TerminalStates, ct);
+    }
+
+    /// <summary>Starts a service that crashed, and waits until it is well.</summary>
+    public async Task BringBackAsync(string service, CancellationToken ct)
+    {
+        var started = await App.ResourceCommands.ExecuteCommandAsync(service, KnownResourceCommands.StartCommand, ct);
+        started.Success.ShouldBeTrue(started.Message);
+        await App.ResourceNotifications.WaitForResourceHealthyAsync(service, ct);
     }
 
     public async ValueTask DisposeAsync()
