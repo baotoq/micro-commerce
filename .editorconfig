@@ -19,18 +19,9 @@ dotnet_diagnostic.S1994.severity = none
 
 [src/MicroCommerce.ApiService/Features/Buying/Payments/StartPaymentAttempt.cs]
 dotnet_diagnostic.S1994.severity = none
-dotnet_diagnostic.S3776.severity = none
-
-[src/MicroCommerce.ApiService/Features/Buying/PlaceOrder.cs]
-dotnet_diagnostic.S107.severity = none
-dotnet_diagnostic.S3358.severity = none
-dotnet_diagnostic.S3776.severity = none
 
 [src/MicroCommerce.ApiService/Features/Catalog/Data/ProductConfiguration.cs]
 dotnet_diagnostic.S3878.severity = none
-
-[src/MicroCommerce.ApiService/Features/Catalog/Storefront/ProductSearch.cs]
-dotnet_diagnostic.S927.severity = none
 
 [src/MicroCommerce.ApiService/Features/Catalog/ProductImages/UploadImage.cs]
 dotnet_diagnostic.S6667.severity = none

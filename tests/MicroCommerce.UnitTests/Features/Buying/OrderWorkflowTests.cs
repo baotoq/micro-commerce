@@ -96,15 +96,15 @@ public class OrderWorkflowTests
             await handle.GetResultAsync();
         }, TestContext.Current.CancellationToken);
 
-        activities.Calls.ShouldAllBe(c => c.Id == id.Value);
-        return (activities.Calls.Select(c => (c.Name, c.At)).ToList(), started);
+        activities.Recorded().ShouldAllBe(c => c.Id == id.Value);
+        return (activities.Recorded().Select(c => (c.Name, c.At)).ToList(), started);
     }
 
     private sealed class RecordingActivities(bool paid, bool reminderFails)
     {
         private readonly ConcurrentQueue<(string Name, Guid Id, DateTime At)> _calls = new();
 
-        public IReadOnlyList<(string Name, Guid Id, DateTime At)> Calls => [.. _calls];
+        public IReadOnlyList<(string Name, Guid Id, DateTime At)> Recorded() => [.. _calls];
 
         [Activity("CancelOrder")]
         public async Task<bool> CancelAsync(Guid id)

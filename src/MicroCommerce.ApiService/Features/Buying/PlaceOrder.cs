@@ -10,8 +10,6 @@ using MicroCommerce.Domain.Catalog;
 using MicroCommerce.Domain.SharedKernel;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Temporalio.Client;
-using Temporalio.Exceptions;
 using Order = MicroCommerce.Domain.Buying.Order;
 
 namespace MicroCommerce.ApiService.Features.Buying;
@@ -47,16 +45,11 @@ public sealed class PlaceOrderEndpoint(
     ICurrentAccount currentAccount,
     BuyingDbContext db,
     BuyerCart carts,
-    IStockReservations reservations,
-    ITemporalClient temporal,
+    StockHold stock,
     IOptions<BuyingOptions> options,
     TimeProvider timeProvider,
-    BuyingMetrics metrics,
-    ILogger<PlaceOrderEndpoint> logger) : Endpoint<PlaceOrderRequest, OrderResponse>
+    BuyingMetrics metrics) : Endpoint<PlaceOrderRequest, OrderResponse>
 {
-    // Cleaning up must finish even when the Buyer has gone, but never hang.
-    private static readonly TimeSpan CleanupTimeout = TimeSpan.FromSeconds(10);
-
     public override void Configure()
     {
         Post("/orders");
@@ -120,11 +113,7 @@ public sealed class PlaceOrderEndpoint(
             timeProvider.GetUtcNow(),
             options.Value.PaymentWindow);
 
-        var shortfalls = await reservations.ReserveAsync(
-            order.Id,
-            cart.Lines.ToDictionary(l => l.ProductId, l => l.Quantity),
-            order.ExpiresAt + options.Value.ReservationGrace,
-            ct);
+        var shortfalls = await stock.ReserveAsync(order, ct);
         if (shortfalls.Count > 0)
         {
             await Send.ResultAsync(NotBuyable(shortfalls.Select(s => new OrderLineProblem(
@@ -134,7 +123,7 @@ public sealed class PlaceOrderEndpoint(
             return;
         }
 
-        if (!await TryStartWorkflowAsync(order, ct))
+        if (!await stock.TryStartWindowAsync(order, ct))
         {
             await Send.ResultAsync(Problems.OrderUnavailableResult());
             return;
@@ -142,29 +131,34 @@ public sealed class PlaceOrderEndpoint(
 
         db.Orders.Add(order);
         cart.Empty();
-        try
+        if (await SaveAsync(order, ct) is { } refusal)
         {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (Exception e)
-        {
-            await EndWorkflowAsync(order.Id);
-            if (e is not DbUpdateException update) throw;
-            if (update.UniqueViolationConstraint() == OrderIndexes.OneOpenPerAccount)
-            {
-                await Send.ResultAsync(OrderOpen(await OpenOrderAsync(account.Id, ct)));
-                return;
-            }
-
-            if (update is not DbUpdateConcurrencyException) throw;
-            await Send.ResultAsync(Problems.Conflict(Problems.CartConflict));
+            await Send.ResultAsync(refusal);
             return;
         }
 
         metrics.Placed();
-        logger.LogInformation("Order {OrderId} placed for Account {AccountId}", order.Id, account.Id);
+        Logger.LogInformation("Order {OrderId} placed for Account {AccountId}", order.Id, account.Id);
         HttpContext.Response.Headers.Location = $"/api/orders/{order.Id.Value}";
         await Send.ResponseAsync(OrderResponse.From(order), StatusCodes.Status201Created, ct);
+    }
+
+    /// <summary>Saves the Order and the emptied Cart. When another request was faster, frees the stock and says why.</summary>
+    private async Task<IResult?> SaveAsync(Order order, CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            return null;
+        }
+        catch (Exception e)
+        {
+            await stock.EndWindowAsync(order.Id);
+            if (e is not DbUpdateException update) throw;
+            if (update.UniqueViolationConstraint() == OrderIndexes.OneOpenPerAccount) return OrderOpen(await OpenOrderAsync(order.AccountId, ct));
+            if (update is not DbUpdateConcurrencyException) throw;
+            return Problems.Conflict(Problems.CartConflict);
+        }
     }
 
     private static PurchaseLine Purchase(ProductOffer offer, int quantity) => new(
@@ -182,42 +176,4 @@ public sealed class PlaceOrderEndpoint(
 
     private static IResult NotBuyable(IEnumerable<OrderLineProblem> lines) =>
         Problems.Conflict(Problems.CartLinesNotBuyable, new() { ["lines"] = lines.ToList() });
-
-    /// <summary>Starts the payment window. When it can't, frees the stock again and returns false.</summary>
-    private async Task<bool> TryStartWorkflowAsync(Order order, CancellationToken ct)
-    {
-        try
-        {
-            await temporal.StartWorkflowAsync(
-                (OrderWorkflow wf) => wf.RunAsync(order.Id.Value, order.ExpiresAt),
-                new WorkflowOptions(OrderWorkflow.WorkflowId(order.Id), OrderWorkflow.TaskQueue)
-                {
-                    Rpc = new RpcOptions { CancellationToken = ct, Timeout = CleanupTimeout },
-                });
-            return true;
-        }
-        catch (Exception e)
-        {
-            logger.LogError(e, "The payment window of Order {OrderId} couldn't be started", order.Id);
-            using var cleanup = new CancellationTokenSource(CleanupTimeout);
-            // If this fails too, the Reservations lapse by themselves.
-            await reservations.ReleaseAsync(order.Id, cleanup.Token);
-            if (e is not RpcException) throw;
-            return false;
-        }
-    }
-
-    /// <summary>The Order wasn't saved: let its workflow release the stock now instead of at the deadline.</summary>
-    private async Task EndWorkflowAsync(OrderId id)
-    {
-        try
-        {
-            await temporal.GetWorkflowHandle<OrderWorkflow>(OrderWorkflow.WorkflowId(id))
-                .SignalAsync(wf => wf.PaymentWindowElapsedAsync(), new() { Rpc = new RpcOptions { Timeout = CleanupTimeout } });
-        }
-        catch (RpcException e)
-        {
-            logger.LogWarning(e, "Order {OrderId} wasn't saved; its stock is released when the payment window lapses", id);
-        }
-    }
 }

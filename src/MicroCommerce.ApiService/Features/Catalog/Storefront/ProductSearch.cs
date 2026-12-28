@@ -33,20 +33,20 @@ public sealed class PostgresProductSearch(CatalogDbContext db, TimeProvider time
 {
     private const string Config = "english";
 
-    public async Task<(IReadOnlyList<ProductCardRow> Rows, int TotalCount)> SearchAsync(ProductQuery q, CancellationToken ct)
+    public async Task<(IReadOnlyList<ProductCardRow> Rows, int TotalCount)> SearchAsync(ProductQuery query, CancellationToken ct)
     {
         var products = db.Products.AsNoTracking().VisibleToBuyers();
 
-        if (q.CategoryId is { } categoryId)
+        if (query.CategoryId is { } categoryId)
         {
             var ids = await WithDescendantsAsync(categoryId, ct);
             products = products.Where(p => ids.Contains(p.CategoryId));
         }
 
         IOrderedQueryable<Product> ordered;
-        if (!string.IsNullOrWhiteSpace(q.Text))
+        if (!string.IsNullOrWhiteSpace(query.Text))
         {
-            var text = q.Text;
+            var text = query.Text;
             products = products.Where(p =>
                 EF.Property<NpgsqlTsVector>(p, ProductConfiguration.SearchVector).Matches(EF.Functions.WebSearchToTsQuery(Config, text)));
             ordered = products
@@ -63,8 +63,8 @@ public sealed class PostgresProductSearch(CatalogDbContext db, TimeProvider time
         var active = db.Reservations.Where(Reservation.ActiveAt(timeProvider.GetUtcNow()));
         var total = await products.CountAsync(ct);
         var rows = await ordered
-            .Skip((q.Page - 1) * q.PageSize)
-            .Take(q.PageSize)
+            .Skip((query.Page - 1) * query.PageSize)
+            .Take(query.PageSize)
             .Select(p => new ProductCardRow(
                 p.Id,
                 p.Name,

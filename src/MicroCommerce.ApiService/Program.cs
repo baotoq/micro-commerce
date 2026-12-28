@@ -75,6 +75,7 @@ builder.Services.AddScoped<MicroCommerce.ApiService.Features.Catalog.Storefront.
 builder.Services.AddScoped<ICatalogLookup, CatalogLookup>();
 builder.Services.AddScoped<IStockReservations, StockReservations>();
 builder.Services.AddScoped<BuyerCart>();
+builder.Services.AddScoped<StockHold>();
 builder.Services.AddSingleton<BuyingMetrics>();
 builder.Services.AddOptions<BuyingOptions>().BindConfiguration(BuyingOptions.Section)
     .Validate(o => o.IsValid, "Buying: PaymentWindow and ShippingFee must be above 0, and ReservationGrace 0 or more.")

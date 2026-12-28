@@ -59,7 +59,7 @@ public sealed class StartPaymentAttemptEndpoint(
 
             if (!order.CanBePaid(timeProvider.GetUtcNow()))
             {
-                await Send.ResultAsync(Problems.Conflict(order.Status is OrderStatus.Paid or OrderStatus.Delivered ? Problems.OrderPaid : Problems.OrderCancelled));
+                await Send.ResultAsync(NotPayable(order));
                 return;
             }
 
@@ -95,4 +95,7 @@ public sealed class StartPaymentAttemptEndpoint(
             return;
         }
     }
+
+    private static IResult NotPayable(MicroCommerce.Domain.Buying.Order order) =>
+        Problems.Conflict(order.Status is OrderStatus.Paid or OrderStatus.Delivered ? Problems.OrderPaid : Problems.OrderCancelled);
 }
