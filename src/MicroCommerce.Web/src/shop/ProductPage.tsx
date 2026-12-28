@@ -24,7 +24,7 @@ export function ProductPage() {
 function Product({ product }: Readonly<{ product: ProductDetail }>) {
   return (
     <article className="grid gap-8 md:grid-cols-2 lg:gap-12">
-      <Gallery images={product.images} name={product.name} />
+      <Gallery imageIds={product.imageIds} name={product.name} />
       <div className="flex flex-col gap-6">
         <header className="flex flex-col gap-2">
           <p className="text-sm text-muted-foreground">
@@ -44,23 +44,23 @@ function Product({ product }: Readonly<{ product: ProductDetail }>) {
 }
 
 /** The chosen image large, and every image as a thumbnail to choose from. */
-function Gallery({ images, name }: Readonly<{ images: ProductDetail['images']; name: string }>) {
+function Gallery({ imageIds, name }: Readonly<{ imageIds: ProductDetail['imageIds']; name: string }>) {
   const [shown, setShown] = useState(0)
   return (
     <div className="flex flex-col gap-3">
-      <Picture src={images[shown]?.url} alt={name} className="w-full rounded-4xl" />
-      {images.length > 1 && (
+      <Picture imageId={imageIds[shown]} sizes="(min-width: 768px) 50vw, 100vw" alt={name} className="w-full rounded-4xl" />
+      {imageIds.length > 1 && (
         <div className="flex flex-wrap gap-2">
-          {images.map((image, i) => (
+          {imageIds.map((imageId, i) => (
             <button
-              key={image.id}
+              key={imageId}
               type="button"
               aria-label={`Show image ${i + 1}`}
               aria-pressed={i === shown}
               onClick={() => setShown(i)}
               className="rounded-2xl ring-offset-2 ring-offset-background outline-none focus-visible:ring-3 focus-visible:ring-ring/30 aria-pressed:ring-2 aria-pressed:ring-brand"
             >
-              <Picture src={image.url} className="size-16" />
+              <Picture imageId={imageId} sizes="4rem" className="size-16" />
             </button>
           ))}
         </div>

@@ -1,7 +1,7 @@
 # MicroCommerce
 
 A simple online shop built on .NET 11, Aspire, FastEndpoints, EF Core with PostgreSQL, Temporal,
-Dapr, Keycloak and a React + Vite web app, with a notification service in Go on Kratos. It is being rebuilt as a simple
+Dapr, Keycloak and a React + Vite web app, with a notification service in Go on Kratos and an image service in Rust on axum. It is being rebuilt as a simple
 shop of seven small services: see [the specs](specs/README.md). The domain vocabulary is in [CONTEXT.md](CONTEXT.md) and the
 engineering rules are in [the constitution](.specify/memory/constitution.md).
 
@@ -13,6 +13,7 @@ engineering rules are in [the constitution](.specify/memory/constitution.md).
 | Aspire CLI | 17.0 | `aspire --version` |
 | Node.js and pnpm | Node 24 or later, pnpm 10.30.1 (pinned in the web app's `package.json`) | `node -v && pnpm -v` |
 | Go | 1.27.5 or later (`brew install go`) | `go version` |
+| Rust | 1.100.1 through [rustup](https://rustup.rs), which installs the version that `src/MicroCommerce.Media` names | `rustup --version` |
 | golangci-lint | 2.16.0 ([install](https://golangci-lint.run/docs/welcome/install/local/)) | `golangci-lint version` |
 | Container runtime | Docker or Podman | `docker info` or `podman info` |
 | Dapr CLI and runtime | 1.19 or later | `dapr --version` |
@@ -40,8 +41,9 @@ aspire run
 ```
 
 This starts PostgreSQL, Redis, Temporal, Keycloak (with the `micro-commerce` realm imported), Azure
-Blob Storage as the Azurite emulator (`storage` and `blobs`, for Product images), the ApiService
-with its Dapr sidecar, the notification service with its own, Mailpit, and the web app. In Development the API also seeds a starter Category tree.
+Blob Storage as the Azurite emulator (`storage` and `blobs`, for images), the ApiService
+with its Dapr sidecar, the notification service with its own, Media, Mailpit, and the web app. The first start compiles Media,
+which takes a few minutes; until then only the images are missing. In Development the API also seeds a starter Category tree.
 Then:
 
 - **Dashboard**: the URL that `aspire run` prints. Every resource should become Running or Healthy.
@@ -130,16 +132,17 @@ Directory.Build.props                # nullable, warnings as errors, Sonar's ana
 Directory.Packages.props             # every package version, pinned centrally
 
 src/
-├── MicroCommerce.AppHost/           # Aspire: postgres, redis, temporal, keycloak, azurite, dapr pubsub, apiservice and notifications + sidecars, mailpit, web
+├── MicroCommerce.AppHost/           # Aspire: postgres, redis, temporal, keycloak, azurite, dapr pubsub, apiservice and notifications + sidecars, media, mailpit, web
 ├── MicroCommerce.ServiceDefaults/   # OpenTelemetry, health checks, service discovery, resilience
 ├── MicroCommerce.Domain/            # aggregates, value objects and typed IDs; references only Vogen
 ├── MicroCommerce.ApiService/
 │   ├── Features/                    # vertical slices: endpoints, validators, workflows, handlers
 │   │   ├── Accounts/                # the signed-in Account, and who is an Admin
 │   │   ├── Buying/                  # Carts, Orders, Payments and Refunds (own DbContext, schema buying)
-│   │   ├── Catalog/                 # Categories, Products, images, Reservations (own DbContext, schema catalog)
+│   │   ├── Catalog/                 # Categories, Products and their image IDs, Reservations (own DbContext, schema catalog)
 │   │   └── SimulatedProvider/       # stands in for a payment provider; development only
 │   └── Infrastructure/              # Data (EF Core), Messaging (Dapr), Mapping (Mapperly), OpenApi
+├── MicroCommerce.Media/             # Rust and axum: takes image files in, and gives them out in three sizes (own blob container)
 ├── MicroCommerce.Notifications/     # Go and Kratos v3: Notifications and emails (own schema notifications)
 │   ├── api/                         # its API in protobuf, and the code generated from it
 │   ├── cmd/server/                  # starts it
@@ -214,6 +217,7 @@ SonarCloud analyses every pull request. Its rules also run locally, so that a fi
 dotnet build MicroCommerce.slnx                        # C#: SonarAnalyzer.CSharp, as errors
 pnpm --dir src/MicroCommerce.Web lint                  # web app: TypeScript, and ESLint with SonarJS
 (cd src/MicroCommerce.Notifications && golangci-lint run)  # Go: linters that match Sonar's rules
+(cd src/MicroCommerce.Media && cargo clippy --all-targets -- -D warnings)  # Rust
 ```
 
 What was already there when the rules came in is listed in `.editorconfig`, `src/MicroCommerce.Web/eslint-suppressions.json`
@@ -224,7 +228,7 @@ Two Git hooks, in `.githooks`, look only at what changed:
 
 | When | What happens |
 |------|--------------|
-| `git commit` | The staged C# and Go files are formatted. The web app has no formatter. |
+| `git commit` | The staged C#, Go and Rust files are formatted. The web app has no formatter. |
 | `git push` | The commands above run for the parts that changed, plus `dotnet format --verify-no-changes` for C#. A finding stops the push. |
 
 A tool that isn't installed is skipped with a message. `--no-verify` skips a hook once; CI still checks everything.
@@ -244,7 +248,8 @@ doesn't support 7 yet.
 | `tests/MicroCommerce.IntegrationTests` | The whole AppHost (Aspire.Hosting.Testing): every resource healthy, real Keycloak tokens against `/api/me`, an API restart while an Order waits, and the Notifications and email that follow | A container runtime, Go and the Dapr CLI (`dapr init --slim`) |
 | `tests/MicroCommerce.E2ETests` | What a person does in Chromium against the whole AppHost: sign-in and passkeys, a Buyer's browsing, Cart, Order and payment up to the email in Mailpit, and what an Admin does with Categories, Products and Orders | What the integration tests need, and port 5174 free. Chromium downloads itself on the first run |
 | `src/MicroCommerce.Notifications` (Go) | Unit tests: which event says what, the configuration, and faults that a real system can't be made to have. The rest run the whole service, or its store, on real systems: tokens and verified addresses from Keycloak with the dev realm, emails in Mailpit, retries, an outage and a restart, the live stream and the daily deletion | A container runtime (Testcontainers: PostgreSQL, Temporal, Keycloak and Mailpit). `-short` runs the unit tests only, without one |
-| `src/MicroCommerce.Web` (Vitest) | The home page signed out, signed in, and with the API unreachable; the theme and the Category dialogs; the admin area, price, image order and authenticated image helpers | Nothing |
+| `src/MicroCommerce.Media` (Rust) | What becomes of a file: sizes, formats, turned photos, hidden data, files that are huge once unpacked. The whole service on real systems: who may upload and delete, what is refused and why, several uploads at once | A container runtime (Testcontainers: Azurite and Keycloak). `--test resize` runs without one |
+| `src/MicroCommerce.Web` (Vitest) | The home page signed out, signed in, and with the API unreachable; the theme and the Category dialogs; the admin area, price, image order and uploads | Nothing |
 
 ```bash
 dotnet test --solution MicroCommerce.slnx             # every .NET suite
@@ -252,6 +257,7 @@ dotnet test --project tests/MicroCommerce.UnitTests   # unit tests only
 dotnet test --project tests/MicroCommerce.E2ETests    # browser tests only
 pnpm --dir src/MicroCommerce.Web test                 # web app unit tests
 go -C src/MicroCommerce.Notifications test -race ./... # notification service
+(cd src/MicroCommerce.Media && cargo test)            # Media
 ```
 
 ### On every pull request
@@ -264,6 +270,7 @@ The [CI workflow](.github/workflows/ci.yml) runs all of these on GitHub for each
 | `Unit tests`, `Functional tests`, `Integration tests`, `Browser tests` | The four .NET suites above, each on its own machine |
 | `Web app` | The web app's `lint`, `build` and tests |
 | `Notification service` | `gofmt`, `golangci-lint` and the Go tests |
+| `Media service` | `cargo fmt`, `clippy` and the Rust tests |
 | `CI passed` | Nothing: it passes when none of the others failed |
 
 The run's **Summary** names each failed .NET test with its error, and keeps the report of a failed suite for 14 days; for the

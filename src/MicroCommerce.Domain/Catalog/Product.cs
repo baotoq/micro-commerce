@@ -66,13 +66,12 @@ public sealed class Product : AggregateRoot<ProductId>
     }
 
     /// <summary>Appends an image; the first image is the cover.</summary>
-    public void AddImage(ProductImageId id, ImageFormat format, long sizeBytes, DateTimeOffset now)
+    public void AddImage(ProductImageId id)
     {
         if (_images.Count >= MaxImages) throw new ImageLimitReachedException();
-        if (sizeBytes is <= 0 or > ProductImage.MaxSizeBytes)
-            throw new DomainRuleViolation($"An image must be at most {ProductImage.MaxSizeBytes} bytes");
+        if (HasImage(id)) throw new DomainRuleViolation("The Product already has this image");
 
-        _images.Add(ProductImage.Create(id, _images.Count, format, sizeBytes, now));
+        _images.Add(ProductImage.Create(id, _images.Count));
         Version++;
     }
 

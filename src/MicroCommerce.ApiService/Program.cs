@@ -36,11 +36,6 @@ builder.AddNpgsqlDbContext<CatalogDbContext>("micro-commerce-db",
 builder.AddNpgsqlDbContext<BuyingDbContext>("micro-commerce-db",
     configureDbContextOptions: o => o.UseNpgsql(BuyingDbContext.ConfigureNpgsql));
 
-// Product images in Azure Blob Storage, Azurite locally.
-builder.AddAzureBlobServiceClient("blobs");
-builder.Services.AddSingleton<MicroCommerce.ApiService.Features.Catalog.ProductImages.IProductImageStore,
-    MicroCommerce.ApiService.Features.Catalog.ProductImages.BlobProductImageStore>();
-
 // Development brings the schema up to date itself, retrying until PostgreSQL is reachable.
 // So does the local cluster (031), where several copies may do it at once.
 if (builder.Configuration.GetValue("Database:MigrateOnStartup", builder.Environment.IsDevelopment()))

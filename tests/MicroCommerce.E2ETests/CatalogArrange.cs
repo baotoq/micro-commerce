@@ -19,6 +19,8 @@ public static class CatalogArrange
 
     private sealed record Node(Guid Id, string Name, List<Node> Children);
 
+    private sealed record Uploaded(Guid Id);
+
     private sealed record Versioned(Guid Id, int Version);
 
     /// <summary>A Product that Buyers can see and buy.</summary>
@@ -57,15 +59,14 @@ public static class CatalogArrange
 
     public static async Task<CreatedProduct> UploadImageAsync(this ShopFixture fixture, CreatedProduct product, byte[] png, CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/admin/products/{product.Id}/images");
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/images") { Content = new ByteArrayContent(png) };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await fixture.Accounts.TokenAsync(fixture.Accounts.Admin, ct));
-        var file = new ByteArrayContent(png);
-        file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
-        request.Content = new MultipartFormDataContent { { file, "file", "e2e.png" } };
-
-        var response = await fixture.ApiClient.SendAsync(request, ct);
+        var response = await fixture.MediaClient.SendAsync(request, ct);
         response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(ct));
-        return await ChangedAsync(product, response, ct);
+        var imageId = (await response.Content.ReadFromJsonAsync<Uploaded>(ct))!.Id;
+
+        return await ChangedAsync(product, await fixture.SendAsAdminAsync(
+            HttpMethod.Post, $"/api/admin/products/{product.Id}/images", new { imageId }, HttpStatusCode.OK, ct), ct);
     }
 
     public static async Task<CreatedProduct> PublishAsync(this ShopFixture fixture, CreatedProduct product, CancellationToken ct) =>

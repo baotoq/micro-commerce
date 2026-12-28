@@ -134,7 +134,7 @@ public class StorefrontEndpointsTests(ApiFixture App) : TestBase<ApiFixture>
         (await response.Content.ReadAsStringAsync(Ct)).ShouldNotContain("\"stock\"");
         var detail = (await response.Content.ReadFromJsonAsync<ProductDetailDto>(Ct))!;
         (detail.Name, detail.Category, detail.Price, detail.Availability).ShouldBe((product.Name, new CategoryRefDto(kitchen, "Kitchen"), 80_000, 7));
-        detail.Images.ShouldBeEmpty();
+        detail.ImageIds.ShouldBeEmpty();
     }
 
     [Fact]

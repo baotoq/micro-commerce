@@ -1,5 +1,3 @@
-export type ImageRef = { id: string; position: number; url: string }
-
 export type ProductStatus = 'Draft' | 'Published'
 
 export type AdminProduct = {
@@ -12,7 +10,8 @@ export type AdminProduct = {
   stock: number
   /** What unpaid Orders hold of the stock. */
   reserved: number
-  images: ImageRef[]
+  /** The first is the cover. */
+  imageIds: string[]
   createdAt: string
   version: number
 }
@@ -24,7 +23,7 @@ export type AdminProductSummary = {
   status: ProductStatus
   price: number
   stock: number
-  coverImageUrl: string | null
+  coverImageId: string | null
   createdAt: string
 }
 

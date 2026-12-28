@@ -13,7 +13,7 @@ vi.mock('../lib/leave', () => ({ leaveTo: vi.fn() }))
 
 const line: CartLine = {
   productId: 'p1', quantity: 2, productName: 'Mug',
-  unitPrice: 120_000, lineTotal: 240_000, coverImageUrl: '/img/1', availability: null, reason: null,
+  unitPrice: 120_000, lineTotal: 240_000, coverImageId: 'i1', availability: null, reason: null,
 }
 const cart: Cart = { lines: [line], itemsTotal: 240_000, shippingFee: 30_000, total: 270_000 }
 
@@ -77,7 +77,7 @@ describe('buying pages', () => {
     serve({
       'GET /api/shop/products/p1': () => ({
         body: {
-          id: 'p1', name: 'Mug', description: null, category: { id: 'c', name: 'Kitchen' }, price: 1, availability: 1, images: [],
+          id: 'p1', name: 'Mug', description: null, category: { id: 'c', name: 'Kitchen' }, price: 1, availability: 1, imageIds: [],
         },
       }),
     })

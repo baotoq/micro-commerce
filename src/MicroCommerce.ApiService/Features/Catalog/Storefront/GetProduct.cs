@@ -38,6 +38,6 @@ public sealed class GetStorefrontProductEndpoint(CatalogDbContext db, TimeProvid
             new CategoryRef(category.Id.Value, category.Name),
             product.Price.Value,
             Availability.Of(product.Stock, await db.ReservedAsync(product.Id, timeProvider.GetUtcNow(), ct)),
-            product.Images.Select(i => new StorefrontImage(i.Id.Value, StorefrontUrls.Image(product.Id, i.Id))).ToList()), ct);
+            product.Images.Select(i => i.Id.Value).ToList()), ct);
     }
 }

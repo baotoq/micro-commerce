@@ -1,0 +1,5 @@
+# Rustup installs this version by itself. Change it together with README.md.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["clippy", "rustfmt"]

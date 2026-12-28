@@ -6,7 +6,7 @@ using MicroCommerce.ApiService.Features.Buying.Payments;
 namespace MicroCommerce.FunctionalTests;
 
 public sealed record CartLineDto(
-    Guid ProductId, int Quantity, string? ProductName, long? UnitPrice, long? LineTotal, string? CoverImageUrl, int? Availability, string? Reason);
+    Guid ProductId, int Quantity, string? ProductName, long? UnitPrice, long? LineTotal, Guid? CoverImageId, int? Availability, string? Reason);
 
 public sealed record CartDto(List<CartLineDto> Lines, long ItemsTotal, long ShippingFee, long Total);
 

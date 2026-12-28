@@ -15,7 +15,7 @@ const product: ProductDetail = {
   category: { id: 'c1', name: 'Kitchen' },
   price: 90_000,
   availability: 5,
-  images: [],
+  imageIds: [],
 }
 
 const open = () =>

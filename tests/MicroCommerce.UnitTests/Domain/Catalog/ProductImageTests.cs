@@ -6,10 +6,10 @@ namespace MicroCommerce.UnitTests.Domain.Catalog;
 
 public class ProductImageTests
 {
-    private static ProductImageId Add(Product product, long size = 1_000)
+    private static ProductImageId Add(Product product)
     {
         var id = ProductImageId.New();
-        product.AddImage(id, ImageFormat.Png, size, Now);
+        product.AddImage(id);
         return id;
     }
 
@@ -23,8 +23,6 @@ public class ProductImageTests
 
         product.Images.Select(i => (i.Id, i.Position)).ShouldBe([(first, 0), (second, 1)]);
         product.Version.ShouldBe(3);
-        var image = product.Images[0];
-        (image.Format, image.SizeBytes, image.UploadedAt).ShouldBe((ImageFormat.Png, 1_000L, Now));
     }
 
     [Fact]
@@ -38,12 +36,12 @@ public class ProductImageTests
     }
 
     [Fact]
-    public void An_image_over_5_mb_is_refused()
+    public void The_same_image_twice_is_refused()
     {
         var product = Simple();
-        Add(product, ProductImage.MaxSizeBytes);
+        var image = Add(product);
 
-        Should.Throw<DomainRuleViolation>(() => Add(product, ProductImage.MaxSizeBytes + 1));
+        Should.Throw<DomainRuleViolation>(() => product.AddImage(image));
     }
 
     [Fact]

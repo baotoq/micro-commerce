@@ -28,7 +28,7 @@ _Avoid_: Item, listing, SKU
 _Draft_ ⇄ _Published_. Buyers only see Published Products.
 
 **Product image**:
-A picture of a Product at a position in its ordered images; the first is the cover.
+A picture of a Product at a position in its ordered images; the first is the cover. The Product knows its ID, and Media has the file.
 _Avoid_: Photo, thumbnail (as a separate concept)
 
 **Availability**:

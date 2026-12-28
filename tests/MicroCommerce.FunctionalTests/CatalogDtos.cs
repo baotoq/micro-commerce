@@ -5,25 +5,21 @@ namespace MicroCommerce.FunctionalTests;
 
 public sealed record ProblemDto(int? Status, string? Type, string? Title, Dictionary<string, string[]>? Errors);
 
-public sealed record AdminImageDto(Guid Id, int Position, string Url);
-
 public sealed record AdminProductDto(
     Guid Id, string Name, string? Description, Guid CategoryId, string Status, long Price, int Stock, int Reserved,
-    List<AdminImageDto> Images, DateTimeOffset CreatedAt, int Version);
+    List<Guid> ImageIds, DateTimeOffset CreatedAt, int Version);
 
 public sealed record AdminProductSummaryDto(
-    Guid Id, string Name, Guid CategoryId, string Status, long Price, int Stock, string? CoverImageUrl, DateTimeOffset CreatedAt);
+    Guid Id, string Name, Guid CategoryId, string Status, long Price, int Stock, Guid? CoverImageId, DateTimeOffset CreatedAt);
 
 public sealed record PageDto<T>(List<T> Items, int Page, int PageSize, int TotalCount);
 
-public sealed record ProductCardDto(Guid Id, string Name, Guid CategoryId, long Price, bool Available, string? CoverImageUrl);
+public sealed record ProductCardDto(Guid Id, string Name, Guid CategoryId, long Price, bool Available, Guid? CoverImageId);
 
 public sealed record CategoryRefDto(Guid Id, string Name);
 
-public sealed record ImageDto(Guid Id, string Url);
-
 public sealed record ProductDetailDto(
-    Guid Id, string Name, string? Description, CategoryRefDto Category, long Price, int Availability, List<ImageDto> Images);
+    Guid Id, string Name, string? Description, CategoryRefDto Category, long Price, int Availability, List<Guid> ImageIds);
 
 public static class ProductHelpers
 {
@@ -64,6 +60,17 @@ public static class ProductHelpers
     public static async Task<AdminProductDto> PublishAsync(this HttpClient admin, AdminProductDto product)
     {
         var response = await admin.PostAsJsonAsync($"/api/admin/products/{product.Id}/publish", new { version = product.Version }, Ct);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        return (await response.Content.ReadFromJsonAsync<AdminProductDto>(Ct))!;
+    }
+
+    public static Task<HttpResponseMessage> AddImageAsync(this HttpClient client, Guid productId, Guid imageId) =>
+        client.PostAsJsonAsync($"/api/admin/products/{productId}/images", new { imageId }, Ct);
+
+    /// <summary>Adds an image, by default one that nothing else uses.</summary>
+    public static async Task<AdminProductDto> AddImageOkAsync(this HttpClient admin, Guid productId, Guid? imageId = null)
+    {
+        var response = await admin.AddImageAsync(productId, imageId ?? Guid.NewGuid());
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
         return (await response.Content.ReadFromJsonAsync<AdminProductDto>(Ct))!;
     }

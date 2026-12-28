@@ -6,7 +6,7 @@ export type CartLine = {
   productName: string | null
   unitPrice: number | null
   lineTotal: number | null
-  coverImageUrl: string | null
+  coverImageId: string | null
   /** Only when the line asks for more than is available. */
   availability: number | null
   reason: CartLineReason | null

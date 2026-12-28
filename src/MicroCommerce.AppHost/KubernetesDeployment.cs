@@ -130,8 +130,6 @@ internal static class KubernetesDeployment
         .WithEnvironment("HealthEndpoints__Enabled", "true")
         .WithEnvironment("SimulatedProvider__Enabled", "true")
         .WithEnvironment("Authentication__Schemes__Bearer__RequireHttpsMetadata", "false")
-        // Losing Product images must not take browsing down with it.
-        .WithEnvironment("Aspire__Azure__Storage__Blobs__DisableHealthChecks", "true")
         .PublishAsKubernetesService(k =>
         {
             var container = Container(k);

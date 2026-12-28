@@ -32,7 +32,7 @@ public class CartEndpointsTests(ApiFixture app) : TestBase<ApiFixture>
         line.Quantity.ShouldBe(3);
         line.ProductName.ShouldBe(product.Name);
         line.LineTotal.ShouldBe(360_000);
-        line.CoverImageUrl.ShouldBeNull();
+        line.CoverImageId.ShouldBeNull();
         line.Availability.ShouldBeNull();
         line.Reason.ShouldBeNull();
         (cart.ItemsTotal, cart.ShippingFee, cart.Total).ShouldBe((360_000, 30_000, 390_000));

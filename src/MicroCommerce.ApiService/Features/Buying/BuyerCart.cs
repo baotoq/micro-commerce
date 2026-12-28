@@ -35,7 +35,7 @@ public sealed record CartLineResponse(
     string? ProductName,
     long? UnitPrice,
     long? LineTotal,
-    string? CoverImageUrl,
+    Guid? CoverImageId,
     int? Availability,
     CartLineReason? Reason);
 
@@ -99,7 +99,7 @@ public sealed class BuyerCart(BuyingDbContext db, ICatalogLookup catalog, IOptio
 
             lines.Add(new CartLineResponse(
                 line.ProductId.Value, line.Quantity, offer.ProductName, offer.UnitPrice.Value,
-                reason == CartLineReason.TotalTooLarge ? null : lineTotal, offer.CoverImageUrl,
+                reason == CartLineReason.TotalTooLarge ? null : lineTotal, offer.CoverImageId?.Value,
                 reason == CartLineReason.NotEnoughAvailable ? offer.Availability : null, reason));
         }
 
