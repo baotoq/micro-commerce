@@ -65,6 +65,10 @@ if (!ephemeral)
         .WithVolume("temporal-data", "/temporal-data").WithLifetime(ContainerLifetime.Persistent);
 }
 
+// The official image with pgvector added, for Catalog's search by meaning. The cluster has no Catalog yet. It comes after the
+// data volume: Aspire looks at the image's tag to decide where the volume goes, and takes this one for PostgreSQL 1.
+if (!publishing) postgres.WithImage("pgvector/pgvector", "1.0.0-pg18");
+
 // Media's images: Azure Blob Storage, run locally as the Azurite emulator.
 // Persistent like the other resources, unless this is an ephemeral (test) run.
 IResourceBuilder<IResourceWithConnectionString> blobs = publishing
@@ -207,7 +211,7 @@ else
     // can't read another one's tables.
     const string catalogName = "catalog";
     var catalogToken = AddSecret("catalog-grpc-token");
-    var catalogDb = postgres.AddServiceDatabase(catalogName);
+    var catalogDb = postgres.AddServiceDatabase(catalogName, extension: "vector");
     var catalog = builder.AddPythonModule(catalogName, "../../catalog", catalogName)
         .WithUv(args: ["sync", "--locked"])
         .WithHttpEndpoint(env: "PORT")
@@ -220,6 +224,9 @@ else
         .WithEnvironment("SEED_CATEGORIES", "true")
         .WaitFor(catalogDb.Database)
         .WaitFor(keycloak);
+    // Search by meaning takes about 400 MB of memory while someone searches, and a download of several hundred MB the first
+    // time. --SearchByMeaning=false turns it off, as test runs do; then search only looks at words.
+    if (builder.Configuration.GetValue("SearchByMeaning", !ephemeral)) catalog.WithEmbeddings(ephemeral);
     // No WaitFor: without Catalog there are no Products to see, but Orders can still be paid and followed.
     web.WithReference(catalog.GetEndpoint("http"));
 

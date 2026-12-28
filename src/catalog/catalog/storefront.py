@@ -6,14 +6,19 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Result, Select, func, select
+from sqlalchemy import ColumnElement, Float, Result, Select, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from catalog.database import categories, products
+from catalog.database import categories, meanings, products
 from catalog.domain import CategoryId, Product, ProductId, ProductStatus
 
 MAX_PAGE_SIZE = 100
 MAX_RECOMMENDATIONS = 4
+
+# From trying EmbeddingGemma on Vietnamese questions about English Products. Even unrelated texts score about 0.2.
+MIN_SIMILARITY = 0.28
+MIN_SHARE_OF_BEST = 0.7
+"""How near a Product must be, compared with the nearest one."""
 
 NEWEST_FIRST = products.c.created_at.desc(), products.c.id.desc()
 
@@ -29,6 +34,22 @@ class Card:
     price: int
     cover_image_id: UUID | None
     created_at: datetime
+
+
+@dataclass(frozen=True)
+class Meaning:
+    """What a visitor is looking for, as the model sees it."""
+
+    model: str
+    embedding: list[float]
+
+
+@dataclass(frozen=True)
+class Wanted:
+    """What a visitor typed. Without its meaning, only its words count."""
+
+    text: str
+    meaning: Meaning | None
 
 
 _card: Select[Any] = select(
@@ -61,16 +82,44 @@ class Node:
 
 
 async def search(
-    session: AsyncSession, text: str | None, category_id: CategoryId | None, page: int, page_size: int
+    session: AsyncSession, wanted: Wanted | None, category_id: CategoryId | None, page: int, page_size: int
 ) -> Page:
-    """Published Products that have every word of the text, best match first, or else the newest first."""
-    query = _card.where(published())
+    """Published Products that have every word of the text, best match first. Then those that mean something like it,
+    nearest first. If nothing is wanted, the newest first.
+    """
+    visible = published()
     if category_id is not None:
-        query = query.where(products.c.category_id.in_(_with_descendants(category_id)))
-    if text and text.strip():
-        words = func.websearch_to_tsquery("english", text)
-        query = query.where(products.c.search.op("@@")(words)).order_by(func.ts_rank(products.c.search, words).desc())
+        visible &= products.c.category_id.in_(_with_descendants(category_id))
+    query = _card.where(visible)
+    if wanted:
+        words = func.websearch_to_tsquery("english", wanted.text)
+        has_words = products.c.search.op("@@", is_comparison=True)(words)
+        rank = func.ts_rank(products.c.search, words)
+        if wanted.meaning is None:
+            query = query.where(has_words).order_by(rank.desc())
+        else:
+            query = _add_near(query, visible, has_words, rank, wanted.meaning)
     return await _page(session, query, page, page_size)
+
+
+def _add_near(
+    query: Select[Any], visible: ColumnElement[bool], has_words: ColumnElement[bool], rank: Any, meaning: Meaning
+) -> Select[Any]:
+    # <=> is the cosine distance: 0 for the same direction, 1 for nothing in common.
+    distance = meanings.c.embedding.op("<=>", return_type=Float)(meaning.embedding)
+    near = (
+        select(meanings.c.product_id, (1 - distance).label("similarity"))
+        .join(products, products.c.id == meanings.c.product_id)
+        .where(visible, meanings.c.model == meaning.model)
+        .cte("near")
+    )
+    best = select(func.max(near.c.similarity)).scalar_subquery()
+    is_near = near.c.similarity >= func.greatest(MIN_SIMILARITY, MIN_SHARE_OF_BEST * best)
+    return (
+        query.outerjoin(near, near.c.product_id == products.c.id)
+        .where(or_(has_words, is_near))
+        .order_by(case((has_words, rank), else_=-1).desc(), near.c.similarity.desc().nulls_last())
+    )
 
 
 async def everything(session: AsyncSession, page: int, page_size: int) -> Page:

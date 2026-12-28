@@ -133,9 +133,11 @@ dependencies = [
     { name = "alembic" },
     { name = "fastapi" },
     { name = "grpcio" },
+    { name = "httpx" },
     { name = "opentelemetry-exporter-otlp-proto-http" },
     { name = "opentelemetry-instrumentation-fastapi" },
     { name = "opentelemetry-instrumentation-grpc" },
+    { name = "opentelemetry-instrumentation-httpx" },
     { name = "opentelemetry-instrumentation-logging" },
     { name = "opentelemetry-instrumentation-sqlalchemy" },
     { name = "opentelemetry-sdk" },
@@ -149,7 +151,6 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "grpcio-tools" },
-    { name = "httpx" },
     { name = "mypy" },
     { name = "pytest" },
     { name = "ruff" },
@@ -163,9 +164,11 @@ requires-dist = [
     { name = "alembic", specifier = "==1.20.1" },
     { name = "fastapi", specifier = "==0.169.1" },
     { name = "grpcio", specifier = "==1.86.1" },
+    { name = "httpx", specifier = "==0.29.0" },
     { name = "opentelemetry-exporter-otlp-proto-http", specifier = "==1.46.2" },
     { name = "opentelemetry-instrumentation-fastapi", specifier = "==0.67b2" },
     { name = "opentelemetry-instrumentation-grpc", specifier = "==0.67b2" },
+    { name = "opentelemetry-instrumentation-httpx", specifier = "==0.67b2" },
     { name = "opentelemetry-instrumentation-logging", specifier = "==0.67b2" },
     { name = "opentelemetry-instrumentation-sqlalchemy", specifier = "==0.67b2" },
     { name = "opentelemetry-sdk", specifier = "==1.46.2" },
@@ -179,7 +182,6 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "grpcio-tools", specifier = "==1.86.1" },
-    { name = "httpx", specifier = "==0.29.0" },
     { name = "mypy", specifier = "==2.5.0" },
     { name = "pytest", specifier = "==9.2.0" },
     { name = "ruff", specifier = "==0.17.8" },
@@ -990,6 +992,22 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/50/c9/e5aff3690a4c97289ec6299e4048544f81cb636895f109e3f364f568e2b0/opentelemetry_instrumentation_grpc-0.67b2.tar.gz", hash = "sha256:80176e23c65d94e3ab02d6aa0fae00dc0e0ca00d05ead9d7c33b0f5c91d6abc9", size = 31952, upload-time = "2026-12-17T10:13:56.646Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/58/c0/4aa0bb8efe53ea8ed505e49f4fb23466c254e67ee790fd7b5b4aedf5c161/opentelemetry_instrumentation_grpc-0.67b2-py3-none-any.whl", hash = "sha256:5acd4d309833b97098e354603a506724f01e0d12e65c6dff06d5e7f4e6fdd70c", size = 24264, upload-time = "2026-12-17T10:13:15.752Z" },
+]
+
+[[package]]
+name = "opentelemetry-instrumentation-httpx"
+version = "0.67b2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "opentelemetry-api" },
+    { name = "opentelemetry-instrumentation" },
+    { name = "opentelemetry-semantic-conventions" },
+    { name = "opentelemetry-util-http" },
+    { name = "wrapt" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/e3/cd/4dbd97fcc80b6e462851ab92f395f7611a572fd68375ea38d36d5a81caff/opentelemetry_instrumentation_httpx-0.67b2.tar.gz", hash = "sha256:d9798952a10b3a48304ff69b3cb772cc997a896179922c637343489c89f84396", size = 27027, upload-time = "2026-12-17T10:13:57.182Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b1/59/4334c5ec2c59c73382d857a1675a5adae71a74dbff74759a6908cb34e4b1/opentelemetry_instrumentation_httpx-0.67b2-py3-none-any.whl", hash = "sha256:87e5585ecb86f249c0df33ca20902f06b69e72bfcd06d6faf5a30e3582e9ff3a", size = 18129, upload-time = "2026-12-17T10:13:16.481Z" },
 ]
 
 [[package]]

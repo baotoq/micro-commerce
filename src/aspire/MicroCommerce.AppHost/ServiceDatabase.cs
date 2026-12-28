@@ -1,4 +1,5 @@
 using Npgsql;
+using NpgsqlTypes;
 
 namespace MicroCommerce.AppHost;
 
@@ -13,7 +14,10 @@ internal static class ServiceDatabases
     /// Adds "{service}-db", owned by the login "{service}". The cluster's PostgreSQL has only its first login so far, so
     /// there every service signs in with that one.
     /// </summary>
-    public static ServiceDatabase AddServiceDatabase(this IResourceBuilder<PostgresServerResource> postgres, string service)
+    /// <param name="postgres">The server.</param>
+    /// <param name="service">Who it is for.</param>
+    /// <param name="extension">What only a superuser may add to the database, so the service can't do it itself.</param>
+    public static ServiceDatabase AddServiceDatabase(this IResourceBuilder<PostgresServerResource> postgres, string service, string? extension = null)
     {
         var database = postgres.AddDatabase($"{service}-db");
         if (postgres.ApplicationBuilder.ExecutionContext.IsPublishMode)
@@ -23,7 +27,7 @@ internal static class ServiceDatabases
         var server = postgres.Resource.PrimaryEndpoint;
         var (host, port) = (server.Property(EndpointProperty.Host), server.Property(EndpointProperty.Port));
         return new(
-            database.WithOwner(service, password),
+            database.WithOwner(service, password, extension),
             ReferenceExpression.Create($"postgresql://{service}:{password}@{host}:{port}/{database.Resource.DatabaseName}"),
             ReferenceExpression.Create($"Host={host};Port={port};Username={service};Password={password};Database={database.Resource.DatabaseName}"));
     }
@@ -34,7 +38,7 @@ internal static class ServiceDatabases
 
     /// <summary>Whatever waits for the database also waits for this. It runs at every start, so a changed password counts.</summary>
     private static IResourceBuilder<PostgresDatabaseResource> WithOwner(
-        this IResourceBuilder<PostgresDatabaseResource> database, string login, ParameterResource password) =>
+        this IResourceBuilder<PostgresDatabaseResource> database, string login, ParameterResource password, string? extension) =>
         database.OnResourceReady(async (resource, _, ct) =>
         {
             await using var connection = new NpgsqlConnection(await resource.ConnectionStringExpression.GetValueAsync(ct));
@@ -46,10 +50,12 @@ internal static class ServiceDatabases
                 UNION ALL SELECT format('ALTER ROLE %I PASSWORD %L', $1, $2)
                 UNION ALL SELECT format('ALTER DATABASE %I OWNER TO %I', $3, $1)
                 UNION ALL SELECT format('REVOKE CONNECT ON DATABASE %I FROM PUBLIC', $3)
+                UNION ALL SELECT format('CREATE EXTENSION IF NOT EXISTS %I', $4) WHERE $4 IS NOT NULL
                 """, connection);
             quote.Parameters.Add(new() { Value = login });
             quote.Parameters.Add(new() { Value = await password.GetValueAsync(ct) });
             quote.Parameters.Add(new() { Value = resource.DatabaseName });
+            quote.Parameters.Add(new() { Value = (object?)extension ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Text });
             var statements = new List<string>();
             await using (var reader = await quote.ExecuteReaderAsync(ct))
             {

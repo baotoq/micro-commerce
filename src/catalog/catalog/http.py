@@ -17,6 +17,7 @@ from catalog import categories, products, storefront
 from catalog.auth import admin_only
 from catalog.database import Sessions
 from catalog.domain import Category, CategoryId, ImageId, Product, ProductDetails, ProductId, ProductStatus
+from catalog.meaning import Embeddings, Indexer
 from catalog.problems import not_found
 
 
@@ -24,6 +25,24 @@ async def _open_session(request: Request) -> AsyncIterator[AsyncSession]:
     sessions: Sessions = request.app.state.sessions
     async with sessions() as session:
         yield session
+
+
+async def _wanted(
+    request: Request, query: Annotated[str | None, Query(max_length=200)] = None
+) -> storefront.Wanted | None:
+    text = _without_nul(query).strip() if query else ""
+    if not text:
+        return None
+    embeddings: Embeddings | None = request.app.state.embeddings
+    return storefront.Wanted(text, await embeddings.of_search(text) if embeddings else None)
+
+
+async def _index_afterwards(request: Request) -> AsyncIterator[None]:
+    """After a Product was saved, its meaning is looked up again. The Admin doesn't wait for it."""
+    yield
+    indexer: Indexer | None = request.app.state.indexer
+    if indexer:
+        indexer.wake()
 
 
 def _without_nul(value: str) -> str:
@@ -201,14 +220,14 @@ async def category_tree(session: Session) -> list[CategoryNode]:
 @shop.get("/products")
 async def list_products(
     session: Session,
-    query: Annotated[str | None, Query(max_length=200)] = None,
+    wanted: Annotated[storefront.Wanted | None, Depends(_wanted)],
     category_id: Annotated[UUID | None, Query(alias="categoryId")] = None,
     page: PageNumber = 1,
     page_size: PageSize = 20,
 ) -> Listing[ProductCard]:
     found = await storefront.search(
         session,
-        _without_nul(query) if query else None,
+        wanted,
         CategoryId(category_id) if category_id else None,
         page,
         page_size,
@@ -272,7 +291,7 @@ async def list_all_products(
     return Listing(items=items, page=page, page_size=page_size, total_count=found.total_count)
 
 
-@admin.post("/products", status_code=201)
+@admin.post("/products", status_code=201, dependencies=[Depends(_index_afterwards)])
 async def create_product(session: Session, body: NewProduct) -> AdminProduct:
     return AdminProduct.of(await products.create(session, body.details()))
 
@@ -282,7 +301,7 @@ async def show_any_product(session: Session, product_id: UUID) -> AdminProduct:
     return AdminProduct.of(await products.get(session, ProductId(product_id)))
 
 
-@admin.put("/products/{product_id}")
+@admin.put("/products/{product_id}", dependencies=[Depends(_index_afterwards)])
 async def edit_product(session: Session, product_id: UUID, body: EditedProduct) -> AdminProduct:
     return AdminProduct.of(await products.edit(session, ProductId(product_id), body.version, body.details()))
 

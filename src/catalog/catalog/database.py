@@ -1,6 +1,8 @@
 """How the domain is stored. The domain's classes don't know it: SQLAlchemy maps them from here."""
 
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from alembic import command
 from alembic.config import Config as AlembicConfig
@@ -21,13 +23,34 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import registry
+from sqlalchemy.types import UserDefinedType
 
 from catalog.domain import MAX_CATEGORY_NAME, MAX_DESCRIPTION, MAX_NAME, Category, Product, ProductStatus
 
 mapper_registry = registry()
 metadata = mapper_registry.metadata
 
+EMBEDDING_SIZE = 768
+"""How many numbers the model gives for a text."""
+
 SIBLING_NAME = "ix_categories_parent_id_name_key"
+
+
+class HalfVector(UserDefinedType[list[float]]):
+    """pgvector's halfvec: numbers of two bytes each, which is all that comparing them needs."""
+
+    cache_ok = True
+    render_bind_cast = True
+
+    def __init__(self, size: int) -> None:
+        self.size = size
+
+    def get_col_spec(self, **_: Any) -> str:
+        return f"halfvec({self.size})"
+
+    def bind_processor(self, dialect: Any) -> Callable[[list[float] | None], str | None]:
+        return lambda value: None if value is None else str(value)
+
 
 categories = Table(
     "categories",
@@ -71,6 +94,19 @@ products = Table(
     Index("ix_products_created_at_id", "created_at", "id"),
     Index("ix_products_category_id_created_at_id", "category_id", "created_at", "id"),
     Index("ix_products_search", "search", postgresql_using="gin"),
+)
+
+# What each Product means, as a model sees it. It is derived from the Product, and made after it (meaning.py).
+meanings = Table(
+    "meanings",
+    metadata,
+    Column("product_id", Uuid, ForeignKey("products.id", ondelete="CASCADE"), primary_key=True),
+    # Embeddings of different models can't be compared.
+    Column("model", String(200), nullable=False),
+    # The hash of the text that it was made from. Once the Product says something else, it is out of date.
+    Column("text_hash", String(32), nullable=False),
+    # No index: comparing all of them is exact, and fast enough for one shop (038 FR-010).
+    Column("embedding", HalfVector(EMBEDDING_SIZE), nullable=False),
 )
 
 mapper_registry.map_imperatively(Category, categories)
