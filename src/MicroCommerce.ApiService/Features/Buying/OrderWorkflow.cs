@@ -46,7 +46,8 @@ public sealed class OrderWorkflow
     {
         var (orderId, _, _, expiresAt) = order;
         // Not awaited: whatever happens to these two, the payment window ends on time.
-        _ = OpenPaymentAsync(order);
+        using var stopOpening = CancellationTokenSource.CreateLinkedTokenSource(Workflow.CancellationToken);
+        var opening = OpenPaymentAsync(order, stopOpening.Token);
         _ = RemindAsync(orderId, expiresAt);
 
         // A late start still ends on time.
@@ -54,7 +55,15 @@ public sealed class OrderWorkflow
         if (remaining > TimeSpan.Zero) await Workflow.WaitConditionAsync(() => _windowElapsed || _paid, remaining);
 
         // Payment decides whether the money came in time, and takes none for this Order from here on.
-        if (!_paid) await ClosePaymentAsync(orderId);
+        if (!_paid)
+        {
+            // Opening after closing would let the Buyer pay a Cancelled Order.
+#pragma warning disable S6966, CA1849, VSTHRD103 // CancelAsync leaves the workflow's own scheduler, and the workflow would hang.
+            stopOpening.Cancel();
+#pragma warning restore S6966, CA1849, VSTHRD103
+            await opening;
+            await ClosePaymentAsync(orderId);
+        }
 
         // Cancelling refuses a Paid Order, so one whose signal never arrived is still found here.
         if (_paid || !await Workflow.ExecuteActivityAsync((OrderActivities a) => a.CancelOrderAsync(orderId), Activity))
@@ -71,7 +80,7 @@ public sealed class OrderWorkflow
     private static TimeSpan Until(DateTimeOffset time) => time - new DateTimeOffset(Workflow.UtcNow, TimeSpan.Zero);
 
     /// <summary>Tried again for as long as the Buyer can pay: an Order can be placed while Payment is away.</summary>
-    private static async Task OpenPaymentAsync(PlacedOrder order)
+    private static async Task OpenPaymentAsync(PlacedOrder order, CancellationToken stop)
     {
         var remaining = Until(order.ExpiresAt);
         if (remaining <= TimeSpan.Zero) return;
@@ -81,12 +90,15 @@ public sealed class OrderWorkflow
             {
                 StartToCloseTimeout = TimeSpan.FromSeconds(10),
                 ScheduleToCloseTimeout = remaining,
+                CancellationToken = stop,
+                // A call that is under way finishes first. One that waits for its next try ends at once.
+                CancellationType = ActivityCancellationType.WaitCancellationCompleted,
                 RetryPolicy = new RetryPolicy { MaximumInterval = TimeSpan.FromSeconds(10) },
             });
         }
         catch (ActivityFailureException)
         {
-            // Payment was away until the payment window closed.
+            // Payment was away until the payment window closed, or the Order couldn't be saved.
         }
     }
 
