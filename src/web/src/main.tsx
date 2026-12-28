@@ -38,6 +38,11 @@ if (import.meta.env.VITE_TELEMETRY === 'true') {
   }
 }
 
+// Only for the page that says the shop can't be reached (public/sw.js). The shop works without it.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch((error: unknown) => console.warn('The service worker could not start', error))
+}
+
 const queryClient = createQueryClient()
 
 createRoot(document.getElementById('root')!).render(
@@ -46,7 +51,8 @@ createRoot(document.getElementById('root')!).render(
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
           <App />
-          <Toaster />
+          {/* On a phone, above the tab bar. */}
+          <Toaster mobileOffset={{ bottom: 'calc(5rem + env(safe-area-inset-bottom))' }} />
         </BrowserRouter>
       </QueryClientProvider>
     </AuthProvider>

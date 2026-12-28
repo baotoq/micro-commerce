@@ -156,6 +156,22 @@ These settings change it. The AppHost sets those without a default:
 The bell tells an Account what happened to its Orders, at once and without a reload. Under **See all and choose
 your emails** it turns off the emails that aren't about money.
 
+## On a phone
+
+The web app installs like an app: on a phone it gets an icon on the home screen and opens without the address bar
+([how it works](specs/045-phone/spec.md)). On the computer that runs the shop, use the install button in Chrome's address bar.
+
+Browsers only allow this, and signing in, over HTTPS or on `localhost`. So an Android phone gets the shop through its USB cable, as its
+own `localhost`, and no port is opened to the network:
+
+1. Start the shop with `ASPIRE_DEVELOPER_CERTIFICATE_DEFAULT_HTTPS_TERMINATION=false aspire run`. Keycloak then uses plain HTTP, because the
+   phone doesn't know the certificate of your computer.
+2. Turn on **USB debugging** in the phone's developer options, connect it, and run
+   `adb reverse tcp:5173 tcp:5173 && adb reverse tcp:8080 tcp:8080` (`brew install android-platform-tools`).
+3. Open <http://localhost:5173> in Chrome on the phone, then choose **⋮ › Add to home screen**.
+
+An iPhone can't do this over its cable. It needs the shop on an HTTPS address, which there isn't yet.
+
 ## Run on Kubernetes
 
 The shop also runs on a local [kind](https://kind.sigs.k8s.io/) cluster, where Inventory scales from 2 to 6 copies
@@ -234,6 +250,7 @@ src/
 │   ├── proto/                           # its gRPC contract, which its callers generate their client from
 │   └── src/                             # payment.ts holds the rules; Node runs the files as they are, without a build
 └── web/                                 # the web app: React, Vite and TypeScript (pnpm), Tailwind CSS
+    ├── public/                          # served as it is: icons, the manifest that makes it installable, the service worker and its offline page
     └── src/components/                  # shared components; ui/ holds shadcn/ui's
 
 deploy/
@@ -340,7 +357,7 @@ doesn't support 7 yet.
 | `src/inventory/MicroCommerce.Inventory.Tests` | The rules of stock and Reservations. The whole service in the same way: every endpoint, what Checkout and Cart ask with gRPC, 200 Orders racing for 10 units, and a start without a database | A container runtime (Testcontainers: PostgreSQL) |
 | `src/aspire/MicroCommerce.ToolingTests` | The Helm chart that `aspire deploy` installs, and that `deploy/` keeps up with it. That no token stays in a browser trace | Nothing |
 | `src/aspire/MicroCommerce.IntegrationTests` | The whole AppHost (Aspire.Hosting.Testing): every resource healthy, real Keycloak tokens against Cart and Inventory, a restart of Checkout while an Order waits, Payment, Inventory and Checkout killed in the middle of a purchase, the Refund of a late payment, and the Notifications and email that follow | A container runtime, Go, Rust, uv, Node.js and the Dapr CLI (`dapr init --slim`) |
-| `src/aspire/MicroCommerce.E2ETests` | What a person does in Chromium against the whole AppHost: sign-in and passkeys, a Buyer's browsing, Cart, Order and payment up to the email in Mailpit, and what an Admin does with Categories, Products and Orders | What the integration tests need, and port 5174 free. Chromium downloads itself on the first run |
+| `src/aspire/MicroCommerce.E2ETests` | What a person does in Chromium against the whole AppHost: sign-in and passkeys, a Buyer's browsing, Cart, Order and payment up to the email in Mailpit, what an Admin does with Categories, Products and Orders, and the shop on a phone without a connection | What the integration tests need, and port 5174 free. Chromium downloads itself on the first run |
 | `src/checkout` (Go) | The rules of an address and a total, and the saga when others are away for minutes, on Temporal's test clock. The whole service on real systems, with the other services played over real gRPC: placing, races, payment, a window that closes, late money, who may see what | A container runtime (Testcontainers: PostgreSQL and Temporal). `-short` runs the unit tests only, without one |
 | `src/chassis` (Go) | Which access tokens count | Nothing |
 | `src/notifications` (Go) | Unit tests: which event says what, the configuration, and faults that a real system can't be made to have. The rest run the whole service, or its store, on real systems: tokens and verified addresses from Keycloak with the dev realm, emails in Mailpit, retries, an outage and a restart, the live stream and the daily deletion | A container runtime (Testcontainers: PostgreSQL, Temporal, Keycloak and Mailpit). `-short` runs the unit tests only, without one |
@@ -393,8 +410,8 @@ touch your dev containers or data.
 
 ### Browser tests
 
-They run next to your own `aspire run`, with their own throwaway containers. Run one journey (`SignIn`, `Buyer`
-or `Admin`) or one test, and set `HEADED=1` to watch the browser:
+They run next to your own `aspire run`, with their own throwaway containers. Run one journey (`SignIn`, `Buyer`,
+`Admin` or `Phone`) or one test, and set `HEADED=1` to watch the browser:
 
 ```bash
 dotnet test --project src/aspire/MicroCommerce.E2ETests -- --filter-trait "Journey=Admin"
