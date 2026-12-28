@@ -13,13 +13,11 @@ namespace MicroCommerce.IntegrationTests;
 /// </summary>
 public class OrderExpiryTests(AppHostFixture fixture)
 {
-    private sealed record Notification(string Kind, string Link);
+    private sealed record Notification(string Id, string Kind, string Link);
 
     private sealed record NotificationPage(List<Notification> Items);
 
-    private sealed record Mailbox(string Address);
-
-    private sealed record Email(string Subject, List<Mailbox> To);
+    private sealed record Email(string MessageID);
 
     private sealed record Inbox(List<Email> Messages);
 
@@ -51,7 +49,7 @@ public class OrderExpiryTests(AppHostFixture fixture)
         using var mailpit = fixture.App.CreateHttpClient("mailpit", "http");
         var toldBy = DateTimeOffset.UtcNow.AddSeconds(60);
         List<string> kinds;
-        List<Email> emails;
+        int refundEmails;
         while (true)
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, "/api/notifications?pageSize=100");
@@ -59,15 +57,19 @@ public class OrderExpiryTests(AppHostFixture fixture)
             var response = await notifications.SendAsync(request, ct);
             response.StatusCode.ShouldBe(HttpStatusCode.OK);
             var page = (await response.Content.ReadFromJsonAsync<NotificationPage>(JsonSerializerOptions.Web, ct))!;
-            kinds = [.. page.Items.Where(n => n.Link == $"/orders/{purchase.Placed.Id}").Select(n => n.Kind)];
-            emails = [.. (await mailpit.GetFromJsonAsync<Inbox>("/api/v1/messages", ct))!.Messages.Where(m => m.To.Any(to => to.Address == "buyer@micro-commerce.test"))];
-            if (kinds.Contains("order-cancelled") && kinds.Contains("refund-completed") && emails.Any(e => e.Subject.Contains("Refund", StringComparison.OrdinalIgnoreCase))) break;
+            var told = page.Items.Where(n => n.Link == $"/orders/{purchase.Placed.Id}").ToList();
+            kinds = [.. told.Select(n => n.Kind)];
+            // An email carries its Notification's ID. The other tests' Orders are the same Buyer's, and one may be refunded too.
+            var refunds = told.Where(n => n.Kind == "refund-completed").Select(n => $"notification-{n.Id}@micro-commerce").ToList();
+            var inbox = (await mailpit.GetFromJsonAsync<Inbox>("/api/v1/messages", ct))!;
+            refundEmails = inbox.Messages.Count(m => refunds.Contains(m.MessageID));
+            if (kinds.Contains("order-cancelled") && refundEmails > 0) break;
             DateTimeOffset.UtcNow.ShouldBeLessThan(toldBy, "The Buyer should be told that the Order was cancelled and its money came back.");
             await Task.Delay(250, ct);
         }
 
         kinds.Count(k => k == "order-cancelled").ShouldBe(1);
         kinds.Count(k => k == "refund-completed").ShouldBe(1);
-        emails.Count(e => e.Subject.Contains("Refund", StringComparison.OrdinalIgnoreCase)).ShouldBe(1);
+        refundEmails.ShouldBe(1);
     }
 }
