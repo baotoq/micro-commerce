@@ -44,7 +44,7 @@ jobs:
       # Each names its commit in the label org.opencontainers.image.revision; for the API, PublishRepositoryUrl adds it.
       - name: Build and push the API
         run: >
-          dotnet publish src/MicroCommerce.ApiService --configuration Release -t:PublishContainer
+          dotnet publish src/shop/MicroCommerce.ApiService --configuration Release -t:PublishContainer
           '-p:RuntimeIdentifiers="linux-x64;linux-arm64"'
           -p:ContainerRegistry=ghcr.io
           -p:ContainerRepository="${IMAGES#ghcr.io/}/apiservice"
@@ -56,14 +56,14 @@ jobs:
           docker buildx build --platform linux/amd64,linux/arm64 --push \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --tag "$IMAGES/notifications:$TAG" src/MicroCommerce.Notifications
+            --tag "$IMAGES/notifications:$TAG" src/notifications
 
       - name: Build and push the web app
         run: |
           docker buildx build --platform linux/amd64,linux/arm64 --push \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --tag "$IMAGES/web:$TAG" --file deploy/web.Dockerfile src/MicroCommerce.Web
+            --tag "$IMAGES/web:$TAG" --file deploy/web.Dockerfile src/web
 
       - name: Check that a cluster can pull the images
         run: |

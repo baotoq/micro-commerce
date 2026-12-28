@@ -76,16 +76,16 @@ jobs:
           persist-credentials: false
       - uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
         with:
-          package_json_file: src/MicroCommerce.Web/package.json
+          package_json_file: src/web/package.json
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
-          cache-dependency-path: src/MicroCommerce.Web/pnpm-lock.yaml
-      - run: pnpm --dir src/MicroCommerce.Web install --frozen-lockfile
-      - run: pnpm --dir src/MicroCommerce.Web lint
-      - run: pnpm --dir src/MicroCommerce.Web build
-      - run: pnpm --dir src/MicroCommerce.Web test
+          cache-dependency-path: src/web/pnpm-lock.yaml
+      - run: pnpm --dir src/web install --frozen-lockfile
+      - run: pnpm --dir src/web lint
+      - run: pnpm --dir src/web build
+      - run: pnpm --dir src/web test
 
   notifications:
     name: Notification service
@@ -95,15 +95,15 @@ jobs:
     timeout-minutes: 15
     defaults:
       run:
-        working-directory: src/MicroCommerce.Notifications
+        working-directory: src/notifications
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: src/MicroCommerce.Notifications/go.mod
-          cache-dependency-path: src/MicroCommerce.Notifications/go.sum
+          go-version-file: src/notifications/go.mod
+          cache-dependency-path: src/notifications/go.sum
       - name: gofmt
         run: |
           unformatted=$(gofmt -l .)
@@ -111,7 +111,7 @@ jobs:
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           version: v2.16.0 # as in README.md
-          working-directory: src/MicroCommerce.Notifications
+          working-directory: src/notifications
       - run: go test -race ./...
 
   media:
@@ -122,7 +122,7 @@ jobs:
     timeout-minutes: 20
     defaults:
       run:
-        working-directory: src/MicroCommerce.Media
+        working-directory: src/media
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -144,19 +144,19 @@ jobs:
           persist-credentials: false
       - uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
         with:
-          package_json_file: src/MicroCommerce.Payment/package.json
+          package_json_file: src/payment/package.json
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
-          cache-dependency-path: src/MicroCommerce.Payment/pnpm-lock.yaml
-      - run: pnpm --dir src/MicroCommerce.Payment install --frozen-lockfile
+          cache-dependency-path: src/payment/pnpm-lock.yaml
+      - run: pnpm --dir src/payment install --frozen-lockfile
       - name: The code generated from the protobuf file is up to date
         run: |
-          pnpm --dir src/MicroCommerce.Payment generate
-          [ -z "$(git status --porcelain src/MicroCommerce.Payment)" ] || { git diff; exit 1; }
-      - run: pnpm --dir src/MicroCommerce.Payment lint
-      - run: pnpm --dir src/MicroCommerce.Payment test
+          pnpm --dir src/payment generate
+          [ -z "$(git status --porcelain src/payment)" ] || { git diff; exit 1; }
+      - run: pnpm --dir src/payment lint
+      - run: pnpm --dir src/payment test
 
   test:
     name: ${{ matrix.suite }} tests
@@ -190,7 +190,7 @@ jobs:
       - if: matrix.marketplace
         uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
         with:
-          package_json_file: src/MicroCommerce.Web/package.json
+          package_json_file: src/web/package.json
       - if: matrix.marketplace
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -200,8 +200,8 @@ jobs:
       - if: matrix.marketplace
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: src/MicroCommerce.Notifications/go.mod
-          cache-dependency-path: src/MicroCommerce.Notifications/go.sum
+          go-version-file: src/notifications/go.mod
+          cache-dependency-path: src/notifications/go.sum
       - if: matrix.marketplace
         name: Install Dapr
         env:
@@ -217,10 +217,10 @@ jobs:
       # Before the tests, so that a package that can't be downloaded doesn't look like a failed test.
       - if: matrix.marketplace
         run: |
-          pnpm --dir src/MicroCommerce.Web install --frozen-lockfile
-          pnpm --dir src/MicroCommerce.Payment install --frozen-lockfile
-          go -C src/MicroCommerce.Notifications build ./...
-          (cd src/MicroCommerce.Media && cargo build --locked)
+          pnpm --dir src/web install --frozen-lockfile
+          pnpm --dir src/payment install --frozen-lockfile
+          go -C src/notifications build ./...
+          (cd src/media && cargo build --locked)
       - run: dotnet build ${{ matrix.project }}
 
       # A time limit of its own, so that the report of a run that hangs is still kept.

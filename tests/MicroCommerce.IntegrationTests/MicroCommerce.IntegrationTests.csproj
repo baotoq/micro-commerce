@@ -6,7 +6,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\MicroCommerce.AppHost\MicroCommerce.AppHost.csproj" />
+    <ProjectReference Include="..\..\src\aspire\MicroCommerce.AppHost\MicroCommerce.AppHost.csproj" />
   </ItemGroup>
 
   <ItemGroup>

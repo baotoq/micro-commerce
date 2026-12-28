@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <ItemGroup>
-    <ProjectReference Include="..\MicroCommerce.ServiceDefaults\MicroCommerce.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\..\aspire\MicroCommerce.ServiceDefaults\MicroCommerce.ServiceDefaults.csproj" />
     <ProjectReference Include="..\MicroCommerce.Domain\MicroCommerce.Domain.csproj" />
   </ItemGroup>
 
@@ -29,7 +29,7 @@
 
   <!-- The contracts of the services that it calls. Each lives in the service that owns it. -->
   <ItemGroup>
-    <Protobuf Include="..\MicroCommerce.Payment\proto\payment\v1\payment.proto" ProtoRoot="..\MicroCommerce.Payment\proto" GrpcServices="Client" />
+    <Protobuf Include="..\..\payment\proto\payment\v1\payment.proto" ProtoRoot="..\..\payment\proto" GrpcServices="Client" />
   </ItemGroup>
 
 </Project>
