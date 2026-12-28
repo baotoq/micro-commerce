@@ -3,3 +3,4 @@
 !notifications
 **/*_test.go
 **/.golangci.yml
+**/.editorconfig

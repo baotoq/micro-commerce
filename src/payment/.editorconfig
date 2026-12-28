@@ -1,0 +1,11 @@
+# TypeScript. Adds to the .editorconfig at the root of the repository.
+
+[*.{ts,js}]
+indent_size = 2
+
+[*.sql]
+indent_size = 4
+
+# Generated from the protobuf file.
+[src/generated/**]
+trim_trailing_whitespace = unset

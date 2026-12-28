@@ -1,0 +1,9 @@
+# Python. Adds to the .editorconfig at the root of the repository.
+
+# As ruff writes it; the line length is also in pyproject.toml.
+[*.py]
+indent_size = 4
+max_line_length = 120
+
+[{*.pyi,*.mako,pyproject.toml}]
+indent_size = 4

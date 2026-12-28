@@ -1,0 +1,15 @@
+# C#. Adds to the .editorconfig at the root of the repository.
+
+[*.cs]
+indent_size = 4
+
+# Migrations are generated.
+[**/Migrations/*.cs]
+dotnet_diagnostic.S1186.severity = none
+dotnet_diagnostic.S1192.severity = none
+dotnet_diagnostic.S4581.severity = none
+
+# What Sonar already found when its rules joined the build. Fix the finding and delete its line; don't add any.
+
+[MicroCommerce.Cart/Domain/Cart.cs]
+dotnet_diagnostic.S2365.severity = none

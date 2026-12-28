@@ -1,0 +1,23 @@
+# C#. Adds to the .editorconfig at the root of the repository.
+
+[*.cs]
+indent_size = 4
+
+# What Sonar already found when its rules joined the build. Fix the finding and delete its line; don't add any.
+
+[MicroCommerce.AppHost/AppHost.cs]
+dotnet_diagnostic.S1313.severity = none
+dotnet_diagnostic.S3776.severity = none
+dotnet_diagnostic.S6966.severity = none
+
+[MicroCommerce.AppHost/KubernetesDeployment.cs]
+dotnet_diagnostic.S107.severity = none
+dotnet_diagnostic.S1075.severity = none
+dotnet_diagnostic.S8969.severity = none
+
+[MicroCommerce.ServiceDefaults/Extensions.cs]
+dotnet_diagnostic.S125.severity = none
+dotnet_diagnostic.S3241.severity = none
+
+[MicroCommerce.IntegrationTests/StartupTests.cs]
+dotnet_diagnostic.S2699.severity = none

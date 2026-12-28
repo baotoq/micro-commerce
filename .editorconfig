@@ -1,35 +1,14 @@
-# Remove the line below if you want to inherit .editorconfig settings from higher directories
+# What every folder shares. Each folder in src has its own .editorconfig for its language, which adds to this one.
+# C# analyzer rules for all projects are in .globalconfig.
 root = true
 
 [*]
+charset = utf-8
 end_of_line = lf
 indent_style = space
+indent_size = 2
+insert_final_newline = true
 trim_trailing_whitespace = true
 
-# Migrations are generated.
-[**/Migrations/*.cs]
-dotnet_diagnostic.S1186.severity = none
-dotnet_diagnostic.S1192.severity = none
-dotnet_diagnostic.S4581.severity = none
-
-# What Sonar already found when its rules joined the build. Fix the finding and delete its line; don't add any.
-
-[src/aspire/MicroCommerce.AppHost/AppHost.cs]
-dotnet_diagnostic.S1313.severity = none
-dotnet_diagnostic.S3776.severity = none
-dotnet_diagnostic.S6966.severity = none
-
-[src/aspire/MicroCommerce.AppHost/KubernetesDeployment.cs]
-dotnet_diagnostic.S107.severity = none
-dotnet_diagnostic.S1075.severity = none
-dotnet_diagnostic.S8969.severity = none
-
-[src/cart/MicroCommerce.Cart/Domain/Cart.cs]
-dotnet_diagnostic.S2365.severity = none
-
-[src/aspire/MicroCommerce.ServiceDefaults/Extensions.cs]
-dotnet_diagnostic.S125.severity = none
-dotnet_diagnostic.S3241.severity = none
-
-[src/aspire/MicroCommerce.IntegrationTests/StartupTests.cs]
-dotnet_diagnostic.S2699.severity = none
+[.github/**.py]
+indent_size = 4
