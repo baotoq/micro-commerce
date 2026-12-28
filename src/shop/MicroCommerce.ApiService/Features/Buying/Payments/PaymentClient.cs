@@ -1,20 +1,9 @@
 using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 using MicroCommerce.Contracts.Payment.V1;
-using MicroCommerce.Domain.Catalog;
 using MicroCommerce.Domain.SharedKernel;
 
 namespace MicroCommerce.ApiService.Features.Buying.Payments;
-
-/// <summary>Where Payment is, and what proves to it that a call comes from here.</summary>
-public sealed class PaymentOptions
-{
-    public const string Section = "Payment";
-
-    public string Address { get; set; } = "http://localhost:5456";
-
-    public string Token { get; set; } = "";
-}
 
 /// <summary>What an Order needs of Payment (043). Each call can be repeated: the second one changes nothing more.</summary>
 public interface IPaymentClient

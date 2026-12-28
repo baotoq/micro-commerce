@@ -6,11 +6,8 @@ namespace MicroCommerce.ApiService.Infrastructure;
 /// </summary>
 public static class Problems
 {
-    public const string ProductVersionConflict = "product-version-conflict";
-    public const string CategoryHasProducts = "category-has-products";
-    public const string CategoryHasChildren = "category-has-children";
-    public const string CategoryNameTaken = "category-name-taken";
-    public const string ImageLimitReached = "image-limit-reached";
+    public const string StockVersionConflict = "stock-version-conflict";
+    public const string CatalogUnavailable = "catalog-unavailable";
     public const string CartConflict = "cart-conflict";
     public const string CartEmpty = "cart-empty";
     public const string CartLinesNotBuyable = "cart-lines-not-buyable";
@@ -21,11 +18,7 @@ public static class Problems
 
     private static readonly Dictionary<string, string> Titles = new()
     {
-        [ProductVersionConflict] = "The Product changed since it was read. Reload and try again.",
-        [CategoryHasProducts] = "The Category holds Products.",
-        [CategoryHasChildren] = "The Category has child Categories.",
-        [CategoryNameTaken] = "A sibling Category already has that name.",
-        [ImageLimitReached] = "A Product can have at most 9 images.",
+        [StockVersionConflict] = "The stock changed since it was read. Reload and try again.",
         [CartConflict] = "The Cart changed since it was read. Reload and try again.",
         [CartEmpty] = "The Cart is empty.",
         [CartLinesNotBuyable] = "Some Cart lines can't be bought. Review the Cart and try again.",
@@ -44,4 +37,11 @@ public static class Problems
             statusCode: StatusCodes.Status503ServiceUnavailable,
             title: "This can't be done right now. Try again in a moment.",
             type: OrderUnavailable);
+
+    /// <summary>A 503: Catalog has the names and the prices, and it can't be reached now. Nothing changed.</summary>
+    public static IResult CatalogUnavailableResult() =>
+        TypedResults.Problem(
+            statusCode: StatusCodes.Status503ServiceUnavailable,
+            title: "Prices can't be shown right now. Try again in a moment.",
+            type: CatalogUnavailable);
 }

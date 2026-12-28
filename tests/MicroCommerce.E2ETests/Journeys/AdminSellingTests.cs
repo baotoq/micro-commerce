@@ -86,9 +86,6 @@ public class AdminSellingTests(ShopFixture fixture) : BrowserTest(fixture)
         await Page.GetByLabel("Name", new() { Exact = true }).FillAsync(mug);
         await Page.GetByRole(AriaRole.Button, new() { Name = "Create Product" }).ClickAsync();
         await ExpectMissingAsync("Price");
-        await Page.GetByLabel("Price").FillAsync("120000");
-        await Page.GetByRole(AriaRole.Button, new() { Name = "Create Product" }).ClickAsync();
-        await ExpectMissingAsync("Stock");
 
         await Page.GetByRole(AriaRole.Link, new() { Name = "Products", Exact = true }).ClickAsync();
         await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = "Products" })).ToBeVisibleAsync();
@@ -124,16 +121,18 @@ public class AdminSellingTests(ShopFixture fixture) : BrowserTest(fixture)
         await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = "New Product" })).ToBeVisibleAsync();
     }
 
-    /// <summary>A Draft Product, left open in the form.</summary>
+    /// <summary>A Draft Product with 5 in stock, left open in the form.</summary>
     private async Task CreateProductInBrowserAsync(string name)
     {
         await OpenNewProductAsync();
         await Page.GetByLabel("Name", new() { Exact = true }).FillAsync(name);
         await Page.GetByLabel("Category").SelectOptionAsync("Home › Kitchen");
         await Page.GetByLabel("Price").FillAsync("120000");
-        await Page.GetByLabel("Stock").FillAsync("5");
         await Page.GetByRole(AriaRole.Button, new() { Name = "Create Product" }).ClickAsync();
         await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = $"Edit {name}" })).ToBeVisibleAsync();
+        await Page.GetByLabel("Stock").FillAsync("5");
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Update stock" }).ClickAsync();
+        await Expect(Page.GetByText("Stock updated.")).ToBeVisibleAsync();
     }
 
     private async Task UploadAsync(byte[] image, string fileName, int expectedCount)

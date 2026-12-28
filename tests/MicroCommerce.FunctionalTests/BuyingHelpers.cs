@@ -30,10 +30,6 @@ public static class BuyingHelpers
     public static object OrderRequest(long expectedTotal, DeliveryDto? address = null) =>
         new { deliveryAddress = address ?? Delivery, expectedTotal };
 
-    /// <summary>A Published Product.</summary>
-    public static async Task<AdminProductDto> PublishedAsync(this HttpClient admin, long price = 120_000, int stock = 10) =>
-        await admin.PublishAsync(await admin.CreateSimpleProductAsync(price: price, stock: stock));
-
     public static async Task<CartDto> CartAsync(this HttpClient buyer) => (await buyer.GetFromJsonAsync<CartDto>("/api/cart", Ct))!;
 
     public static Task<HttpResponseMessage> AddToCartAsync(this HttpClient buyer, Guid productId, int quantity = 1) =>
@@ -59,9 +55,6 @@ public static class BuyingHelpers
 
     public static async Task<OrderDto> OrderAsync(this HttpClient buyer, Guid id) =>
         (await buyer.GetFromJsonAsync<OrderDto>($"/api/orders/{id}", Ct))!;
-
-    public static async Task<int> AvailabilityAsync(this HttpClient client, AdminProductDto product) =>
-        (await client.GetFromJsonAsync<ProductDetailDto>($"/api/shop/products/{product.Id}", Ct))!.Availability;
 
     public static async Task<List<LineProblemDto>> LineProblemsAsync(this HttpResponseMessage response)
     {

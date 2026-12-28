@@ -1,10 +1,10 @@
 using System.Text.Json.Serialization;
+using MicroCommerce.ApiService.Features.Buying.Catalog;
 using MicroCommerce.ApiService.Features.Buying.Data;
-using MicroCommerce.ApiService.Features.Catalog;
+using MicroCommerce.ApiService.Features.Inventory;
 using MicroCommerce.ApiService.Infrastructure;
 using MicroCommerce.ApiService.Infrastructure.Data;
 using MicroCommerce.Domain.Buying;
-using MicroCommerce.Domain.Catalog;
 using MicroCommerce.Domain.SharedKernel;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -42,11 +42,11 @@ public sealed record CartLineResponse(
 /// <summary>Totals count only the lines that can be bought, those without a reason. Without any, there is no Shipping Fee.</summary>
 public sealed record CartResponse(IReadOnlyList<CartLineResponse> Lines, long ItemsTotal, long ShippingFee, long Total);
 
-/// <summary>A Cart as shown, and the offers it was read from.</summary>
-public sealed record CartView(CartResponse Response, IReadOnlyDictionary<ProductId, ProductOffer> Offers);
+/// <summary>A Cart as shown, and the Products it was read from.</summary>
+public sealed record CartView(CartResponse Response, IReadOnlyDictionary<ProductId, CatalogProduct> Products);
 
-/// <summary>Loads, saves and shows a Cart. Prices and Availability are always read live from Catalog.</summary>
-public sealed class BuyerCart(BuyingDbContext db, ICatalogLookup catalog, IOptions<BuyingOptions> options)
+/// <summary>Loads, saves and shows a Cart. Prices are always read live from Catalog, and Availability from Inventory.</summary>
+public sealed class BuyerCart(BuyingDbContext db, ICatalogClient catalog, IStockLevels stock, IOptions<BuyingOptions> options)
 {
     /// <summary>The Account's Cart, tracked; a new empty one when it has none yet.</summary>
     public async Task<Cart> LoadAsync(AccountId accountId, CancellationToken ct)
@@ -62,6 +62,8 @@ public sealed class BuyerCart(BuyingDbContext db, ICatalogLookup catalog, IOptio
     /// <summary>Saves an edit and returns the Cart as it now is, or 409 cart-conflict when a concurrent edit won.</summary>
     public async Task<IResult> SaveAndShowAsync(Cart cart, CancellationToken ct)
     {
+        // First, so that nothing is saved when Catalog is away.
+        var view = await ViewAsync(cart, ct);
         try
         {
             await db.SaveChangesAsync(ct);
@@ -72,38 +74,41 @@ public sealed class BuyerCart(BuyingDbContext db, ICatalogLookup catalog, IOptio
             return Problems.Conflict(Problems.CartConflict);
         }
 
-        return TypedResults.Ok((await ViewAsync(cart, ct)).Response);
+        return TypedResults.Ok(view.Response);
     }
 
     public async Task<CartView> ViewAsync(Cart cart, CancellationToken ct)
     {
-        var offers = await catalog.GetOffersAsync(cart.Lines.Select(l => l.ProductId).ToList(), ct);
+        var productIds = cart.Lines.Select(l => l.ProductId).ToList();
+        var products = await catalog.GetProductsAsync(productIds, ct);
+        var levels = await stock.GetAsync(productIds, ct);
 
         var shippingFee = options.Value.ShippingFee;
         long itemsTotal = 0;
         var lines = new List<CartLineResponse>();
         foreach (var line in cart.Lines)
         {
-            if (!offers.TryGetValue(line.ProductId, out var offer))
+            if (!products.TryGetValue(line.ProductId, out var product))
             {
                 lines.Add(new CartLineResponse(line.ProductId.Value, line.Quantity, null, null, null, null, null, CartLineReason.Unavailable));
                 continue;
             }
 
             // At most 99 × Money.MaxValue, which a long holds.
-            var lineTotal = offer.UnitPrice.Value * line.Quantity;
+            var lineTotal = product.Price.Value * line.Quantity;
+            var availability = levels[line.ProductId].Availability;
             CartLineReason? reason = null;
-            if (line.Quantity > offer.Availability) reason = CartLineReason.NotEnoughAvailable;
+            if (line.Quantity > availability) reason = CartLineReason.NotEnoughAvailable;
             else if (lineTotal > Money.MaxValue - itemsTotal - shippingFee) reason = CartLineReason.TotalTooLarge;
             if (reason is null) itemsTotal += lineTotal;
 
             lines.Add(new CartLineResponse(
-                line.ProductId.Value, line.Quantity, offer.ProductName, offer.UnitPrice.Value,
-                reason == CartLineReason.TotalTooLarge ? null : lineTotal, offer.CoverImageId?.Value,
-                reason == CartLineReason.NotEnoughAvailable ? offer.Availability : null, reason));
+                line.ProductId.Value, line.Quantity, product.Name, product.Price.Value,
+                reason == CartLineReason.TotalTooLarge ? null : lineTotal, product.CoverImageId?.Value,
+                reason == CartLineReason.NotEnoughAvailable ? availability : null, reason));
         }
 
         var fee = itemsTotal > 0 ? shippingFee : 0;
-        return new CartView(new CartResponse(lines, itemsTotal, fee, itemsTotal + fee), offers);
+        return new CartView(new CartResponse(lines, itemsTotal, fee, itemsTotal + fee), products);
     }
 }

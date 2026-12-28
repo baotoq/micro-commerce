@@ -7,7 +7,7 @@ import type { AdminProduct } from './types'
 vi.mock('../session', () => ({ useSession: () => ({ token: 'token-1' }) }))
 
 const product: AdminProduct = {
-  id: 'p1', name: 'Mug', description: null, categoryId: 'c1', status: 'Draft', price: 1000, stock: 5, reserved: 0, imageIds: ['old'], createdAt: '2026-12-28T00:00:00Z', version: 1,
+  id: 'p1', name: 'Mug', description: null, categoryId: 'c1', status: 'Draft', price: 1000, imageIds: ['old'], createdAt: '2026-12-28T00:00:00Z', version: 1,
 }
 
 const file = new File(['pixels'], 'mug.png', { type: 'image/png' })

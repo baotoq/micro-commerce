@@ -6,11 +6,7 @@ namespace MicroCommerce.UnitTests.Infrastructure;
 public class ProblemsTests
 {
     [Theory]
-    [InlineData(Problems.ProductVersionConflict)]
-    [InlineData(Problems.CategoryHasProducts)]
-    [InlineData(Problems.CategoryHasChildren)]
-    [InlineData(Problems.CategoryNameTaken)]
-    [InlineData(Problems.ImageLimitReached)]
+    [InlineData(Problems.StockVersionConflict)]
     [InlineData(Problems.CartConflict)]
     [InlineData(Problems.CartEmpty)]
     [InlineData(Problems.CartLinesNotBuyable)]

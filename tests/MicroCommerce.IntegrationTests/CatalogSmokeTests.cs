@@ -30,13 +30,13 @@ public class CatalogSmokeTests(AppHostFixture fixture)
     public async Task An_admin_lists_a_product_with_an_image_and_a_visitor_finds_it()
     {
         var ct = TestContext.Current.CancellationToken;
-        var api = fixture.ApiClient;
+        var catalog = fixture.CatalogClient;
         await fixture.App.ResourceNotifications.WaitForResourceHealthyAsync("media", ct);
         using var media = fixture.App.CreateHttpClient("media", "http");
         var bearer = new AuthenticationHeaderValue("Bearer", await fixture.AdminTokenAsync(ct));
         var name = $"Smoke mug {Guid.NewGuid():N}"[..20];
 
-        var tree = (await api.GetFromJsonAsync<List<Node>>("/api/shop/categories", ct))!;
+        var tree = (await catalog.GetFromJsonAsync<List<Node>>("/api/shop/categories", ct))!;
         var kitchen = tree.Single(c => c.Name == "Home").Children.Single(c => c.Name == "Kitchen").Id;
 
         var product = (await (await SendAsync(HttpMethod.Post, "/api/admin/products", new
@@ -45,7 +45,6 @@ public class CatalogSmokeTests(AppHostFixture fixture)
             description = "A mug for the smoke test",
             categoryId = kitchen,
             price = 120_000,
-            stock = 5,
         }, HttpStatusCode.Created)).Content.ReadFromJsonAsync<Created>(ct))!;
 
         using var upload = new HttpRequestMessage(HttpMethod.Post, "/api/images") { Content = new ByteArrayContent(Png) };
@@ -59,7 +58,7 @@ public class CatalogSmokeTests(AppHostFixture fixture)
         await SendAsync(HttpMethod.Post, $"/api/admin/products/{product.Id}/publish", new { version = withImage.Version }, HttpStatusCode.OK);
 
         // An anonymous visitor.
-        var page = (await api.GetFromJsonAsync<Page>($"/api/shop/products?query={Uri.EscapeDataString(name)}", ct))!;
+        var page = (await catalog.GetFromJsonAsync<Page>($"/api/shop/products?query={Uri.EscapeDataString(name)}", ct))!;
         var card = page.Items.ShouldHaveSingleItem();
         card.Id.ShouldBe(product.Id);
         card.CoverImageId.ShouldBe(imageId);
@@ -71,7 +70,7 @@ public class CatalogSmokeTests(AppHostFixture fixture)
         {
             using var request = new HttpRequestMessage(method, url) { Content = JsonContent.Create(body, options: JsonSerializerOptions.Web) };
             request.Headers.Authorization = bearer;
-            var response = await api.SendAsync(request, ct);
+            var response = await catalog.SendAsync(request, ct);
             response.StatusCode.ShouldBe(expected, await response.Content.ReadAsStringAsync(ct));
             return response;
         }

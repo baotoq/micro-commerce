@@ -8,7 +8,8 @@ import { ApiError } from '../api'
 import { AddToCart } from '../buying/AddToCart'
 import { errorMessage } from '../lib/forms'
 import { formatPrice } from '../lib/price'
-import { productQuery } from './queries'
+import { ProductCards } from './ProductCards'
+import { availabilityQuery, productQuery, recommendationsQuery } from './queries'
 import type { ProductDetail } from './types'
 
 /** A Published Product: images, details, price and Availability. */
@@ -18,28 +19,51 @@ export function ProductPage() {
 
   if (error instanceof ApiError && error.status === 404) return <EmptyState icon={<PackageXIcon />}>This Product is not available.</EmptyState>
   if (!product) return error ? <ErrorAlert>{errorMessage(error)}</ErrorAlert> : <Loading />
-  return <Product key={product.id} product={product} />
+  return (
+    <div className="flex flex-col gap-16">
+      <Product key={product.id} product={product} />
+      <Recommendations productId={product.id} />
+    </div>
+  )
 }
 
 function Product({ product }: Readonly<{ product: ProductDetail }>) {
+  // Not known yet, or not to be had now: the price shows without it, and the Cart checks it again anyway.
+  const availability = useQuery(availabilityQuery([product.id])).data?.get(product.id)
   return (
     <article className="grid gap-8 md:grid-cols-2 lg:gap-12">
       <Gallery imageIds={product.imageIds} name={product.name} />
       <div className="flex flex-col gap-6">
         <header className="flex flex-col gap-2">
           <p className="text-sm text-muted-foreground">
-            {product.category.name}</p>
+            {product.category.name}
+          </p>
           <h2 className="text-3xl font-semibold tracking-tight">{product.name}</h2>
         </header>
         <p className="text-muted-foreground">
           <span className="text-3xl font-semibold text-foreground tabular-nums">{formatPrice(product.price)}</span>
-          {' · '}
-          {product.availability > 0 ? `${product.availability} available` : 'Sold out'}
+          {availability !== undefined && ' · '}
+          {availability !== undefined && (availability > 0 ? `${availability} available` : 'Sold out')}
         </p>
-        <AddToCart productId={product.id} availability={product.availability} />
+        <AddToCart productId={product.id} availability={availability} />
         {product.description && <p className="leading-relaxed whitespace-pre-line text-muted-foreground">{product.description}</p>}
       </div>
     </article>
+  )
+}
+
+/** Nothing at all until there is something to show: a Product page is complete without it. */
+function Recommendations({ productId }: Readonly<{ productId: string }>) {
+  const { data: products = [] } = useQuery(recommendationsQuery(productId))
+  if (products.length === 0) return null
+
+  return (
+    <section aria-labelledby="recommendations" className="flex flex-col gap-6">
+      <h3 id="recommendations" className="text-xl font-semibold tracking-tight">
+        You may also like
+      </h3>
+      <ProductCards products={products} />
+    </section>
   )
 }
 

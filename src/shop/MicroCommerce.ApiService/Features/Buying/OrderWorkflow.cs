@@ -1,9 +1,8 @@
 using MicroCommerce.ApiService.Features.Buying.Data;
 using MicroCommerce.ApiService.Features.Buying.Payments;
-using MicroCommerce.ApiService.Features.Catalog;
+using MicroCommerce.ApiService.Features.Inventory;
 using MicroCommerce.ApiService.Infrastructure.Messaging;
 using MicroCommerce.Domain.Buying;
-using MicroCommerce.Domain.Catalog;
 using MicroCommerce.Domain.SharedKernel;
 using Microsoft.EntityFrameworkCore;
 using Temporalio.Activities;

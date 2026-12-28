@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using MicroCommerce.ApiService.Features.Buying.Payments;
-using MicroCommerce.Domain.Catalog;
 using MicroCommerce.Domain.SharedKernel;
 
 namespace MicroCommerce.FunctionalTests;

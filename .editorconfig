@@ -14,12 +14,6 @@ dotnet_diagnostic.S4581.severity = none
 
 # What Sonar already found when its rules joined the build. Fix the finding and delete its line; don't add any.
 
-[src/shop/MicroCommerce.ApiService/Features/Catalog/Data/ProductConfiguration.cs]
-dotnet_diagnostic.S3878.severity = none
-
-[src/shop/MicroCommerce.ApiService/Features/Catalog/StockReservations.cs]
-dotnet_diagnostic.S3267.severity = none
-
 [src/shop/MicroCommerce.ApiService/Program.cs]
 dotnet_diagnostic.S1118.severity = none
 dotnet_diagnostic.S1192.severity = none
@@ -35,9 +29,6 @@ dotnet_diagnostic.S1075.severity = none
 dotnet_diagnostic.S8969.severity = none
 
 [src/shop/MicroCommerce.Domain/Buying/Cart.cs]
-dotnet_diagnostic.S2365.severity = none
-
-[src/shop/MicroCommerce.Domain/Catalog/Product.cs]
 dotnet_diagnostic.S2365.severity = none
 
 [src/shop/MicroCommerce.Domain/SharedKernel/DomainRuleViolation.cs]
@@ -60,13 +51,7 @@ dotnet_diagnostic.S3878.severity = none
 dotnet_diagnostic.S3220.severity = none
 dotnet_diagnostic.S3878.severity = none
 
-[tests/MicroCommerce.FunctionalTests/Features/Catalog/CategoryEndpointsTests.cs]
-dotnet_diagnostic.S2325.severity = none
-
-[tests/MicroCommerce.FunctionalTests/Features/Catalog/AdminProductEndpointsTests.cs]
-dotnet_diagnostic.S3878.severity = none
-
-[tests/MicroCommerce.FunctionalTests/Performance/StorefrontPerformanceTests.cs]
+[tests/MicroCommerce.FunctionalTests/Performance/BuyingPerformanceTests.cs]
 dotnet_diagnostic.S2094.severity = none
 
 [tests/MicroCommerce.IntegrationTests/StartupTests.cs]

@@ -2,8 +2,9 @@ import { keepPreviousData, queryOptions } from '@tanstack/react-query'
 import { getJson } from '../api'
 import type { Order, RefundCause } from '../buying/types'
 import { forForm } from '../lib/queryClient'
+import { productsParams } from '../shop/queries'
 import type { Page } from '../shop/types'
-import type { AdminProduct, AdminProductSummary } from './types'
+import type { AdminProduct, AdminProductSummary, Stock } from './types'
 
 /** Every Product, in every status, newest first. */
 export const adminProductsQuery = (page: number, token: string | undefined) =>
@@ -20,6 +21,26 @@ export const adminProductQuery = (id: string | undefined, token: string | undefi
     queryKey: ['admin', 'product', id],
     queryFn: () => getJson<AdminProduct>(`/api/admin/products/${id}`, token),
     enabled: Boolean(id) && token !== undefined,
+    ...forForm,
+  })
+
+const getStock = (productIds: string[], token: string | undefined) => getJson<Stock[]>(`/api/admin/stock?${productsParams(productIds)}`, token)
+
+/** What is on hand of each Product, by its ID. */
+export const stockQuery = (productIds: string[], token: string | undefined) =>
+  queryOptions({
+    queryKey: ['admin', 'stock', productIds],
+    queryFn: () => getStock(productIds, token),
+    enabled: productIds.length > 0 && token !== undefined,
+    select: (rows) => new Map(rows.map((row) => [row.productId, row.stock])),
+  })
+
+/** One Product's stock to change. */
+export const stockFormQuery = (productId: string, token: string | undefined) =>
+  queryOptions({
+    queryKey: ['admin', 'stock-form', productId],
+    queryFn: async () => (await getStock([productId], token))[0]!,
+    enabled: token !== undefined,
     ...forForm,
   })
 

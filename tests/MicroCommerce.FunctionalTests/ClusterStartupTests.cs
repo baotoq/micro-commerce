@@ -2,7 +2,7 @@ using System.Diagnostics.Metrics;
 using System.Net;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
-using MicroCommerce.ApiService.Features.Catalog.Data;
+using MicroCommerce.ApiService.Features.Inventory.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -29,7 +29,7 @@ public class ClusterStartupTests : IAsyncLifetime
 
     // US2 #3
     [Fact]
-    public async Task Copies_starting_together_create_the_schema_and_the_category_tree_once()
+    public async Task Copies_starting_together_create_the_schema_once()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var first = Copy(clusterSettings: true);
@@ -39,9 +39,8 @@ public class ClusterStartupTests : IAsyncLifetime
         await Task.WhenAll(new[] { first, second, third }.Select(copy => Task.Run(() => HealthyAsync(copy, ct), ct)));
 
         await using var scope = first.Services.CreateAsyncScope();
-        var categories = await scope.ServiceProvider.GetRequiredService<CatalogDbContext>().Categories.ToListAsync(ct);
-        categories.Count(c => c.ParentId is null).ShouldBe(3);
-        categories.Count.ShouldBe(13);
+        var database = scope.ServiceProvider.GetRequiredService<InventoryDbContext>().Database;
+        (await database.GetPendingMigrationsAsync(ct)).ShouldBeEmpty();
     }
 
     [Fact]

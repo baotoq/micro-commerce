@@ -26,6 +26,8 @@ public class AppHostFixture : IAsyncLifetime
     /// <summary>A client for where the API listens now: a restart moves it to another port.</summary>
     public HttpClient ApiClient => App.CreateHttpClient("apiservice", "http");
 
+    public HttpClient CatalogClient { get; private set; } = null!;
+
     public HttpClient KeycloakClient { get; private set; } = null!;
 
     public async ValueTask InitializeAsync()
@@ -58,15 +60,18 @@ public class AppHostFixture : IAsyncLifetime
         await App.StartAsync(cts.Token);
         await Task.WhenAll(
             App.ResourceNotifications.WaitForResourceHealthyAsync("apiservice", cts.Token),
+            App.ResourceNotifications.WaitForResourceHealthyAsync("catalog", cts.Token),
             App.ResourceNotifications.WaitForResourceHealthyAsync("payment", cts.Token),
             App.ResourceNotifications.WaitForResourceHealthyAsync("keycloak", cts.Token),
             App.ResourceNotifications.WaitForResourceHealthyAsync("temporal", cts.Token));
 
+        CatalogClient = App.CreateHttpClient("catalog", "http");
         KeycloakClient = App.CreateHttpClient("keycloak", "http");
     }
 
     public async ValueTask DisposeAsync()
     {
+        CatalogClient?.Dispose();
         KeycloakClient?.Dispose();
         try
         {

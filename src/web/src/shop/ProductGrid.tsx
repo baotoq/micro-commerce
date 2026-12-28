@@ -1,18 +1,12 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { cn } from 'cn'
 import { ChevronLeftIcon, ChevronRightIcon, PackageSearchIcon } from 'lucide-react'
-import { Link } from 'react-router'
 import { EmptyState, ErrorAlert } from '@/components/page'
-import { Picture } from '@/components/picture'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { errorMessage } from '../lib/forms'
-import { formatPrice } from '../lib/price'
+import { CARD_GRID, ProductCards } from './ProductCards'
 import { productsQuery, type ProductFilter } from './queries'
-
-const GRID = 'grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4'
 
 /** A paged grid of Product cards for a search or a Category. */
 export function ProductGrid({ query, categoryId }: Readonly<ProductFilter>) {
@@ -30,28 +24,7 @@ export function ProductGrid({ query, categoryId }: Readonly<ProductFilter>) {
   const pages = Math.max(1, Math.ceil(result.totalCount / result.pageSize))
   return (
     <>
-      <ul className={GRID}>
-        {result.items.map((p) => (
-          <li key={p.id} className="group flex flex-col gap-1">
-            <Link to={`/products/${p.id}`} className="flex flex-col gap-3 rounded-3xl outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
-              <div className="relative overflow-hidden rounded-3xl">
-                <Picture
-                  imageId={p.coverImageId}
-                  sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
-                  className={cn('w-full rounded-none transition-transform duration-300 group-hover:scale-105', !p.available && 'opacity-50')}
-                />
-                {!p.available && (
-                  <Badge variant="secondary" className="absolute top-3 right-3">
-                    Sold out
-                  </Badge>
-                )}
-              </div>
-              <span className="line-clamp-2 text-sm font-medium group-hover:underline">{p.name}</span>
-            </Link>
-            <span className="font-semibold tabular-nums">{formatPrice(p.price)}</span>
-          </li>
-        ))}
-      </ul>
+      <ProductCards products={result.items} />
       <nav className="mt-4 flex items-center justify-center gap-4 text-sm text-muted-foreground">
         <Button variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>
           <ChevronLeftIcon /> Previous
@@ -69,7 +42,7 @@ export function ProductGrid({ query, categoryId }: Readonly<ProductFilter>) {
 
 function GridSkeleton() {
   return (
-    <div className={GRID} aria-busy="true" aria-label="Loading…">
+    <div className={CARD_GRID} aria-busy="true" aria-label="Loading…">
       {Array.from({ length: 8 }, (_, i) => (
         <div key={i} className="flex flex-col gap-3">
           <Skeleton className="aspect-square w-full rounded-3xl" />

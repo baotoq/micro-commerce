@@ -158,6 +158,31 @@ jobs:
       - run: pnpm --dir src/payment lint
       - run: pnpm --dir src/payment test
 
+  catalog:
+    name: Catalog service
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: src/catalog
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: "pipx install --pip-args=--only-binary=:all: uv==0.11.32" # as in README.md
+      # Also downloads the Python that .python-version names.
+      - run: uv sync --locked --no-build
+      - name: The code generated from the protobuf file is up to date
+        run: |
+          ./generate.sh
+          [ -z "$(git status --porcelain .)" ] || { git diff; exit 1; }
+      - run: uv run --locked --no-build ruff format --check
+      - run: uv run --locked --no-build ruff check
+      - run: uv run --locked --no-build mypy
+      - run: uv run --locked --no-build pytest
+
   test:
     name: ${{ matrix.suite }} tests
     needs: changes
@@ -214,11 +239,14 @@ jobs:
           echo "$DAPR_CLI_SHA256  dapr_linux_amd64.tar.gz" | sha256sum --check
           sudo tar -xzf dapr_linux_amd64.tar.gz -C /usr/local/bin dapr
           dapr init --slim --runtime-version "$DAPR_RUNTIME"
+      - if: matrix.marketplace
+        run: "pipx install --pip-args=--only-binary=:all: uv==0.11.32"
       # Before the tests, so that a package that can't be downloaded doesn't look like a failed test.
       - if: matrix.marketplace
         run: |
           pnpm --dir src/web install --frozen-lockfile
           pnpm --dir src/payment install --frozen-lockfile
+          uv sync --locked --no-build --project src/catalog
           go -C src/notifications build ./...
           (cd src/media && cargo build --locked)
       - run: dotnet build ${{ matrix.project }}
@@ -242,7 +270,7 @@ jobs:
   # Skipped checks (documentation only) count as passed. Cancelled ones don't.
   passed:
     name: CI passed
-    needs: [changes, build, web, notifications, media, payment, test]
+    needs: [changes, build, web, notifications, media, payment, catalog, test]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

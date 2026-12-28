@@ -101,7 +101,8 @@ public class BuyerCartTests(ShopFixture fixture) : BrowserTest(fixture)
     {
         var bowl = await Fixture.PublishedProductAsync(TestRun.Unique("Cart bowl"), Ct, 100_000, 5);
         await SignInAsync(await BuyerWithAsync((bowl, 3)));
-        await Fixture.EditAsync(bowl, bowl.Name, 90_000, 2, Ct);
+        await Fixture.EditAsync(bowl, bowl.Name, 90_000, Ct);
+        await Fixture.SetStockAsync(bowl, 2, Ct);
 
         await Page.GotoAsync("/cart");
         await Expect(LineOf(bowl)).ToContainTextAsync("90,000 each");

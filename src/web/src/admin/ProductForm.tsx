@@ -17,16 +17,16 @@ import { useSession } from '../session'
 import { ImageManager } from './ImageManager'
 import { ProductStatus } from './ProductList'
 import { adminProductQuery } from './queries'
+import { StockForm } from './StockForm'
 import { conflictMessages, type AdminProduct } from './types'
 
-type FormState = { name: string; description: string; categoryId: string; price: string; stock: string }
+type FormState = { name: string; description: string; categoryId: string; price: string }
 
 const emptyForm: FormState = {
   name: '',
   description: '',
   categoryId: '',
   price: '',
-  stock: '',
 }
 
 function fromProduct(p: AdminProduct): FormState {
@@ -35,11 +35,10 @@ function fromProduct(p: AdminProduct): FormState {
     description: p.description ?? '',
     categoryId: p.categoryId,
     price: String(p.price),
-    stock: String(p.stock),
   }
 }
 
-/** Create or edit a Product: details, price, stock and images. */
+/** Create or edit a Product: details, price, images and stock. */
 export function ProductForm() {
   const { id } = useParams()
   const { token } = useSession()
@@ -76,7 +75,6 @@ function ProductEditor({ product }: Readonly<{ product: AdminProduct | undefined
       description: form.description || null,
       categoryId: form.categoryId || null,
       price: form.price === '' ? null : Number(form.price),
-      stock: form.stock === '' ? null : Number(form.stock),
     })
   }
 
@@ -114,17 +112,9 @@ function ProductEditor({ product }: Readonly<{ product: AdminProduct | undefined
                     ))}
                   </NativeSelect>
                 </Field>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Price" field="price" errors={errors}>
-                    <Input type="number" min={1} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required />
-                  </Field>
-                  <Field label="Stock" field="stock" errors={errors}>
-                    <Input type="number" min={0} value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} required />
-                  </Field>
-                </div>
-                {product && product.reserved > 0 && (
-                  <p className="text-sm text-muted-foreground">Unpaid Orders hold {product.reserved} of the stock.</p>
-                )}
+                <Field label="Price" field="price" errors={errors}>
+                  <Input type="number" min={1} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required />
+                </Field>
               </CardContent>
             </Card>
             <Button type="submit" size="lg" className="self-start px-6">
@@ -132,7 +122,12 @@ function ProductEditor({ product }: Readonly<{ product: AdminProduct | undefined
             </Button>
           </FieldSet>
         </form>
-        {product && <ImageManager product={product} />}
+        {product && (
+          <div className="flex min-w-0 flex-col gap-6">
+            <StockForm productId={product.id} />
+            <ImageManager product={product} />
+          </div>
+        )}
       </div>
     </section>
   )

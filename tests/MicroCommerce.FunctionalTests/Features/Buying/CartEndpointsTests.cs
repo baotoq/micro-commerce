@@ -90,25 +90,58 @@ public class CartEndpointsTests(ApiFixture app) : TestBase<ApiFixture>
         var buyer = NewBuyer();
         await buyer.AddedToCartAsync(product.Id);
 
-        var unpublished = await admin.PostAsJsonAsync($"/api/admin/products/{product.Id}/unpublish", new { version = product.Version }, Ct);
-        unpublished.StatusCode.ShouldBe(HttpStatusCode.OK);
+        ApiFixture.Catalog.Unpublish(product.Id);
         var cart = await buyer.CartAsync();
         cart.Lines.ShouldHaveSingleItem().Reason.ShouldBe("Unavailable");
         cart.Total.ShouldBe(0);
 
-        await admin.PublishAsync((await unpublished.Content.ReadFromJsonAsync<AdminProductDto>(Ct))!);
+        ApiFixture.Catalog.Publish(product.Id, product.Name, product.Price);
         (await buyer.CartAsync()).Lines.ShouldHaveSingleItem().Reason.ShouldBeNull();
     }
 
     [Fact]
     public async Task A_product_buyers_cannot_see_is_not_found()
     {
-        var admin = app.NewAdmin();
-        var draft = await admin.CreateSimpleProductAsync();
-        var buyer = NewBuyer();
+        (await NewBuyer().AddToCartAsync(Guid.NewGuid())).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
 
-        (await buyer.AddToCartAsync(draft.Id)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
-        (await buyer.AddToCartAsync(Guid.NewGuid())).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    [Fact]
+    public async Task While_catalog_is_away_the_cart_says_so_and_keeps_what_it_has()
+    {
+        var product = await app.NewAdmin().PublishedAsync();
+        var buyer = NewBuyer();
+        var cart = await buyer.AddedToCartAsync(product.Id);
+        ApiFixture.Catalog.GoAwayFor(product.Id);
+
+        HttpResponseMessage[] responses =
+        [
+            await buyer.GetAsync("/api/cart", Ct),
+            await buyer.AddToCartAsync(product.Id),
+            await buyer.PutAsJsonAsync($"/api/cart/lines/{product.Id}", new { quantity = 7 }, Ct),
+            await buyer.PlaceAsync(cart.Total),
+        ];
+
+        foreach (var response in responses)
+        {
+            response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+            (await response.ProblemAsync()).Type.ShouldBe("catalog-unavailable");
+        }
+
+        ApiFixture.Catalog.ComeBackFor(product.Id);
+        (await buyer.CartAsync()).Lines.ShouldHaveSingleItem().Quantity.ShouldBe(1);
+        (await buyer.AvailabilityAsync(product)).ShouldBe(product.Stock);
+    }
+
+    [Fact]
+    public async Task A_product_that_nobody_counted_is_not_available()
+    {
+        var id = Guid.NewGuid();
+        var cover = Guid.NewGuid();
+        ApiFixture.Catalog.Publish(id, "Uncounted", 1_000, cover);
+
+        var line = (await NewBuyer().AddedToCartAsync(id)).Lines.ShouldHaveSingleItem();
+
+        (line.Reason, line.Availability, line.CoverImageId).ShouldBe(("NotEnoughAvailable", 0, cover));
     }
 
     [Theory]

@@ -3,6 +3,9 @@ using System.Net;
 
 namespace MicroCommerce.FunctionalTests.Performance;
 
+/// <summary>Its own app and database, so that the other tests don't slow it down.</summary>
+public sealed class PerformanceApiFixture : ApiFixture;
+
 /// <summary>
 /// With 50 lines, 95% of Cart views answer in under 1 second (006 SC-002) and 95% of
 /// placements in under 3 seconds (008 SC-002). Explicit (opt-in): run with <c>--explicit only</c>.

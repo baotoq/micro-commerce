@@ -1,7 +1,7 @@
 <!--
 Sync Impact Report
-- Version: 1.17.0 → 1.18.0 (MINOR: rules for TypeScript services)
-- Why: Payment (specs/043-payment) is the first service in TypeScript.
+- Version: 1.18.0 → 1.19.0 (MINOR: rules for Python services)
+- Why: Catalog (specs/038-catalog) is the first service in Python.
 - Templates: none affected.
 -->
 # MicroCommerce Constitution
@@ -136,6 +136,9 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Rust services**: axum, with `tracing` sent over OTLP. Clippy's warnings count as errors.
 - **TypeScript services**: Fastify, on a Node version that runs TypeScript as it is, so there is no build. `pg` on PostgreSQL
   with plain SQL migrations (node-pg-migrate). `tsc` in strict mode and ESLint with SonarJS, whose warnings count as errors.
+- **Python services**: FastAPI, on the Python and with the packages that uv pins. SQLAlchemy (async, on psycopg) maps the domain's
+  own classes, so these know nothing of the database, and Alembic migrates it. ruff formats and lints, and mypy checks types in
+  strict mode; what they find counts as an error.
 - **Email**: SMTP. Local runs send to Mailpit, which delivers nothing.
 - **Persistence**: EF Core on PostgreSQL. Schema changes go through migrations.
 - **Typed identifiers**: Vogen.
@@ -153,7 +156,7 @@ The approved stack. Changing an item here is a constitution amendment.
   web server.
 - **Testing**: xUnit v3, NSubstitute for test doubles, Shouldly for assertions and Testcontainers for
   integration infrastructure. Go services use the standard `testing` package and Testcontainers, TypeScript services
-  Vitest and Testcontainers. Browser end-to-end tests use Playwright for .NET.
+  Vitest and Testcontainers, Python services pytest and Testcontainers. Browser end-to-end tests use Playwright for .NET.
 
 ## Development Workflow
 
@@ -180,4 +183,4 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Compliance**: `/speckit-plan` runs the Constitution Check gate. `/speckit-analyze` flags
   violations in spec, plan and tasks. Code review confirms them before merge.
 
-**Version**: 1.18.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-28
+**Version**: 1.19.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-28

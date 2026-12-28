@@ -14,7 +14,7 @@ import { getJson, sendJson } from '../api'
 import { conflictMessage, errorMessage } from '../lib/forms'
 import { formatPrice } from '../lib/price'
 import { useSession } from '../session'
-import { adminProductsQuery } from './queries'
+import { adminProductsQuery, stockQuery } from './queries'
 import { conflictMessages, type AdminProduct, type AdminProductSummary } from './types'
 
 /** Every Product, in every status. */
@@ -23,6 +23,7 @@ export function ProductList() {
   const [page, setPage] = useState(1)
   const queryClient = useQueryClient()
   const { data: result, error: loadError } = useQuery(adminProductsQuery(page, token))
+  const { data: stock } = useQuery(stockQuery(result?.items.map((p) => p.id) ?? [], token))
   const changeStatus = useMutation({
     mutationFn: async ({ product, action }: { product: AdminProductSummary; action: 'publish' | 'unpublish' }) => {
       // The list has no version; read the Product's current one first.
@@ -79,7 +80,7 @@ export function ProductList() {
                         <ProductStatus status={p.status} />
                       </TableCell>
                       <TableCell className="text-right">{formatPrice(p.price)}</TableCell>
-                      <TableCell className="text-right">{p.stock}</TableCell>
+                      <TableCell className="text-right">{stock?.get(p.id) ?? '–'}</TableCell>
                       <TableCell className="text-right">
                         {p.status === 'Draft' && (
                           <Button size="sm" onClick={() => changeStatus.mutate({ product: p, action: 'publish' })}>

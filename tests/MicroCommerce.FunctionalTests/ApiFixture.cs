@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
+using MicroCommerce.ApiService.Features.Buying.Catalog;
 using MicroCommerce.ApiService.Features.Buying.Payments;
 using MicroCommerce.ApiService.Infrastructure.Data;
 using MicroCommerce.ApiService.Infrastructure.Messaging;
@@ -32,6 +33,9 @@ public class ApiFixture : AppFixture<Program>
     // Static, like the rest below: FastEndpoints makes a fixture instance per test class but caches one app.
     /// <summary>What the Dapr sidecar proves itself with; random per test run.</summary>
     public static string DaprToken { get; } = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+
+    /// <summary>Stands in for the Catalog service.</summary>
+    public static FakeCatalog Catalog { get; } = new();
 
     private static readonly FakePayment SharedPayment = new();
 
@@ -84,6 +88,7 @@ public class ApiFixture : AppFixture<Program>
         s.AddSingleton<ILoggerProvider>(SharedLogs);
         s.ConfigureOpenTelemetryTracerProvider(t => t.AddProcessor(SharedSpans));
         s.ConfigureOpenTelemetryMeterProvider(m => m.AddReader(new BaseExportingMetricReader(SharedCounters)));
+        s.AddSingleton<ICatalogClient>(Catalog);
         s.AddSingleton<IPaymentClient>(SharedPayment);
 
         s.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, o =>

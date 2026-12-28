@@ -60,7 +60,7 @@ public class BuyerBrowsingTests(ShopFixture fixture) : BrowserTest(fixture)
         var cover = Page.GetByRole(AriaRole.Img, new() { Name = product.Name });
         await Expect(cover).ToBeVisibleAsync();
         await ExpectLoadedAsync(cover);
-        await Expect(Page.GetByLabel("No image")).ToHaveCountAsync(0);
+        await Expect(Page.GetByRole(AriaRole.Article).GetByLabel("No image")).ToHaveCountAsync(0);
 
         await Expect(Page.GetByText("150,000 · 2 available")).ToBeVisibleAsync();
 
@@ -188,13 +188,30 @@ public class BuyerBrowsingTests(ShopFixture fixture) : BrowserTest(fixture)
     }
 
     [Fact]
+    public async Task A_visitor_goes_from_one_product_to_another_like_it()
+    {
+        var category = await Fixture.CreateCategoryAsync("Teapots", Ct);
+        var teapot = await PublishedProductAsync(TestRun.Unique("Teapot"), category.Id);
+        var other = await PublishedProductAsync(TestRun.Unique("Teapot"), category.Id);
+        await VisitAsync($"/products/{teapot.Id}");
+
+        var recommended = Page.GetByRole(AriaRole.Region, new() { Name = "You may also like" });
+        await Expect(recommended.GetByRole(AriaRole.Link, new() { Name = teapot.Name })).ToHaveCountAsync(0);
+        await recommended.GetByRole(AriaRole.Link, new() { Name = other.Name }).ClickAsync();
+
+        await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = other.Name })).ToBeVisibleAsync();
+        await Expect(recommended.GetByRole(AriaRole.Link, new() { Name = teapot.Name })).ToBeVisibleAsync();
+    }
+
+    [Fact]
     public async Task A_reloaded_product_page_shows_the_admins_changes()
     {
         var bowl = await Fixture.PublishedProductAsync(TestRun.Unique("Bowl"), Ct, 100_000, 5);
         await VisitAsync($"/products/{bowl.Id}");
         await Expect(Page.GetByText("100,000 · 5 available")).ToBeVisibleAsync();
 
-        await Fixture.EditAsync(bowl, bowl.Name, 90_000, 3, Ct);
+        await Fixture.EditAsync(bowl, bowl.Name, 90_000, Ct);
+        await Fixture.SetStockAsync(bowl, 3, Ct);
         await Page.ReloadAsync();
 
         await Expect(Page.GetByText("90,000 · 3 available")).ToBeVisibleAsync();

@@ -1,4 +1,3 @@
-using MicroCommerce.Domain.Catalog;
 using MicroCommerce.Domain.SharedKernel;
 
 namespace MicroCommerce.Domain.Buying;

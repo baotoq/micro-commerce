@@ -1,6 +1,6 @@
 using System.Reflection;
 using MicroCommerce.ApiService.Features.Buying.Data;
-using MicroCommerce.ApiService.Features.Catalog.Data;
+using MicroCommerce.ApiService.Features.Inventory.Data;
 
 namespace MicroCommerce.UnitTests.Architecture;
 
@@ -10,16 +10,16 @@ namespace MicroCommerce.UnitTests.Architecture;
 /// </summary>
 public class AreaBoundaryTests
 {
-    private static readonly Assembly Api = typeof(CatalogDbContext).Assembly;
+    private static readonly Assembly Api = typeof(InventoryDbContext).Assembly;
 
     [Fact]
-    public void Accounts_never_uses_the_catalog_context() =>
-        Offenders("MicroCommerce.ApiService.Features.Accounts", typeof(CatalogDbContext)).ShouldBeEmpty();
+    public void Accounts_never_uses_the_inventory_context() =>
+        Offenders("MicroCommerce.ApiService.Features.Accounts", typeof(InventoryDbContext)).ShouldBeEmpty();
 
     [Theory]
-    [InlineData("Catalog", typeof(BuyingDbContext))]
+    [InlineData("Inventory", typeof(BuyingDbContext))]
     [InlineData("Accounts", typeof(BuyingDbContext))]
-    [InlineData("Buying", typeof(CatalogDbContext))]
+    [InlineData("Buying", typeof(InventoryDbContext))]
     public void Buying_shares_no_context_with_another_area(string area, Type context) =>
         Offenders($"MicroCommerce.ApiService.Features.{area}", context).ShouldBeEmpty();
 

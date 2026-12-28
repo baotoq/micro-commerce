@@ -1,5 +1,5 @@
 using MicroCommerce.ApiService.Features.Buying.Data;
-using MicroCommerce.ApiService.Features.Catalog.Data;
+using MicroCommerce.ApiService.Features.Inventory.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
@@ -16,10 +16,9 @@ public sealed class DatabaseMigrationStatus
 }
 
 /// <summary>
-/// Development and the local cluster only: applies every context's migrations, then seeds the starter Category tree, in the
+/// Development and the local cluster only: applies every context's migrations in the
 /// background and keeps retrying while the database is unreachable, so the API stays up and reports unhealthy instead of exiting.
-/// Several copies can run it at once: EF Core locks the migrations, and a copy that loses the race to seed
-/// hits the Category name index, retries and finds the tree there.
+/// Several copies can run it at once: EF Core locks the migrations.
 /// </summary>
 public sealed class DatabaseMigrator(
     IServiceScopeFactory scopes,
@@ -37,11 +36,7 @@ public sealed class DatabaseMigrator(
                 await using var scope = scopes.CreateAsyncScope();
                 var services = scope.ServiceProvider;
                 await services.GetRequiredService<BuyingDbContext>().Database.MigrateAsync(stoppingToken);
-                var catalog = services.GetRequiredService<CatalogDbContext>();
-                await catalog.Database.MigrateAsync(stoppingToken);
-
-                // Seeded before MarkApplied, so nothing that waits for it can race the seed.
-                await CatalogSeeder.SeedAsync(catalog, stoppingToken);
+                await services.GetRequiredService<InventoryDbContext>().Database.MigrateAsync(stoppingToken);
                 status.MarkApplied();
                 logger.LogInformation("Database migrations applied");
                 return;

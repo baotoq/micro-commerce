@@ -1,4 +1,4 @@
-using MicroCommerce.ApiService.Features.Catalog;
+using MicroCommerce.ApiService.Features.Inventory;
 using MicroCommerce.Domain.Buying;
 using MicroCommerce.Domain.SharedKernel;
 using Microsoft.Extensions.Options;

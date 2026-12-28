@@ -1,4 +1,3 @@
-using MicroCommerce.Domain.Catalog;
 using MicroCommerce.Domain.SharedKernel;
 
 namespace MicroCommerce.Domain.Buying;
@@ -128,6 +127,9 @@ public enum OrderStatus
 /// <summary>One Product bought, with the name and price it had when the Order was placed.</summary>
 public sealed class OrderLine
 {
+    /// <summary>The longest name that Catalog lets a Product have (038).</summary>
+    public const int MaxProductNameLength = 200;
+
     private OrderLine()
     {
     }

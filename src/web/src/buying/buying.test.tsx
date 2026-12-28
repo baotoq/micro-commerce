@@ -77,7 +77,7 @@ describe('buying pages', () => {
     serve({
       'GET /api/shop/products/p1': () => ({
         body: {
-          id: 'p1', name: 'Mug', description: null, category: { id: 'c', name: 'Kitchen' }, price: 1, availability: 1, imageIds: [],
+          id: 'p1', name: 'Mug', description: null, category: { id: 'c', name: 'Kitchen' }, price: 1, imageIds: [],
         },
       }),
     })
