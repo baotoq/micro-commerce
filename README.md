@@ -17,6 +17,8 @@ engineering rules are in [the constitution](.specify/memory/constitution.md).
 
 ## Prerequisites
 
+Either open the [dev container](#dev-container), which has everything below, or install it yourself:
+
 | Tool | Version | Check |
 |------|---------|-------|
 | .NET SDK | 11.0.101 (pinned in `global.json`) | `dotnet --version` |
@@ -45,10 +47,26 @@ export DOCKER_HOST="unix://$(podman machine inspect --format '{{.ConnectionInfo.
 export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 ```
 
+### Dev container
+
+[`.devcontainer`](.devcontainer/devcontainer.json) describes a container with every tool above, for Intel and Arm. You only need Docker, and VS Code
+with the [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers) extension:
+
+1. Stop what else uses the ports 5173 and 8080, such as `aspire run` outside the container or the local cluster.
+2. Run **Dev Containers: Reopen in Container** from the command palette. The first time takes a few minutes.
+3. Run `aspire run` in VS Code's terminal, and open the same addresses as [without the container](#run).
+
+- **Memory**: give Docker 10 GB or more (Docker Desktop › Settings › Resources). The running shop takes about 6 GB, and up to 9 GB while Media compiles.
+- **Its own Docker** runs inside, so the shop starts empty there, next to the one you may have outside. The data and the passwords
+  stay when you rebuild the container.
+- **The dashboard** has a certificate that your browser doesn't know, so it warns you once. Keycloak uses plain HTTP in here for that reason.
+- **On a Mac**, **Dev Containers: Clone Repository in Container Volume** is faster than opening a folder of the Mac.
+- After a lockfile or a version changed, run `.devcontainer/install.sh`, or rebuild the container.
+
 ### Claude Code in the cloud
 
-[`.claude/hooks/session-start.sh`](.claude/hooks/session-start.sh) prepares a cloud session: it installs whatever of
-the above the image lacks and the packages of every service, and starts Docker. It takes under a minute the first time and a few seconds after that. On your own machine
+[`.claude/hooks/session-start.sh`](.claude/hooks/session-start.sh) prepares a cloud session: it starts Docker, and runs the
+dev container's [`install.sh`](.devcontainer/install.sh), which installs whatever of the above the image lacks and the packages of every service. It takes under a minute the first time and a few seconds after that. On your own machine
 it does nothing.
 
 - **A session on this repository** runs it by itself, as a SessionStart hook.
@@ -66,7 +84,7 @@ it does nothing.
   echo 'Before the first build or test in micro-commerce, run its .claude/hooks/session-start.sh: it starts Docker.' >~/.claude/CLAUDE.md
   ```
 
-A new tool or service must be added to the script too. It reads the versions from the files that already pin them.
+A new tool or service must be added to `install.sh`. It reads the versions from the files that already pin them.
 
 ## Run
 
@@ -174,8 +192,9 @@ Mailpit catches the emails there too: `kubectl -n infra port-forward service/mai
 ## Layout
 
 ```text
+.devcontainer/                       # a container with every tool; install.sh also prepares cloud sessions
 .githooks/                           # format before a commit, lint before a push
-.github/workflows/                   # ci.yml tests, deliver.yml builds what Argo CD deploys
+.github/workflows/                   # ci.yml tests, devcontainer.yml tries the dev container on Arm, deliver.yml builds what Argo CD deploys
 global.json                          # SDK 11.0.101, Microsoft.Testing.Platform runner
 MicroCommerce.slnx
 Directory.Build.props                # nullable, warnings as errors, Sonar's analyzer
