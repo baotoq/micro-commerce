@@ -17,7 +17,7 @@
   },
   "src/buying/CartPage.tsx": {
     "sonarjs/prefer-read-only-props": {
-      "count": 3
+      "count": 2
     }
   },
   "src/buying/Checkouts.tsx": {

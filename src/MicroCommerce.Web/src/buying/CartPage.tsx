@@ -151,7 +151,7 @@ function QuantityInput({ name, line, disabled, onChange }: { name: string; line:
   )
 }
 
-export function Totals({ items, shipping, total }: { items: number; shipping: number; total: number }) {
+export function Totals({ items, shipping, total }: Readonly<{ items: number; shipping: number; total: number }>) {
   return (
     <dl className="grid grid-cols-[1fr_auto] gap-y-2 text-sm tabular-nums [&_dd]:text-right [&_dt]:text-muted-foreground">
       <dt>Items</dt>
