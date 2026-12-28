@@ -90,8 +90,9 @@ class Indexer:
         while True:
             self._changed.clear()
             try:
-                while await self._index_some():
-                    pass
+                done = BATCH_SIZE
+                while done == BATCH_SIZE:
+                    done = await self._index_some()
             except (EmbeddingsUnavailableError, SQLAlchemyError) as error:
                 if not failing:
                     log.warning("Products can't be found by meaning yet, trying again: %s", error)
