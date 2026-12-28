@@ -56,7 +56,7 @@ with the [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms
 2. Run **Dev Containers: Reopen in Container** from the command palette. The first time takes a few minutes.
 3. Run `aspire run` in VS Code's terminal, and open the same addresses as [without the container](#run).
 
-- **Memory**: give Docker 10 GB or more (Docker Desktop › Settings › Resources). The running shop takes about 7 GB, and more while Media compiles.
+- **Memory**: give Docker 10 GB or more (Docker Desktop › Settings › Resources). The running shop takes about 6 GB, and up to 9 GB while Media compiles.
 - **Its own Docker** runs inside, so the shop starts empty there, next to the one you may have outside. The data and the passwords
   stay when you rebuild the container.
 - **The dashboard** has a certificate that your browser doesn't know, so it warns you once. Keycloak uses plain HTTP in here for that reason.
