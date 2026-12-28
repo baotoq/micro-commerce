@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from catalog.database import SIBLING_NAME, categories, products
 from catalog.domain import Category, CategoryId
-from catalog.problems import conflict, invalid, not_found
+from catalog.problems import Problem, conflict, invalid, not_found
 
 
 async def get(session: AsyncSession, category_id: CategoryId) -> Category:
@@ -80,5 +80,5 @@ async def _save(session: AsyncSession) -> None:
         raise
 
 
-def _has_products() -> Exception:
+def _has_products() -> Problem:
     return conflict("category-has-products", "This Category holds Products.")

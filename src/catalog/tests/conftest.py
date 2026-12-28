@@ -76,7 +76,7 @@ class RunningService:
     def __init__(self, config: Config) -> None:
         self.config = config
         self._server = uvicorn.Server(
-            uvicorn.Config(create_service(config), host="127.0.0.1", port=config.port, log_config=None, lifespan="on")
+            uvicorn.Config(create_service(config), host=config.host, port=config.port, log_config=None, lifespan="on")
         )
         self._thread = threading.Thread(target=self._server.run, daemon=True)
         self._thread.start()
@@ -112,6 +112,7 @@ def identity() -> Iterator[IdentityProvider]:
 def service(database_url: str, identity: IdentityProvider) -> Iterator[RunningService]:
     running = RunningService(
         Config(
+            host="127.0.0.1",
             port=free_port(),
             grpc_port=free_port(),
             database_url=database_url,

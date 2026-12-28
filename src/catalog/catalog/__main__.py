@@ -12,6 +12,6 @@ config = read_config(os.environ)
 app = create_service(config)
 stop_telemetry = start_telemetry(app)
 try:
-    uvicorn.run(app, host="0.0.0.0", port=config.port, log_config=None, access_log=False, server_header=False)  # noqa: S104
+    uvicorn.run(app, host=config.host, port=config.port, log_config=None, access_log=False, server_header=False)
 finally:
     stop_telemetry()

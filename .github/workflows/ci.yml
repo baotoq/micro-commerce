@@ -171,17 +171,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: pipx install uv==0.11.32 # as in README.md
+      - run: pipx install --pip-args=--only-binary=:all: uv==0.11.32 # as in README.md
       # Also downloads the Python that .python-version names.
-      - run: uv sync --locked
+      - run: uv sync --locked --no-build
       - name: The code generated from the protobuf file is up to date
         run: |
           ./generate.sh
           [ -z "$(git status --porcelain .)" ] || { git diff; exit 1; }
-      - run: uv run ruff format --check
-      - run: uv run ruff check
-      - run: uv run mypy
-      - run: uv run pytest
+      - run: uv run --locked --no-build ruff format --check
+      - run: uv run --locked --no-build ruff check
+      - run: uv run --locked --no-build mypy
+      - run: uv run --locked --no-build pytest
 
   test:
     name: ${{ matrix.suite }} tests
@@ -240,13 +240,13 @@ jobs:
           sudo tar -xzf dapr_linux_amd64.tar.gz -C /usr/local/bin dapr
           dapr init --slim --runtime-version "$DAPR_RUNTIME"
       - if: matrix.marketplace
-        run: pipx install uv==0.11.32
+        run: pipx install --pip-args=--only-binary=:all: uv==0.11.32
       # Before the tests, so that a package that can't be downloaded doesn't look like a failed test.
       - if: matrix.marketplace
         run: |
           pnpm --dir src/web install --frozen-lockfile
           pnpm --dir src/payment install --frozen-lockfile
-          uv sync --locked --project src/catalog
+          uv sync --locked --no-build --project src/catalog
           go -C src/notifications build ./...
           (cd src/media && cargo build --locked)
       - run: dotnet build ${{ matrix.project }}

@@ -27,13 +27,15 @@ def create_service(config: Config) -> FastAPI:
             await seed_categories(sessions)
         app.state.sessions = sessions
         app.state.auth = Auth(config.oidc_authority, config.oidc_audience)
-        grpc_server = serve(config.grpc_port, CatalogService(sessions, config.grpc_token))
+        grpc_server = serve(config.host, config.grpc_port, CatalogService(sessions, config.grpc_token))
         await grpc_server.start()
         log.info("Listening on %d, and for gRPC on %d", config.port, config.grpc_port)
-        yield
-        # Finishes what is under way.
-        await grpc_server.stop(grace=5)
-        await engine.dispose()
+        try:
+            yield
+        finally:
+            # Finishes what is under way.
+            await grpc_server.stop(grace=5)
+            await engine.dispose()
 
     # The interactive pages load scripts from elsewhere, so only the document itself is served.
     app = FastAPI(title="Catalog", lifespan=lifespan, docs_url=None, redoc_url=None)

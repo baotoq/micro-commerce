@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 
 @dataclass(frozen=True)
 class Config:
+    host: str
+    """The address to listen on."""
     port: int
     """Where the web app's requests arrive."""
     grpc_port: int
@@ -24,6 +26,8 @@ def read_config(env: Mapping[str, str]) -> Config:
         raise ValueError(f"{name} is not set")
 
     return Config(
+        # Only this machine, unless a container says that others may reach it.
+        host=env.get("HOST", "127.0.0.1"),
         port=int(text("PORT")),
         grpc_port=int(text("GRPC_PORT")),
         database_url=text("DATABASE_URL"),

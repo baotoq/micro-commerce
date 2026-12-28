@@ -63,8 +63,10 @@ def test_wrong_details_are_refused_by_field_and_change_nothing(wrong: ProductDet
 
 
 def test_every_wrong_field_is_named_at_once() -> None:
+    wrong = details(name="", description="x" * 5001, price=-1)
+
     with pytest.raises(InvalidError) as error:
-        Product(details(name="", description="x" * 5001, price=-1), NOW)
+        Product(wrong, NOW)
 
     assert set(error.value.errors) == {"name", "description", "price"}
 

@@ -48,8 +48,8 @@ class CatalogService(catalog_pb2_grpc.CatalogServiceServicer):
         )
 
 
-def serve(port: int, service: CatalogService) -> grpc.aio.Server:
+def serve(host: str, port: int, service: CatalogService) -> grpc.aio.Server:
     server = grpc.aio.server()
     catalog_pb2_grpc.add_CatalogServiceServicer_to_server(service, server)  # type: ignore[no-untyped-call]
-    server.add_insecure_port(f"0.0.0.0:{port}")
+    server.add_insecure_port(f"{host}:{port}")
     return server
