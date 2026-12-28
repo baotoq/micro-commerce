@@ -33,8 +33,6 @@ linters:
       - path: cmd/server/main\.go
         linters: [contextcheck]
       # What was there when the linter came in. Fix the finding and delete its rule; don't add any.
-      - path: internal/server/background\.go
-        linters: [containedctx]
       - path: internal/service/notification\.go
         linters: [gosec]
         text: G115

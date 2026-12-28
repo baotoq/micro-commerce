@@ -10,6 +10,7 @@ import (
 	"google.golang.org/protobuf/types/known/emptypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/baotoq/micro-commerce/chassis/signin"
 	v1 "github.com/baotoq/micro-commerce/notifications/api/notifications/v1"
 	"github.com/baotoq/micro-commerce/notifications/internal/biz"
 )
@@ -20,22 +21,6 @@ const (
 	keepAlive       = 20 * time.Second
 	writeTimeout    = 10 * time.Second
 )
-
-// Identity is who a request comes from, by its validated access token.
-type Identity struct {
-	Account uuid.UUID
-	Expires time.Time
-}
-
-type identityKey struct{}
-
-// WithIdentity says who the request comes from. Only the sign-in middleware calls it.
-func WithIdentity(ctx context.Context, who Identity) context.Context {
-	return context.WithValue(ctx, identityKey{}, who)
-}
-
-// identity panics when no sign-in middleware ran, rather than serve someone without an Account.
-func identity(ctx context.Context) Identity { return ctx.Value(identityKey{}).(Identity) }
 
 type connectionKey struct{}
 
@@ -74,7 +59,7 @@ func (s *NotificationService) ListNotifications(ctx context.Context, req *v1.Lis
 	}
 	size = min(size, maxPageSize)
 
-	result, err := s.uc.List(ctx, identity(ctx).Account, int(page), int(size))
+	result, err := s.uc.List(ctx, signin.Of(ctx).Account, int(page), int(size))
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +75,7 @@ func (s *NotificationService) ListNotifications(ctx context.Context, req *v1.Lis
 }
 
 func (s *NotificationService) WatchNotifications(_ *v1.WatchNotificationsRequest, stream v1.NotificationService_WatchNotificationsServer) error {
-	who := identity(stream.Context())
+	who := signin.Of(stream.Context())
 	changes, unsubscribe := s.hub.Subscribe(who.Account)
 	defer unsubscribe()
 	expired := time.NewTimer(time.Until(who.Expires))
@@ -124,7 +109,7 @@ func (s *NotificationService) WatchNotifications(_ *v1.WatchNotificationsRequest
 }
 
 func (s *NotificationService) MarkAllRead(ctx context.Context, _ *v1.MarkAllReadRequest) (*emptypb.Empty, error) {
-	return &emptypb.Empty{}, s.uc.MarkAllRead(ctx, identity(ctx).Account)
+	return &emptypb.Empty{}, s.uc.MarkAllRead(ctx, signin.Of(ctx).Account)
 }
 
 func (s *NotificationService) MarkRead(ctx context.Context, req *v1.MarkReadRequest) (*emptypb.Empty, error) {
@@ -132,11 +117,11 @@ func (s *NotificationService) MarkRead(ctx context.Context, req *v1.MarkReadRequ
 	if err != nil {
 		return nil, biz.ErrNotFound
 	}
-	return &emptypb.Empty{}, s.uc.MarkRead(ctx, identity(ctx).Account, id)
+	return &emptypb.Empty{}, s.uc.MarkRead(ctx, signin.Of(ctx).Account, id)
 }
 
 func (s *NotificationService) ListEmailPreferences(ctx context.Context, _ *v1.ListEmailPreferencesRequest) (*v1.EmailPreferences, error) {
-	preferences, err := s.uc.Preferences(ctx, identity(ctx).Account)
+	preferences, err := s.uc.Preferences(ctx, signin.Of(ctx).Account)
 	if err != nil {
 		return nil, err
 	}
@@ -151,5 +136,5 @@ func (s *NotificationService) SetEmailPreference(ctx context.Context, req *v1.Se
 	if req.Email == nil {
 		return nil, errors.BadRequest("INVALID_EMAIL", "email must be true or false.")
 	}
-	return &emptypb.Empty{}, s.uc.SetPreference(ctx, identity(ctx).Account, biz.Kind(req.Kind), *req.Email)
+	return &emptypb.Empty{}, s.uc.SetPreference(ctx, signin.Of(ctx).Account, biz.Kind(req.Kind), *req.Email)
 }

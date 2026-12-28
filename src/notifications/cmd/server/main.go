@@ -11,11 +11,12 @@ import (
 	"time"
 
 	"github.com/go-kratos/kratos/v3"
-	"github.com/go-kratos/kratos/v3/config"
-	"github.com/go-kratos/kratos/v3/config/env"
-	"github.com/go-kratos/kratos/v3/config/file"
 	"github.com/go-kratos/kratos/v3/log"
 
+	"github.com/baotoq/micro-commerce/chassis/config"
+	"github.com/baotoq/micro-commerce/chassis/signin"
+	"github.com/baotoq/micro-commerce/chassis/telemetry"
+	"github.com/baotoq/micro-commerce/chassis/workflows"
 	"github.com/baotoq/micro-commerce/notifications/internal/biz"
 	"github.com/baotoq/micro-commerce/notifications/internal/conf"
 	"github.com/baotoq/micro-commerce/notifications/internal/data"
@@ -36,7 +37,7 @@ func main() {
 }
 
 func run(ctx context.Context, path string) error {
-	flush, err := server.StartTelemetry(ctx)
+	flush, err := telemetry.Start(ctx, "notifications")
 	if err != nil {
 		return err
 	}
@@ -49,8 +50,8 @@ func run(ctx context.Context, path string) error {
 	}()
 	log.SetDefault(slog.Default())
 
-	c, err := conf.Load(config.WithSource(env.NewSource(), file.NewSource(path)))
-	if err != nil {
+	c := &conf.Bootstrap{}
+	if err := config.Load(path, c); err != nil {
 		return err
 	}
 	app, cleanup, err := newApp(ctx, c)
@@ -72,7 +73,7 @@ func newApp(ctx context.Context, c *conf.Bootstrap) (*kratos.App, func(), error)
 		store.Close()
 		return nil, nil, err
 	}
-	temporal, err := jobs.NewClient(c.Data.Temporal)
+	temporal, err := workflows.NewClient(c.Data.Temporal.Address, c.Data.Temporal.Namespace)
 	if err != nil {
 		store.Close()
 		return nil, nil, err
@@ -86,7 +87,7 @@ func newApp(ctx context.Context, c *conf.Bootstrap) (*kratos.App, func(), error)
 	notifications := biz.NewNotificationUsecase(store, jobs.NewEmails(temporal), time.Now)
 	emails := biz.NewEmailUsecase(store, data.NewKeycloak(c.Data.Keycloak), mailer, c.Data.WebUrl, time.Now)
 	background := server.NewBackground(store, hub, temporal, emails)
-	http, err := server.NewHTTPServer(c.Server, server.NewOIDC(c.Server.Auth), background,
+	http, err := server.NewHTTPServer(c.Server, signin.NewOIDC(c.Server.Auth.Authority, c.Server.Auth.Audience), background,
 		service.NewNotificationService(notifications, hub), service.NewEventService(notifications))
 	if err != nil {
 		cleanup()

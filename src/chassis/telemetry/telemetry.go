@@ -1,4 +1,5 @@
-package server
+// Package telemetry sends what a service does to the collector.
+package telemetry
 
 import (
 	"context"
@@ -18,9 +19,9 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace"
 )
 
-// StartTelemetry sends traces, metrics and logs to the collector that the OTEL_* variables name. It returns a
+// Start sends traces, metrics and logs to the collector that the OTEL_* variables name. It returns a
 // function that sends what is left. Without a collector, only the console gets logs.
-func StartTelemetry(ctx context.Context) (stop func(context.Context) error, err error) {
+func Start(ctx context.Context, service string) (stop func(context.Context) error, err error) {
 	console := slog.NewJSONHandler(os.Stdout, nil)
 	slog.SetDefault(slog.New(console))
 	otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{}))
@@ -51,7 +52,7 @@ func StartTelemetry(ctx context.Context) (stop func(context.Context) error, err 
 	logging := log.NewLoggerProvider(log.WithProcessor(minsev.NewLogProcessor(log.NewBatchProcessor(logs), minsev.SeverityInfo)), log.WithResource(from))
 	otel.SetTracerProvider(tracing)
 	otel.SetMeterProvider(metering)
-	slog.SetDefault(slog.New(slog.NewMultiHandler(console, otelslog.NewHandler("notifications", otelslog.WithLoggerProvider(logging)))))
+	slog.SetDefault(slog.New(slog.NewMultiHandler(console, otelslog.NewHandler(service, otelslog.WithLoggerProvider(logging)))))
 
 	return func(ctx context.Context) error {
 		return errors.Join(tracing.Shutdown(ctx), metering.Shutdown(ctx), logging.Shutdown(ctx))
