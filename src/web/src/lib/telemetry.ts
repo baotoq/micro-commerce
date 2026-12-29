@@ -35,8 +35,8 @@ const summaries: LogProcessor = {
 
 /**
  * Sends a trace of every API call, joined to the API's own trace, and uncaught errors and Web Vitals as events (035).
- * Only main.tsx loads this, and only where a collector is configured. The web server forwards /otlp to it, so the
- * browser needs no key and no CORS.
+ * Only main.tsx loads this, and only where a collector is configured. The API gateway, or the cluster's web server,
+ * forwards /otlp to it, so the browser needs no key and no CORS.
  */
 export function startTelemetry(collector = `${window.location.origin}/otlp`) {
   const { origin } = window.location

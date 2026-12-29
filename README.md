@@ -99,7 +99,7 @@ which takes a few minutes; until then only the images are missing. In Developmen
 Then:
 
 - **Dashboard**: the URL that `aspire run` prints. Every resource should become Running or Healthy.
-  **Traces** follow a click from the browser (`web-browser`) through the services, their database calls and
+  **Traces** follow a click from the browser (`web-browser`) through the API gateway (`gateway`) and the services, their database calls and
   the Temporal workflows. Placing an Order and paying for it are two traces: the span `RunWorkflow:SeeThrough` links them, and
   appears once the workflow has ended. **Metrics** has the shop's own figures under `checkout` › `MicroCommerce.Checkout`,
   such as Orders by status, and under `payment` › `MicroCommerce.Payment`, such as failed Payment Attempts.

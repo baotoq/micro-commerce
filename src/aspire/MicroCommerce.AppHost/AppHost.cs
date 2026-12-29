@@ -105,7 +105,7 @@ var web = builder.AddViteApp("web", "../../web")
 
 if (!publishing)
 {
-    // The browser's telemetry goes through Vite's proxy to the dashboard (035). Browsers can't speak gRPC. Test
+    // The browser's telemetry goes through the API gateway to the dashboard (035). This tells Vite that there is one. Test
     // runs have no dashboard, and so no browser telemetry.
     web.WithOtlpExporterIfEndpointAvailable(OtlpProtocol.HttpProtobuf);
 }

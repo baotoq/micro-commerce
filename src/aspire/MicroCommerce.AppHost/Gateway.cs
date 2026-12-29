@@ -16,6 +16,12 @@ internal static class Gateway
         .WithArgs("/etc/envoy/start.sh")
         .WithHttpEndpoint(port, targetPort: 8080, name: "http", isProxied: !pinned)
         .WithUrlForEndpoint("http", url => url.DisplayText = "Shop")
+        .WithOtlpExporterIfEndpointAvailable(OtlpProtocol.HttpProtobuf)
+        .WithCertificateTrustConfiguration(context =>
+        {
+            context.EnvironmentVariables["TRUSTED_CERTIFICATES"] = context.CertificateBundlePath;
+            return Task.CompletedTask;
+        })
         .WithHttpHealthCheck("/health");
 
     /// <summary>

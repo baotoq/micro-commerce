@@ -29,6 +29,28 @@ static_resources:
                       log_format:
                         text_format_source:
                           inline_string: "%REQ(:METHOD)% %PATH(NQ)% -> %UPSTREAM_CLUSTER% %RESPONSE_CODE% in %DURATION% ms (%RESPONSE_CODE_DETAILS%)\n"
+                # Tells the dashboard about each request to a service. The browser starts a trace and sends its ID along (traceparent).
+                # Envoy adds what it did itself, and passes the ID on to the service.
+                tracing:
+                  overall_sampling: { value: ${TRACED_PERCENT} } # 0 in test runs, which have no dashboard
+                  spawn_upstream_span: true # Two spans: the time in the gateway, and within it the time that the service took.
+                  operation: "%REQ(:METHOD)% %UPSTREAM_CLUSTER%"
+                  upstream_operation: "%UPSTREAM_CLUSTER%"
+                  custom_tags:
+                    # In place of Envoy's own http.url, which has the query, and so what people search for.
+                    - { tag: http.url, value: "%REQ(:SCHEME)%://%REQ(:AUTHORITY)%%PATH(NQ)%" }
+                  provider:
+                    name: envoy.tracers.opentelemetry
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.config.trace.v3.OpenTelemetryConfig
+                      service_name: "${OTEL_SERVICE_NAME}"
+                      http_service:
+                        http_uri: { uri: "${OTLP_SCHEME}://${OTLP_HOST}/v1/traces", cluster: "dashboard-${OTLP_SCHEME}", timeout: 5s }
+                        request_headers_to_add: [{ header: { key: x-otlp-api-key, value: "${OTLP_KEY}" } }]
+                      resource_detectors:
+                        - name: envoy.tracers.opentelemetry.resource_detectors.environment # OTEL_RESOURCE_ATTRIBUTES
+                          typed_config:
+                            "@type": type.googleapis.com/envoy.extensions.tracers.opentelemetry.resource_detectors.v3.EnvironmentResourceDetectorConfig
                 # Who gets which request. The first route that matches wins.
                 route_config:
                   virtual_hosts:
@@ -38,34 +60,13 @@ static_resources:
                         # Envoy answers this one itself, so it tells how the gateway is, not the services.
                         - match: { path: /health }
                           direct_response: { status: 200 }
+                          tracing: { overall_sampling: { numerator: 0 } }
                         # These services have paths with nothing in common, so the browser puts the service's name in front.
                         # prefix_rewrite takes it out: /api/catalog/shop/products arrives at Catalog as /api/shop/products.
-                        # Only a search has the parameter "query". It is counted (rate_limits) by the address that it comes from, because one can
-                        # search without signing in. How many are allowed is below, at local_ratelimit.
-                        - match:
-                            path: /api/catalog/shop/products
-                            # Or a name with an escaped letter, because %71uery is "query" too.
-                            headers: [{ name: ":path", string_match: { safe_regex: { regex: '.*[?&](query|[^=&]*%[^=&]*)=.*' } } }]
-                          route:
-                            cluster: catalog
-                            prefix_rewrite: /api/shop/products
-                            rate_limits: [{ actions: [{ generic_key: { descriptor_key: limit, descriptor_value: search } }, { remote_address: {} }] }]
                         - match: { path_separated_prefix: /api/catalog }
                           route: { cluster: catalog, prefix_rewrite: /api }
                         - match: { path_separated_prefix: /api/inventory }
                           route: { cluster: inventory, prefix_rewrite: /api }
-                        # Placing an Order, counted by Account: "sub" is its ID in the token that jwt_authn checked. Without a token nothing is
-                        # counted, and Checkout refuses.
-                        - match: { path: /api/checkout/orders, headers: [{ name: ":method", string_match: { exact: POST } }] }
-                          route:
-                            cluster: checkout
-                            prefix_rewrite: /api/orders
-                            rate_limits:
-                              - actions:
-                                  - generic_key: { descriptor_key: limit, descriptor_value: place-order }
-                                  - metadata:
-                                      descriptor_key: account
-                                      metadata_key: { key: envoy.filters.http.jwt_authn, path: [{ key: token }, { key: sub }] }
                         - match: { path_separated_prefix: /api/checkout }
                           route: { cluster: checkout, prefix_rewrite: /api }
                         - match: { path_separated_prefix: /api/payment }
@@ -78,15 +79,22 @@ static_resources:
                         # This answer never ends: it tells the bell what is new. Envoy would cut it off after 15 seconds.
                         - match: { path: /api/notifications/live }
                           route: { cluster: notifications, timeout: 0s }
+                          tracing: { overall_sampling: { numerator: 0 } }
                         - match: { path_separated_prefix: /api/notifications }
                           route: { cluster: notifications }
                         # No service answers it. Without this line, the web app would, with its page.
                         - match: { path_separated_prefix: /api }
                           direct_response: { status: 404 }
+                        # What the browser itself measured goes to the dashboard. The gateway adds the dashboard's key, so no page ever has it.
+                        - match: { prefix: /otlp/, headers: [{ name: ":method", string_match: { exact: POST } }] }
+                          route: { cluster: "dashboard-${OTLP_SCHEME}", prefix_rewrite: /, auto_host_rewrite: true }
+                          request_headers_to_add: [{ header: { key: x-otlp-api-key, value: "${OTLP_KEY}" }, append_action: OVERWRITE_IF_EXISTS_OR_ADD }]
+                          tracing: { overall_sampling: { numerator: 0 } }
                         # Everything else is the web app. Its development server compiles on demand, which can take a while, and
                         # tells an open page about changed code through a WebSocket.
                         - match: { prefix: / }
                           route: { cluster: web, timeout: 0s, upgrade_configs: [{ upgrade_type: websocket }] }
+                          tracing: { overall_sampling: { numerator: 0 } }
                 # What Envoy answers itself when it refuses a request: the same as a service would, so the web app can show it.
                 local_reply_config:
                   mappers:
@@ -142,16 +150,41 @@ static_resources:
                         # Either no token at all, or a good one.
                         - match: { path_separated_prefix: /api }
                           requires: { requires_any: { requirements: [{ provider_name: keycloak }, { allow_missing: {} }] } }
-                  # Counts the requests of the routes that have rate_limits. Everyone has a bucket of tokens (not access tokens):
-                  # each request takes one out, and it fills up again little by little. When it is empty, the answer is 429.
+                  # Lets nobody ask too often for what is expensive. Everyone has a bucket of tokens (not access tokens): each request
+                  # takes one out, and it fills up again little by little. When it is empty, the answer is 429.
                   - name: envoy.filters.http.local_ratelimit
                     typed_config:
                       "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
                       stat_prefix: gateway
                       filter_enabled: { default_value: { numerator: 100 } }
                       filter_enforced: { default_value: { numerator: 100 } }
+                      # Which requests are counted, and as whose. All others pass.
+                      rate_limits:
+                        # Searching, by the address that it comes from, because one can search without signing in. Only a search has the
+                        # parameter "query", or one with an escaped letter, because %71uery is the same.
+                        - actions:
+                            - header_value_match:
+                                descriptor_key: limit
+                                descriptor_value: search
+                                headers:
+                                  - name: ":path"
+                                    string_match:
+                                      safe_regex: { regex: '/api/catalog/shop/products\?(.*&)?(query|[^=&]*%[^=&]*)=.*' }
+                            - remote_address: {}
+                        # Placing an Order, by Account: "sub" is its ID in the token that jwt_authn checked. Without a token nothing is
+                        # counted, and Checkout refuses.
+                        - actions:
+                            - header_value_match:
+                                descriptor_key: limit
+                                descriptor_value: place-order
+                                headers:
+                                  - { name: ":method", string_match: { exact: POST } }
+                                  - { name: ":path", string_match: { safe_regex: { regex: '/api/checkout/orders(\?.*)?' } } }
+                            - metadata:
+                                descriptor_key: account
+                                metadata_key: { key: envoy.filters.http.jwt_authn, path: [{ key: token }, { key: sub }] }
+                      # How many are allowed. An entry without a value has a bucket for each value: one per address, one per Account.
                       descriptors:
-                        # An entry without a value has a bucket for each value: one per address, one per Account.
                         - entries: [{ key: limit, value: search }, { key: remote_address }]
                           token_bucket: { max_tokens: 60, tokens_per_fill: 60, fill_interval: 60s }
                         - entries: [{ key: limit, value: place-order }, { key: account }]
@@ -209,3 +242,21 @@ static_resources:
       load_assignment:
         cluster_name: web
         endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${WEB_HOST}", port_value: ${WEB_PORT} } } } }] }]
+    # Aspire's dashboard, which speaks HTTPS or HTTP depending on how the AppHost was started. Only one of the two is used.
+    - name: dashboard-http
+      type: STRICT_DNS
+      load_assignment:
+        cluster_name: dashboard-http
+        endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${OTLP_HOST}", port_value: ${OTLP_PORT} } } } }] }]
+    - name: dashboard-https
+      type: STRICT_DNS
+      load_assignment:
+        cluster_name: dashboard-https
+        endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${OTLP_HOST}", port_value: ${OTLP_PORT} } } } }] }]
+      transport_socket:
+        name: envoy.transport_sockets.tls
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext
+          sni: "${OTLP_HOST}"
+          # The development certificate of this machine, which signed itself. Nobody else's is trusted, so its name isn't checked.
+          common_tls_context: { validation_context: { trusted_ca: { filename: "${TRUSTED_CERTIFICATES}" } } }
