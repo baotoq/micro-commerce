@@ -1,0 +1,270 @@
+# Generated from the protobuf files by cmd/protoc-gen-openapi. DO NOT EDIT.
+
+openapi: 3.0.3
+info:
+    title: Notifications
+    description: |-
+        NotificationService serves the signed-in Account its own Notifications (019). Every call needs an access token, and
+         whose Notifications it is about follows from that token alone.
+    version: 1.0.0
+paths:
+    /api/notifications:
+        get:
+            tags:
+                - NotificationService
+            description: ListNotifications returns a page, newest first, and how many are unread in all.
+            operationId: NotificationService_ListNotifications
+            parameters:
+                - name: page
+                  in: query
+                  description: The first page is 1, which is also the default.
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageSize
+                  in: query
+                  description: 20 by default, at most 100.
+                  schema:
+                    type: integer
+                    format: int32
+            responses:
+                default:
+                    description: 'Refused, or something went wrong: 401 without a valid access token, 400 for an invalid request, 404 for what the Account doesn''t have.'
+                    content:
+                        application/problem+json:
+                            schema:
+                                $ref: '#/components/schemas/ProblemDetails'
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotificationPage'
+    /api/notifications/email-preferences:
+        get:
+            tags:
+                - NotificationService
+            description: ListEmailPreferences returns every kind that is emailed, and whether the Account gets it.
+            operationId: NotificationService_ListEmailPreferences
+            responses:
+                default:
+                    description: 'Refused, or something went wrong: 401 without a valid access token, 400 for an invalid request, 404 for what the Account doesn''t have.'
+                    content:
+                        application/problem+json:
+                            schema:
+                                $ref: '#/components/schemas/ProblemDetails'
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/EmailPreferences'
+    /api/notifications/email-preferences/{kind}:
+        put:
+            tags:
+                - NotificationService
+            description: SetEmailPreference turns the emails of one kind on or off.
+            operationId: NotificationService_SetEmailPreference
+            parameters:
+                - name: kind
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SetEmailPreferenceRequest'
+                required: true
+            responses:
+                default:
+                    description: 'Refused, or something went wrong: 401 without a valid access token, 400 for an invalid request, 404 for what the Account doesn''t have.'
+                    content:
+                        application/problem+json:
+                            schema:
+                                $ref: '#/components/schemas/ProblemDetails'
+                "200":
+                    description: OK
+                    content: {}
+    /api/notifications/live:
+        get:
+            tags:
+                - NotificationService
+            description: |-
+                WatchNotifications says when to read the list again, over server-sent events. It carries no content, so it can't
+                 differ from the list. It ends with the access token; the web app then opens a new one.
+            operationId: NotificationService_WatchNotifications
+            responses:
+                default:
+                    description: 'Refused, or something went wrong: 401 without a valid access token, 400 for an invalid request, 404 for what the Account doesn''t have.'
+                    content:
+                        application/problem+json:
+                            schema:
+                                $ref: '#/components/schemas/ProblemDetails'
+                "200":
+                    description: OK
+                    content:
+                        text/event-stream:
+                            schema:
+                                $ref: '#/components/schemas/NotificationsEvent'
+    /api/notifications/read:
+        post:
+            tags:
+                - NotificationService
+            description: MarkAllRead marks everything the Account has as read.
+            operationId: NotificationService_MarkAllRead
+            responses:
+                default:
+                    description: 'Refused, or something went wrong: 401 without a valid access token, 400 for an invalid request, 404 for what the Account doesn''t have.'
+                    content:
+                        application/problem+json:
+                            schema:
+                                $ref: '#/components/schemas/ProblemDetails'
+                "200":
+                    description: OK
+                    content: {}
+    /api/notifications/{id}/read:
+        post:
+            tags:
+                - NotificationService
+            description: MarkRead marks one Notification as read. Repeating it changes nothing.
+            operationId: NotificationService_MarkRead
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                default:
+                    description: 'Refused, or something went wrong: 401 without a valid access token, 400 for an invalid request, 404 for what the Account doesn''t have.'
+                    content:
+                        application/problem+json:
+                            schema:
+                                $ref: '#/components/schemas/ProblemDetails'
+                "200":
+                    description: OK
+                    content: {}
+components:
+    schemas:
+        EmailPreference:
+            required:
+                - kind
+                - label
+                - email
+                - optional
+            type: object
+            properties:
+                kind:
+                    type: string
+                label:
+                    type: string
+                email:
+                    type: boolean
+                optional:
+                    type: boolean
+                    description: Whether the Account can turn it off.
+        EmailPreferences:
+            required:
+                - preferences
+            type: object
+            properties:
+                preferences:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/EmailPreference'
+        Notification:
+            required:
+                - id
+                - kind
+                - title
+                - text
+                - link
+                - createdAt
+                - readAt
+            type: object
+            properties:
+                id:
+                    type: string
+                kind:
+                    type: string
+                title:
+                    type: string
+                text:
+                    type: string
+                link:
+                    type: string
+                    description: The page of the web app it leads to.
+                createdAt:
+                    type: string
+                    format: date-time
+                readAt:
+                    nullable: true
+                    type: string
+                    description: Unset while it is unread.
+                    format: date-time
+        NotificationPage:
+            required:
+                - items
+                - page
+                - pageSize
+                - totalCount
+                - unreadCount
+            type: object
+            properties:
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Notification'
+                page:
+                    type: integer
+                    format: int32
+                pageSize:
+                    type: integer
+                    format: int32
+                totalCount:
+                    type: integer
+                    format: int32
+                unreadCount:
+                    type: integer
+                    format: int32
+        NotificationsEvent:
+            required:
+                - changed
+            type: object
+            properties:
+                changed:
+                    type: boolean
+                    description: False only keeps the connection open.
+        SetEmailPreferenceRequest:
+            type: object
+            properties:
+                kind:
+                    type: string
+                email:
+                    type: boolean
+        ProblemDetails:
+            required:
+                - status
+                - title
+            type: object
+            properties:
+                status:
+                    type: integer
+                title:
+                    type: string
+                    description: What to tell the reader.
+                type:
+                    type: string
+                    description: Tells problems apart. It is left out when the status says enough.
+            description: What went wrong (RFC 9457).
+    securitySchemes:
+        bearer:
+            type: http
+            scheme: bearer
+            bearerFormat: JWT
+security:
+    - bearer: []
+tags:
+    - name: NotificationService

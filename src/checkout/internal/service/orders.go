@@ -56,6 +56,12 @@ func show(o biz.Order) order {
 	}
 }
 
+// placing is what a Buyer sends to place an Order.
+type placing struct {
+	Address       *address `json:"deliveryAddress"`
+	ExpectedTotal int64    `json:"expectedTotal"`
+}
+
 type page struct {
 	Items      []order `json:"items"`
 	Page       int     `json:"page"`
@@ -91,10 +97,7 @@ func handle[T any](operation string, status int, do func(ctx context.Context, r 
 }
 
 func (s *Orders) place(ctx context.Context, r http.Context) (order, error) {
-	var body struct {
-		Address       *address `json:"deliveryAddress"`
-		ExpectedTotal int64    `json:"expectedTotal"`
-	}
+	var body placing
 	if err := json.NewDecoder(r.Request().Body).Decode(&body); err != nil {
 		return order{}, &web.Problem{Status: nethttp.StatusBadRequest, Title: "The request body can't be read."}
 	}

@@ -1,0 +1,236 @@
+openapi: '3.1.2'
+info:
+  title: MicroCommerce.Inventory
+  version: 1.0.0
+paths:
+  /api/admin/stock:
+    get:
+      tags:
+        - Admin
+      summary: 'What is on hand of each Product, and what Orders hold of it'
+      operationId: GetStockEndpoint
+      parameters:
+        - name: productIds
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+              format: uuid
+          example:
+            - 00000000-0000-0000-0000-000000000000
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IReadOnlyListOfStockResponse'
+        '400':
+          description: 'No Product, or too many.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/HttpValidationProblemDetails'
+        '401':
+          description: Not signed in.
+        '403':
+          description: Not an Admin.
+      security:
+        - JWTBearerAuth: [ ]
+  '/api/admin/stock/{productId}':
+    put:
+      tags:
+        - Admin
+      summary: Set how many units of a Product are on hand
+      operationId: SetStockEndpoint
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetStockRequest'
+        required: true
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockResponse'
+        '400':
+          description: stock or version is missing or below 0.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/HttpValidationProblemDetails'
+        '401':
+          description: Not signed in.
+        '403':
+          description: Not an Admin.
+        '409':
+          description: 'stock-version-conflict: the stock changed since it was read, by a sale for example.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+      security:
+        - JWTBearerAuth: [ ]
+  /api/availability:
+    get:
+      tags:
+        - Availability
+      summary: How many units of each Product can still be bought
+      description: Repeat productIds for each Product. One that nobody counted yet has 0.
+      operationId: GetAvailabilityEndpoint
+      parameters:
+        - name: productIds
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+              format: uuid
+          example:
+            - 00000000-0000-0000-0000-000000000000
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IReadOnlyListOfAvailabilityResponse'
+        '400':
+          description: 'No Product, or too many.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/HttpValidationProblemDetails'
+components:
+  schemas:
+    AvailabilityResponse:
+      required:
+        - productId
+        - availability
+      type: object
+      properties:
+        productId:
+          type: string
+          format: uuid
+        availability:
+          type: integer
+          format: int32
+    HttpValidationProblemDetails:
+      type: object
+      properties:
+        type:
+          type:
+            - 'null'
+            - string
+        title:
+          type:
+            - 'null'
+            - string
+        status:
+          type:
+            - 'null'
+            - integer
+          format: int32
+        detail:
+          type:
+            - 'null'
+            - string
+        instance:
+          type:
+            - 'null'
+            - string
+        errors:
+          $ref: '#/components/schemas/IDictionaryOfStringAndStringArray'
+    IDictionaryOfStringAndStringArray:
+      type: object
+      additionalProperties:
+        $ref: '#/components/schemas/StringArray'
+    IReadOnlyListOfAvailabilityResponse:
+      type: array
+      items:
+        $ref: '#/components/schemas/AvailabilityResponse'
+    IReadOnlyListOfStockResponse:
+      type: array
+      items:
+        $ref: '#/components/schemas/StockResponse'
+    ProblemDetails:
+      type: object
+      properties:
+        type:
+          type:
+            - 'null'
+            - string
+        title:
+          type:
+            - 'null'
+            - string
+        status:
+          type:
+            - 'null'
+            - integer
+          format: int32
+        detail:
+          type:
+            - 'null'
+            - string
+        instance:
+          type:
+            - 'null'
+            - string
+    SetStockRequest:
+      required:
+        - stock
+        - version
+      type: object
+      properties:
+        stock:
+          minimum: 0
+          type: integer
+          format: int32
+        version:
+          minimum: 0
+          type: integer
+          format: int32
+    StockResponse:
+      required:
+        - productId
+        - stock
+        - reserved
+        - version
+      type: object
+      properties:
+        productId:
+          type: string
+          format: uuid
+        stock:
+          type: integer
+          format: int32
+        reserved:
+          type: integer
+          format: int32
+        version:
+          type: integer
+          format: int32
+    StringArray:
+      type: array
+      items:
+        type: string
+  securitySchemes:
+    JWTBearerAuth:
+      type: http
+      description: Enter a JWT token to authorize the requests...
+      scheme: Bearer
+      bearerFormat: JWT

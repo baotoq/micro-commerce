@@ -1,0 +1,498 @@
+openapi: 3.1.0
+info:
+  title: Payment
+  version: 1.0.0
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    signature:
+      type: apiKey
+      in: header
+      name: payment-signature
+  schemas:
+    ProblemDetails:
+      type: object
+      required:
+        - title
+        - status
+      properties:
+        type:
+          type: string
+          description: Tells conflicts apart. It is left out when the status says enough.
+        title:
+          type: string
+        status:
+          type: integer
+        errors:
+          type: object
+          description: What is wrong with each field.
+          additionalProperties:
+            type: array
+            items:
+              type: string
+paths:
+  /api/payments/{id}:
+    get:
+      operationId: getPayment
+      summary: The payment of one of the Buyer's own Orders
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          in: path
+          name: id
+          required: true
+      security:
+        - bearer: []
+      responses:
+        "200":
+          description: The payment.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - orderId
+                  - amount
+                  - deadline
+                  - paidAt
+                  - attempts
+                  - refunds
+                properties:
+                  orderId:
+                    type: string
+                    format: uuid
+                  amount:
+                    type: integer
+                    format: int64
+                    description: In whole đồng.
+                  deadline:
+                    type: string
+                    format: date-time
+                  paidAt:
+                    type:
+                      - string
+                      - "null"
+                    format: date-time
+                  attempts:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - id
+                        - status
+                        - startedAt
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        status:
+                          type: string
+                          enum:
+                            - InProgress
+                            - Succeeded
+                            - Failed
+                            - Abandoned
+                        startedAt:
+                          type: string
+                          format: date-time
+                  refunds:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - id
+                        - amount
+                        - cause
+                        - requestedAt
+                        - completedAt
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        amount:
+                          type: integer
+                          format: int64
+                          description: In whole đồng.
+                        cause:
+                          type: string
+                          enum:
+                            - TooLate
+                            - AlreadyPaid
+                            - WrongAmount
+                            - OrderCancelled
+                        requestedAt:
+                          type: string
+                          format: date-time
+                        completedAt:
+                          type:
+                            - string
+                            - "null"
+                          format: date-time
+        "400":
+          description: The ID isn't valid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "401":
+          description: Not signed in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: The Buyer has no such payment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "503":
+          description: "sign-in-unavailable: the token can't be checked now."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        default:
+          description: Something went wrong.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /api/payments/{id}/attempts:
+    post:
+      operationId: startPaymentAttempt
+      summary: Start a Payment Attempt, and learn where the provider's page is
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          in: path
+          name: id
+          required: true
+      security:
+        - bearer: []
+      responses:
+        "201":
+          description: Started.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - attemptId
+                  - redirectUrl
+                properties:
+                  attemptId:
+                    type: string
+                    format: uuid
+                  redirectUrl:
+                    type: string
+        "400":
+          description: The ID isn't valid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "401":
+          description: Not signed in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: The Buyer has no such payment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "409":
+          description: payment-paid or payment-closed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "503":
+          description: payment-unavailable or sign-in-unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        default:
+          description: Something went wrong.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /api/payments/confirmations:
+    post:
+      operationId: confirmPayment
+      summary: What the payment provider says about an attempt
+      description: 'The body is JSON sent as text/plain: {"attemptId", "result": "Approved" or "Declined", "amount"}. The payment-signature header holds the HMAC-SHA256 of these exact characters, in hex.'
+      security:
+        - signature: []
+      responses:
+        "204":
+          description: Recorded, now or before.
+        "400":
+          description: The body isn't a confirmation.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "401":
+          description: The signature isn't the provider's.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: No such attempt.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        default:
+          description: Something went wrong.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /api/refunds:
+    get:
+      operationId: listRefunds
+      summary: Every Refund, newest first, for Admins
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            default: 1
+          in: query
+          name: page
+          required: false
+        - schema:
+            type: integer
+            minimum: 1
+            default: 20
+          in: query
+          name: pageSize
+          required: false
+          description: "At most 100: a larger page is cut."
+      security:
+        - bearer: []
+      responses:
+        "200":
+          description: A page of Refunds.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                  - page
+                  - pageSize
+                  - totalCount
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - id
+                        - amount
+                        - cause
+                        - requestedAt
+                        - completedAt
+                        - orderId
+                        - attemptId
+                        - orderTotal
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        amount:
+                          type: integer
+                          format: int64
+                          description: In whole đồng.
+                        cause:
+                          type: string
+                          enum:
+                            - TooLate
+                            - AlreadyPaid
+                            - WrongAmount
+                            - OrderCancelled
+                        requestedAt:
+                          type: string
+                          format: date-time
+                        completedAt:
+                          type:
+                            - string
+                            - "null"
+                          format: date-time
+                        orderId:
+                          type: string
+                          format: uuid
+                        attemptId:
+                          type: string
+                          format: uuid
+                        orderTotal:
+                          type: integer
+                          format: int64
+                          description: In whole đồng.
+                  page:
+                    type: integer
+                  pageSize:
+                    type: integer
+                  totalCount:
+                    type: integer
+        "400":
+          description: page or pageSize is invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "401":
+          description: Not signed in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "403":
+          description: Not an Admin.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "503":
+          description: "sign-in-unavailable: the token can't be checked now."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        default:
+          description: Something went wrong.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /api/simulated-provider/payments/{id}:
+    get:
+      operationId: getSimulatedPayment
+      summary: What the simulated provider's page shows
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          in: path
+          name: id
+          required: true
+      responses:
+        "200":
+          description: The payment at the provider.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - attemptId
+                  - amount
+                  - returnPath
+                  - status
+                properties:
+                  attemptId:
+                    type: string
+                    format: uuid
+                  amount:
+                    type: integer
+                    format: int64
+                    description: In whole đồng.
+                  returnPath:
+                    type: string
+                  status:
+                    type: string
+                    enum:
+                      - Open
+                      - Approved
+                      - Declined
+                      - Closed
+        "400":
+          description: The ID isn't valid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: No such payment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        default:
+          description: Something went wrong.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /api/simulated-provider/payments/{id}/decision:
+    post:
+      operationId: decideSimulatedPayment
+      summary: Approve or decline a simulated payment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - approve
+              properties:
+                approve:
+                  type: boolean
+                delaySeconds:
+                  type: integer
+                  minimum: 0
+                  maximum: 3600
+                  default: 0
+                times:
+                  type: integer
+                  minimum: 1
+                  maximum: 10
+                  default: 1
+                  description: How often the confirmation is sent.
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          in: path
+          name: id
+          required: true
+      responses:
+        "204":
+          description: Decided.
+        "400":
+          description: The ID or the decision is invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: No such payment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "409":
+          description: simulated-payment-decided
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        default:
+          description: Something went wrong.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"

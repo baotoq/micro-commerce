@@ -200,7 +200,7 @@ MicroCommerce.slnx
 Directory.Build.props                # nullable, warnings as errors, Sonar's analyzer
 Directory.Packages.props             # every package version, pinned centrally
 
-src/
+src/                                     # each service also has an openapi.yaml, generated from its code
 ├── aspire/                              # starts everything locally; belongs to no service
 │   ├── MicroCommerce.AppHost/           # postgres, redis, temporal, keycloak, azurite, embeddings, dapr pubsub, checkout, notifications and payment + sidecars, cart, inventory, catalog, media, mailpit, web
 │   ├── MicroCommerce.ServiceDefaults/   # what every C# service needs: sign-in, HTTP, gRPC between services, telemetry, health, migrations
@@ -257,10 +257,28 @@ dotnet ef migrations add <Name> --project src/inventory/MicroCommerce.Inventory 
 The other services apply their own at startup: Catalog from `src/catalog/catalog/migrations/versions`, Payment from `src/payment/migrations`,
 Checkout from `src/checkout/internal/data/migrations`, and the notification service from `src/notifications/internal/data/migrations`.
 
+## OpenAPI files
+
+Each service describes the HTTP API that the web app calls in an `openapi.yaml` in its folder, such as `src/cart/openapi.yaml`.
+The files are generated from the code, so don't edit them. After changing an endpoint, write its service's file again and commit it:
+
+| Service | Command |
+|---------|---------|
+| Cart | `UPDATE_OPENAPI=1 dotnet test --project src/cart/MicroCommerce.Cart.Tests -- --filter-class '*OpenApiTests'` |
+| Inventory | `UPDATE_OPENAPI=1 dotnet test --project src/inventory/MicroCommerce.Inventory.Tests -- --filter-class '*OpenApiTests'` |
+| Catalog | `src/catalog/generate.sh` |
+| Checkout | `go -C src/checkout generate ./...` |
+| Notifications | `go -C src/notifications generate ./...` |
+| Payment | `pnpm --dir src/payment generate` |
+| Media | `(cd src/media && UPDATE_OPENAPI=1 cargo test --test openapi)` |
+
+CI fails when a file no longer matches its service. Cart, Inventory and Media need a refusal's status and description next to the
+endpoint, Checkout in `internal/service/openapi_test.go`, and Payment in `src/schemas.ts`.
+
 ## Notification service API
 
 It is defined in `api/notifications/v1/notifications.proto`, and its settings in `internal/conf/conf.proto`. After changing either,
-generate the code again and commit it:
+generate the code and `openapi.yaml` again and commit them:
 
 ```bash
 cd src/notifications && go generate ./...

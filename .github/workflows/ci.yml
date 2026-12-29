@@ -118,7 +118,7 @@ jobs:
         run: |
           unformatted=$(gofmt -l .)
           [ -z "$unformatted" ] || { echo "::error::Not formatted: $unformatted"; exit 1; }
-      - name: go.mod and the code generated from the protobuf files are up to date
+      - name: go.mod, openapi.yaml and the code generated from the protobuf files are up to date
         run: |
           go mod tidy
           go generate ./...
@@ -166,7 +166,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: src/payment/pnpm-lock.yaml
       - run: pnpm --dir src/payment install --frozen-lockfile
-      - name: The code generated from the protobuf file is up to date
+      - name: openapi.yaml and the code generated from the protobuf file are up to date
         run: |
           pnpm --dir src/payment generate
           [ -z "$(git status --porcelain src/payment)" ] || { git diff; exit 1; }
@@ -189,7 +189,7 @@ jobs:
       - run: "pipx install --pip-args=--only-binary=:all: uv==0.11.32" # as in README.md
       # Also downloads the Python that .python-version names.
       - run: uv sync --locked --no-build
-      - name: The code generated from the protobuf file is up to date
+      - name: openapi.yaml and the code generated from the protobuf file are up to date
         run: |
           ./generate.sh
           [ -z "$(git status --porcelain .)" ] || { git diff; exit 1; }

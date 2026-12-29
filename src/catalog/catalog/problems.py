@@ -1,10 +1,12 @@
 """Refusals that a caller can act on, sent as problem details (RFC 9457). The web app tells them apart by type."""
 
 import re
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict
 from starlette.exceptions import HTTPException
 
 from catalog.domain import InvalidError
@@ -19,6 +21,34 @@ class Problem(Exception):  # noqa: N818
         self.title = title
         self.type = type_
         self.errors = errors
+
+
+class ProblemDetails(BaseModel):
+    """Describes a Problem's answer in openapi.yaml."""
+
+    model_config = ConfigDict(use_attribute_docstrings=True)
+
+    title: str
+    status: int
+    type: str = ""
+    """Tells conflicts apart. It is left out when the status says enough."""
+    errors: dict[str, list[str]] = {}
+    """What is wrong with each field. It is left out unless the request is invalid."""
+
+
+def refusals(described: dict[int, str]) -> dict[int | str, dict[str, Any]]:
+    """What openapi.yaml says about an operation's failures.
+
+    The default also keeps FastAPI from describing its own answer to an invalid request, which is never sent.
+    """
+    answers: dict[int | str, dict[str, Any]] = {"default": _answer("Something went wrong.")}
+    for status, what in described.items():
+        answers[status] = _answer(what)
+    return answers
+
+
+def _answer(what: str) -> dict[str, Any]:
+    return {"model": ProblemDetails, "description": what}
 
 
 def not_found() -> Problem:

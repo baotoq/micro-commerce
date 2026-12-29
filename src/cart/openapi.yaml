@@ -1,0 +1,330 @@
+openapi: '3.1.2'
+info:
+  title: MicroCommerce.Cart
+  version: 1.0.0
+paths:
+  /api/cart:
+    get:
+      tags:
+        - Cart
+      summary: 'The signed-in Buyer''s Cart, with live prices and Availability'
+      operationId: GetCartEndpoint
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+        '401':
+          description: Not signed in.
+        '503':
+          description: 'catalog-unavailable: the prices can''t be read now.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+      security:
+        - JWTBearerAuth: [ ]
+  /api/cart/lines:
+    post:
+      tags:
+        - Cart
+      summary: Add a Product to the Cart
+      operationId: AddCartLineEndpoint
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddCartLineRequest'
+        required: true
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+        '400':
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/HttpValidationProblemDetails'
+        '401':
+          description: Not signed in.
+        '404':
+          description: Buyers can't see this Product.
+        '409':
+          description: 'cart-conflict: another request changed the Cart.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '422':
+          description: 'The Cart is full, or the line would pass its largest quantity.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '503':
+          description: 'catalog-unavailable: the prices can''t be read now.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+      security:
+        - JWTBearerAuth: [ ]
+  '/api/cart/lines/{productId}':
+    put:
+      tags:
+        - Cart
+      summary: Set a Cart line's quantity
+      operationId: UpdateCartLineEndpoint
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCartLineRequest'
+        required: true
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+        '400':
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/HttpValidationProblemDetails'
+        '401':
+          description: Not signed in.
+        '404':
+          description: The Cart has no such line.
+        '409':
+          description: 'cart-conflict: another request changed the Cart.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '503':
+          description: 'catalog-unavailable: the prices can''t be read now.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+      security:
+        - JWTBearerAuth: [ ]
+    delete:
+      tags:
+        - Cart
+      summary: Remove a Cart line
+      operationId: RemoveCartLineEndpoint
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+        '401':
+          description: Not signed in.
+        '404':
+          description: The Cart has no such line.
+        '409':
+          description: 'cart-conflict: another request changed the Cart.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '503':
+          description: 'catalog-unavailable: the prices can''t be read now.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+      security:
+        - JWTBearerAuth: [ ]
+components:
+  schemas:
+    AddCartLineRequest:
+      required:
+        - productId
+        - quantity
+      type: object
+      properties:
+        productId:
+          minLength: 1
+          type: string
+          format: uuid
+        quantity:
+          maximum: 99
+          minimum: 1
+          type: integer
+          format: int32
+    CartLineReason:
+      enum:
+        - Unavailable
+        - NotEnoughAvailable
+        - TotalTooLarge
+      type: string
+    CartLineResponse:
+      required:
+        - productId
+        - quantity
+        - productName
+        - unitPrice
+        - lineTotal
+        - coverImageId
+        - availability
+        - reason
+      type: object
+      properties:
+        productId:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          format: int32
+        productName:
+          type:
+            - 'null'
+            - string
+        unitPrice:
+          type:
+            - 'null'
+            - integer
+          format: int64
+        lineTotal:
+          type:
+            - 'null'
+            - integer
+          format: int64
+        coverImageId:
+          type:
+            - 'null'
+            - string
+          format: uuid
+        availability:
+          type:
+            - 'null'
+            - integer
+          format: int32
+        reason:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/CartLineReason'
+    CartResponse:
+      required:
+        - lines
+        - itemsTotal
+        - shippingFee
+        - total
+      type: object
+      properties:
+        lines:
+          $ref: '#/components/schemas/IReadOnlyListOfCartLineResponse'
+        itemsTotal:
+          type: integer
+          format: int64
+        shippingFee:
+          type: integer
+          format: int64
+        total:
+          type: integer
+          format: int64
+    HttpValidationProblemDetails:
+      type: object
+      properties:
+        type:
+          type:
+            - 'null'
+            - string
+        title:
+          type:
+            - 'null'
+            - string
+        status:
+          type:
+            - 'null'
+            - integer
+          format: int32
+        detail:
+          type:
+            - 'null'
+            - string
+        instance:
+          type:
+            - 'null'
+            - string
+        errors:
+          $ref: '#/components/schemas/IDictionaryOfStringAndStringArray'
+    IDictionaryOfStringAndStringArray:
+      type: object
+      additionalProperties:
+        $ref: '#/components/schemas/StringArray'
+    IReadOnlyListOfCartLineResponse:
+      type: array
+      items:
+        $ref: '#/components/schemas/CartLineResponse'
+    ProblemDetails:
+      type: object
+      properties:
+        type:
+          type:
+            - 'null'
+            - string
+        title:
+          type:
+            - 'null'
+            - string
+        status:
+          type:
+            - 'null'
+            - integer
+          format: int32
+        detail:
+          type:
+            - 'null'
+            - string
+        instance:
+          type:
+            - 'null'
+            - string
+    StringArray:
+      type: array
+      items:
+        type: string
+    UpdateCartLineRequest:
+      required:
+        - quantity
+      type: object
+      properties:
+        quantity:
+          maximum: 99
+          minimum: 1
+          type: integer
+          format: int32
+  securitySchemes:
+    JWTBearerAuth:
+      type: http
+      description: Enter a JWT token to authorize the requests...
+      scheme: Bearer
+      bearerFormat: JWT
