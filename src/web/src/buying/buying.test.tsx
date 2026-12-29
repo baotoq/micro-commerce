@@ -9,7 +9,7 @@ import type { Cart, CartLine, Order } from './types'
 import { renderWithQueries } from '../test/render'
 import { tokenOf } from '../test/token'
 
-vi.mock('react-oidc-context', () => ({ useAuth: vi.fn() }))
+vi.mock('react-oidc-context', async (original) => ({ ...(await original<object>()), useAuth: vi.fn() }))
 vi.mock('../lib/leave', () => ({ leaveTo: vi.fn() }))
 
 const line: CartLine = {

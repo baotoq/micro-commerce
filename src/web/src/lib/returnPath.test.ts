@@ -1,5 +1,20 @@
-import { describe, expect, it } from 'vitest'
-import { returnPath } from './returnPath'
+import { afterEach, describe, expect, it } from 'vitest'
+import { returnHere, returnPath } from './returnPath'
+
+describe('returnHere', () => {
+  afterEach(() => window.history.replaceState({}, '', '/'))
+
+  it.each([
+    ['/orders/1', '/orders/1'],
+    ['/?query=mug&page=2', '/?query=mug&page=2'],
+    // Keycloak's answer to a sign-in that failed.
+    ['/?error=access_denied&state=1', '/'],
+  ])('leads from %s back to %s', (address, returnTo) => {
+    window.history.replaceState({}, '', address)
+
+    expect(returnHere()).toEqual({ returnTo })
+  })
+})
 
 describe('returnPath', () => {
   it('accepts a path on this site', () => {

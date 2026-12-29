@@ -92,9 +92,11 @@ async def search(
         visible &= products.c.category_id.in_(_with_descendants(category_id))
     query = _card.where(visible)
     if wanted:
-        words = func.websearch_to_tsquery("english", wanted.text)
-        has_words = products.c.search.op("@@", is_comparison=True)(words)
-        rank = func.ts_rank(products.c.search, words)
+        # English drops common words such as "but", which may stand for "bút". So words also count as they were typed.
+        stems = func.websearch_to_tsquery("english", wanted.text)
+        as_typed = func.websearch_to_tsquery("simple", wanted.text)
+        has_words = products.c.search.op("@@", is_comparison=True)(stems.op("||")(as_typed))
+        rank = func.ts_rank(products.c.search, stems) + func.ts_rank(products.c.search, as_typed)
         if wanted.meaning is None:
             query = query.where(has_words).order_by(rank.desc())
         else:

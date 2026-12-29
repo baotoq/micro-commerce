@@ -144,6 +144,10 @@ def test_the_words_themselves_come_before_what_is_only_near(shop: Shop) -> None:
     assert "Gaming laptop" not in found
 
 
+def test_words_without_their_accents_come_first_too(shop: Shop) -> None:
+    assert shop.find("ao khoac")[0] == "Áo khoác dạ nữ"
+
+
 def test_nonsense_finds_nothing(shop: Shop) -> None:
     assert shop.find("asdfgh") == []
 

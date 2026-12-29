@@ -382,7 +382,7 @@ doesn't support 7 yet.
 | `src/media` (Rust) | What becomes of a file: sizes, formats, turned photos, hidden data, files that are huge once unpacked. The whole service on real systems: who may upload and delete, what is refused and why, several uploads at once | A container runtime (Testcontainers: Azurite and Keycloak). `--test resize` runs without one |
 | `src/payment` (Vitest) | The rules: what counts, what is refunded and why. The whole service on a real PostgreSQL: gRPC and HTTP, forged and repeated confirmations, two payments at once, events that survive a broker or a process that is away | A container runtime (Testcontainers: PostgreSQL). `pnpm exec vitest run test/payment.test.ts` runs without one |
 | `src/catalog` (pytest) | The rules of a Product and a Category. The whole service on a real PostgreSQL: what visitors find and what only Admins may change, edits at the same time, and the gRPC contract. Search by meaning with the real model, and without it | A container runtime (Testcontainers: PostgreSQL and Docker Model Runner, which downloads the model). `uv run pytest -m 'not integration and not performance'` runs without one |
-| `src/web` (Vitest) | The home page signed out and signed in; the theme and the Category dialogs; the admin area, price, image order and uploads | Nothing |
+| `src/web` (Vitest) | The home page signed out and signed in, and the search in its address; the theme and the Category dialogs; the admin area, price, image order and uploads | Nothing |
 
 ```bash
 dotnet test --solution MicroCommerce.slnx             # every .NET suite
