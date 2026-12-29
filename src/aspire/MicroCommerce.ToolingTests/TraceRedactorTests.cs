@@ -30,7 +30,7 @@ public class TraceRedactorTests
         try
         {
             // Act
-            TraceRedactor.Redact(path);
+            TraceRedactor.RedactZip(path, []);
 
             // Assert
             using var zip = ZipFile.OpenRead(path);
@@ -41,6 +41,38 @@ public class TraceRedactorTests
         finally
         {
             File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Passwords_and_tokens_are_removed_from_every_trace_and_text_in_a_folder()
+    {
+        // Arrange
+        const string password = "0123456789ABCDEF";
+        var folder = Directory.CreateTempSubdirectory("trace-redactor-").FullName;
+        var test = Directory.CreateDirectory(Path.Combine(folder, "a-failed-test")).FullName;
+        var trace = Path.Combine(test, "trace.zip");
+        var page = Path.Combine(test, "error-context.md");
+        using (var zip = ZipFile.Open(trace, ZipArchiveMode.Create))
+        {
+            Add(zip, "0-trace.trace", Encoding.UTF8.GetBytes($$"""{"method":"fill","params":{"value":"{{password}}"} }"""));
+        }
+
+        File.WriteAllText(page, $"textbox \"Password\": {password}, token {Jwt}");
+
+        try
+        {
+            // Act
+            TraceRedactor.RedactFolder(folder, [password]);
+
+            // Assert
+            using var zip = ZipFile.OpenRead(trace);
+            Encoding.UTF8.GetString(Read(zip, "0-trace.trace")).ShouldBe("""{"method":"fill","params":{"value":"REDACTED"} }""");
+            File.ReadAllText(page).ShouldBe("textbox \"Password\": REDACTED, token REDACTED");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
         }
     }
 

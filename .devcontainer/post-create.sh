@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 
 # Docker creates the volumes of devcontainer.json, and the folders above them, as root.
 sudo chown "$(id -u):$(id -g)" ~/.aspire ~/.aspire/secrets \
-  src/web/node_modules src/payment/node_modules src/catalog/.venv src/media/target
+  src/web/node_modules src/payment/node_modules src/aspire/e2e/node_modules src/catalog/.venv src/media/target
 
 # The image lacks the libraries that Chromium needs.
 .devcontainer/install.sh --with-deps

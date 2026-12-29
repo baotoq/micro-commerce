@@ -25,6 +25,7 @@
     // Compiled for Linux, so kept apart from what the computer itself has in these folders. Also much faster on a Mac.
     "source=micro-commerce-web-${devcontainerId},target=${containerWorkspaceFolder}/src/web/node_modules,type=volume",
     "source=micro-commerce-payment-${devcontainerId},target=${containerWorkspaceFolder}/src/payment/node_modules,type=volume",
+    "source=micro-commerce-e2e-${devcontainerId},target=${containerWorkspaceFolder}/src/aspire/e2e/node_modules,type=volume",
     "source=micro-commerce-catalog-${devcontainerId},target=${containerWorkspaceFolder}/src/catalog/.venv,type=volume",
     "source=micro-commerce-media-${devcontainerId},target=${containerWorkspaceFolder}/src/media/target,type=volume"
   ],

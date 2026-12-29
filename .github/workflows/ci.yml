@@ -238,7 +238,9 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-          cache-dependency-path: src/*/pnpm-lock.yaml
+          cache-dependency-path: |
+            src/*/pnpm-lock.yaml
+            src/aspire/e2e/pnpm-lock.yaml
       - if: matrix.marketplace
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -267,6 +269,11 @@ jobs:
           go -C src/notifications build ./...
           go -C src/checkout build ./...
           (cd src/media && cargo build --locked)
+      # The browser tests in TypeScript, which the Browser suite runs too.
+      - if: matrix.suite == 'Browser'
+        run: |
+          pnpm --dir src/aspire/e2e install --frozen-lockfile
+          pnpm --dir src/aspire/e2e lint
       - run: dotnet build ${{ matrix.project }}
 
       # A time limit of its own, so that the report of a run that hangs is still kept.

@@ -151,7 +151,7 @@ public abstract class BrowserTest(ShopFixture fixture) : IAsyncLifetime
         try
         {
             await page.Context.Tracing.StopAsync(new() { Path = unredacted });
-            TraceRedactor.Redact(unredacted);
+            TraceRedactor.RedactZip(unredacted, []);
             var trace = Path.Combine(ShopFixture.EvidenceDirectory, $"{name}.zip");
             File.Move(unredacted, trace, overwrite: true);
             test.TestOutputHelper?.WriteLine($"Trace: npx playwright show-trace {trace}");

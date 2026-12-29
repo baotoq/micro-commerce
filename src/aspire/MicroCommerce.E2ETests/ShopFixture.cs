@@ -49,9 +49,6 @@ public class ShopFixture : IAsyncLifetime
     /// <summary>The identity provider's origin as the browser sees it, for example <c>http://localhost:49152</c>.</summary>
     public string KeycloakUrl { get; private set; } = null!;
 
-    /// <summary>Mailpit, which catches every email of the run. Its address also opens in the browser.</summary>
-    public HttpClient MailpitClient { get; private set; } = null!;
-
     public TestAccounts Accounts { get; private set; } = null!;
 
     // Random per run and never logged (FR-009). Passed to the AppHost as parameters.
@@ -106,7 +103,6 @@ public class ShopFixture : IAsyncLifetime
         CheckoutClient = App.CreateHttpClient("checkout", "http");
         MediaClient = App.CreateHttpClient("media", "http");
         KeycloakClient = App.CreateHttpClient("keycloak", "http");
-        MailpitClient = App.CreateHttpClient("mailpit", "http");
         Accounts = new TestAccounts(this);
 
         // Installs Chromium into the per-user Playwright cache on first use; a no-op afterwards (research R4).
@@ -132,7 +128,6 @@ public class ShopFixture : IAsyncLifetime
             CheckoutClient?.Dispose();
             MediaClient?.Dispose();
             KeycloakClient?.Dispose();
-            MailpitClient?.Dispose();
             if (App is not null) await App.DisposeAsync();
         }
         finally
@@ -224,5 +219,5 @@ public class ShopFixture : IAsyncLifetime
         return false;
     }
 
-    private static string NewSecret() => Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+    internal static string NewSecret() => Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
 }
