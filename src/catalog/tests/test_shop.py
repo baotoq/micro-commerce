@@ -1,6 +1,7 @@
 """What visitors, Cart and Checkout read."""
 
 import time
+import unicodedata
 from collections.abc import Iterator
 from uuid import uuid4
 
@@ -56,6 +57,35 @@ def test_search_needs_every_word_and_puts_the_best_match_first(admin: httpx.Clie
 
     assert ids(found["items"]) == [in_name["id"], in_description["id"]]
     assert browse(visitor, query=f"mug {word} missing")["totalCount"] == 0
+
+
+def test_words_are_found_without_their_accents(admin: httpx.Client, visitor: httpx.Client) -> None:
+    category = new_category(admin)["id"]
+    for name in ("Áo khoác dạ", "Đèn bàn học", "Bàn phím cơ", "Sách kết bạn", "Bút bi xanh", "Ấm trà gốm", "Bi sắt"):
+        published(admin, category, name=name, description=None)
+
+    def find(query: str) -> list[str]:
+        return [p["name"] for p in browse(visitor, query=query, categoryId=category)["items"]]
+
+    assert find("ao khoac") == ["Áo khoác dạ"]
+    assert find("ĐÈN ban") == ["Đèn bàn học"]
+    assert set(find("ban")) == {"Đèn bàn học", "Bàn phím cơ", "Sách kết bạn"}
+    # Accents that were typed count.
+    assert set(find("bàn")) == {"Đèn bàn học", "Bàn phím cơ"}
+    # In English, "but" and "am" are too common to look for.
+    assert find("am") == ["Ấm trà gốm"]
+    assert find("but bi")[0] == "Bút bi xanh"
+
+
+def test_a_letter_and_its_accent_may_be_typed_apart(admin: httpx.Client, visitor: httpx.Client) -> None:
+    """Some Vietnamese keyboards do that. It looks the same, but the characters are others."""
+    category = new_category(admin)["id"]
+    apart = unicodedata.normalize("NFD", "Áo dài")
+    for name in ("Áo dài", apart):
+        published(admin, category, name=name, description=None)
+
+    for query in ("Áo dài", apart, "ao dai"):
+        assert browse(visitor, query=query, categoryId=category)["totalCount"] == 2
 
 
 def test_strange_search_text_is_no_error(visitor: httpx.Client) -> None:

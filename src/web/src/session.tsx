@@ -1,3 +1,4 @@
+import { ErrorResponse } from 'oidc-client-ts'
 import { useAuth } from 'react-oidc-context'
 
 export type Me = { accountId: string; displayName: string; isAdmin: boolean }
@@ -7,6 +8,8 @@ type Session = {
   token: string | undefined
   /** The signed-in Account. */
   me: Me | null
+  /** The session ended while the page was open, such as during a long sleep of the computer. */
+  ended: boolean
 }
 
 /** What the page needs of Keycloak's access token. Each service checks the token itself, so changing it here opens nothing. */
@@ -27,6 +30,10 @@ function readMe(token: string): Me {
 /** The signed-in Account. Its token says who it is, so no service has to be asked. */
 export function useSession(): Session {
   const auth = useAuth()
-  const token = auth.isAuthenticated ? auth.user?.access_token : undefined
-  return { token, me: token ? readMe(token) : null }
+  // invalid_grant is Keycloak's refusal to renew the token of a session that is over. Any other error may pass. The
+  // library counts the Account as signed in after both.
+  const reason = auth.error?.innerError
+  const ended = reason instanceof ErrorResponse && reason.error === 'invalid_grant'
+  const token = auth.isAuthenticated && !ended ? auth.user?.access_token : undefined
+  return { token, me: token ? readMe(token) : null, ended }
 }

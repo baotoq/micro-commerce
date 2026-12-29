@@ -1,0 +1,4 @@
+# TypeScript. Adds to the .editorconfig of the folder above and the one at the root of the repository.
+
+[*.{ts,js}]
+indent_size = 2

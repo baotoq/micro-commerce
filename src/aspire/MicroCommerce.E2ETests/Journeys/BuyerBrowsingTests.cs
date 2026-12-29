@@ -138,8 +138,7 @@ public class BuyerBrowsingTests(ShopFixture fixture) : BrowserTest(fixture)
         await PublishedProductAsync(TestRun.Unique("Marlowe candle"));
         await PublishedProductAsync(TestRun.Unique("Marlowe candle"));
 
-        // One Product per page: two pages without publishing more than the home listing can hold.
-        await Page.RouteAsync(IsListing, route => route.ContinueAsync(new() { Url = route.Request.Url.Replace("pageSize=20", "pageSize=1") }));
+        await ShowOneProductPerPageAsync(Page);
         var searches = new List<string>();
         Page.Request += (_, r) => { if (IsListingFor("Marlowe")(r.Url)) lock (searches) searches.Add(r.Url); };
 
@@ -166,6 +165,45 @@ public class BuyerBrowsingTests(ShopFixture fixture) : BrowserTest(fixture)
         // Assert
         await Expect(Page.GetByText("Page 1 of 2")).ToBeVisibleAsync();
         lock (searches) searches.ShouldAllBe(url => url.Contains("page=1&"));
+    }
+
+    [Fact]
+    public async Task A_visitor_who_goes_back_from_a_product_finds_the_search_as_it_was()
+    {
+        // Arrange
+        var category = await Fixture.CreateCategoryAsync("Kettles", Ct);
+        var kettle = await PublishedProductAsync(TestRun.Unique("Halloway kettle"), category.Id);
+        await PublishedProductAsync(TestRun.Unique("Halloway kettle"), category.Id);
+        await PublishedProductAsync(TestRun.Unique("Plain kettle"), category.Id);
+        await ShowOneProductPerPageAsync(Page);
+        await VisitCategoryAsync(category);
+        await SearchAsync("Halloway");
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+        await ExpectSecondPageAsync(Page);
+
+        // Act
+        await Page.GetByRole(AriaRole.Link, new() { Name = kettle.Name }).ClickAsync();
+        await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = kettle.Name })).ToBeVisibleAsync();
+        await Page.GoBackAsync();
+
+        // Assert
+        await ExpectSecondPageAsync(Page);
+
+        // Act: someone else opens the same address.
+        var visitor = await NewVisitorContextAsync();
+        await ShowOneProductPerPageAsync(visitor);
+        await visitor.GotoAsync(Page.Url);
+
+        // Assert
+        await ExpectSecondPageAsync(visitor);
+
+        async Task ExpectSecondPageAsync(IPage page)
+        {
+            await Expect(page.GetByRole(AriaRole.Link, new() { Name = kettle.Name })).ToBeVisibleAsync();
+            await Expect(page.GetByText("Page 2 of 2")).ToBeVisibleAsync();
+            await Expect(page.GetByRole(AriaRole.Searchbox, new() { Name = "Search Products" })).ToHaveValueAsync("Halloway");
+            await Expect(page.GetByLabel("Category")).ToHaveValueAsync($"{category.Id}");
+        }
     }
 
     [Fact]
@@ -232,6 +270,10 @@ public class BuyerBrowsingTests(ShopFixture fixture) : BrowserTest(fixture)
     private static bool IsListing(string url) => url.Contains("/api/shop/products?");
 
     private static Func<string, bool> IsListingFor(string query) => url => IsListing(url) && url.Contains($"query={query}");
+
+    /// <summary>Two Products make two pages, so a test needn't publish more than the home listing can hold.</summary>
+    private static Task ShowOneProductPerPageAsync(IPage page) =>
+        page.RouteAsync(IsListing, route => route.ContinueAsync(new() { Url = route.Request.Url.Replace("pageSize=20", "pageSize=1") }));
 
     private async Task SearchAsync(string text)
     {

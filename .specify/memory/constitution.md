@@ -1,6 +1,6 @@
 <!--
 Sync Impact Report
-- Version: 1.22.0 → 1.23.0 (MINOR: an API gateway)
+- Version: 1.23.0 → 1.24.0 (MINOR: an API gateway)
 - Why: the browser gets one address in front of the services (specs/037-shop, SR-003) that isn't the development server of the web app.
 - Templates: none affected.
 -->
@@ -162,7 +162,9 @@ The approved stack. Changing an item here is a constitution amendment.
   web server.
 - **Testing**: xUnit v3, NSubstitute for test doubles, Shouldly for assertions and Testcontainers for
   integration infrastructure. Go services use the standard `testing` package and Testcontainers, TypeScript services
-  Vitest and Testcontainers, Python services pytest and Testcontainers. Browser end-to-end tests use Playwright for .NET.
+  Vitest and Testcontainers, Python services pytest and Testcontainers. Browser end-to-end tests use Playwright.
+  New ones are written in TypeScript for its own runner, in `src/aspire/e2e`; the older ones are in .NET. A .NET test starts the
+  shop for both.
 
 ## Development Workflow
 
@@ -189,4 +191,4 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Compliance**: `/speckit-plan` runs the Constitution Check gate. `/speckit-analyze` flags
   violations in spec, plan and tasks. Code review confirms them before merge.
 
-**Version**: 1.23.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-28
+**Version**: 1.24.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-29

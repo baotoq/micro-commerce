@@ -19,48 +19,46 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { cartQuery } from './buying/queries'
+import { returnHere } from './lib/returnPath'
 import { Bell } from './notifications/Bell'
 import { AppRoutes } from './router'
 import { useSession } from './session'
 
 function Account() {
   const auth = useAuth()
-  const { me } = useSession()
+  const { me, ended } = useSession()
+  const signIn = () => void auth.signinRedirect({ state: returnHere() })
 
   if (auth.isLoading) return <p className="text-sm text-muted-foreground">Checking your session…</p>
 
-  if (auth.error) {
-    // Usually Keycloak is still starting (spec edge case): let the Account try again.
-    return <Button onClick={() => void auth.signinRedirect()}>Try again</Button>
-  }
+  // Usually Keycloak is still starting (spec edge case): let the Account try again.
+  if (auth.error && !ended) return <Button onClick={signIn}>Try again</Button>
 
-  if (!auth.isAuthenticated) return <Button onClick={() => void auth.signinRedirect()}>Sign in</Button>
+  if (!me) return <Button onClick={signIn}>Sign in</Button>
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="outline" />}>
         <CircleUserRoundIcon />
-        <span className="max-w-32 truncate max-sm:sr-only">{me?.displayName ?? 'Account'}</span>
+        <span className="max-w-32 truncate max-sm:sr-only">{me.displayName}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72">
-        {me && (
-          <>
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>
-                Account ID
-                <div className="font-mono text-[0.7rem] font-normal">{me.accountId}</div>
-                {me.isAdmin && (
-                  <Badge variant="secondary" className="mt-1.5">
-                    Admin
-                  </Badge>
-                )}
-              </DropdownMenuLabel>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-          </>
-        )}
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>
+            Account ID
+            <div className="font-mono text-[0.7rem] font-normal">{me.accountId}</div>
+            {me.isAdmin && (
+              <Badge variant="secondary" className="mt-1.5">
+                Admin
+              </Badge>
+            )}
+          </DropdownMenuLabel>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
         {/* Keycloak registers the passkey on its own page, then returns here. The web app never sees it. */}
-        <DropdownMenuItem onClick={() => void auth.signinRedirect({ extraQueryParams: { kc_action: 'webauthn-register-passwordless' } })}>
+        <DropdownMenuItem
+          onClick={() => void auth.signinRedirect({ state: returnHere(), extraQueryParams: { kc_action: 'webauthn-register-passwordless' } })}
+        >
           <FingerprintIcon /> Add a passkey
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => void auth.signoutRedirect()}>
@@ -119,13 +117,18 @@ function HeaderNav() {
 /** What the visitor should know before anything else on the page. */
 function Notices() {
   const auth = useAuth()
+  const { ended } = useSession()
   // Read on load, before the sign-in callback clears the query string. Keycloak adds it when an action it was
   // asked for (kc_action above) ends: "success", "cancelled" or "error".
   const [passkeyAdded] = useState(() => new URLSearchParams(window.location.search).get('kc_action_status') === 'success')
 
   return (
     <div className="flex flex-col gap-4 not-empty:mb-6">
-      {auth.error && <ErrorAlert>Sign-in isn't available yet. The identity provider may still be starting.</ErrorAlert>}
+      {auth.error && (
+        <ErrorAlert>
+          {ended ? 'Your session has ended. Sign in again to continue.' : "Sign-in isn't available yet. The identity provider may still be starting."}
+        </ErrorAlert>
+      )}
       {auth.isAuthenticated && passkeyAdded && (
         <Alert role="status">
           <FingerprintIcon />

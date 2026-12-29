@@ -223,7 +223,8 @@ src/                                     # each service also has an openapi.yaml
 │   ├── MicroCommerce.AppHost/           # postgres, redis, temporal, keycloak, azurite, embeddings, dapr pubsub, checkout, notifications and payment + sidecars, cart, inventory, catalog, media, mailpit, gateway, web
 │   ├── MicroCommerce.ServiceDefaults/   # what every C# service needs: sign-in, HTTP, gRPC between services, telemetry, health, migrations
 │   ├── MicroCommerce.IntegrationTests/  # whole AppHost, Aspire.Hosting.Testing
-│   ├── MicroCommerce.E2ETests/          # whole AppHost in a real browser, Playwright
+│   ├── MicroCommerce.E2ETests/          # whole AppHost in a real browser, Playwright; also starts the shop for e2e/
+│   ├── e2e/                             # browser tests in TypeScript, for Playwright's UI mode
 │   ├── MicroCommerce.ToolingTests/      # the Helm chart and the manifests; what the browser tests may keep
 │   └── Testing/                         # what the tests of the C# services share; each service has its own next to it
 ├── cart/                                # Cart, in C# with FastEndpoints: what each Buyer wants to buy (own database)
@@ -344,6 +345,7 @@ SonarCloud analyses every pull request. Its rules also run locally, so that a fi
 dotnet build MicroCommerce.slnx                        # C#: SonarAnalyzer.CSharp, as errors
 pnpm --dir src/web lint                  # web app: TypeScript, and ESLint with SonarJS
 pnpm --dir src/payment lint              # Payment: the same
+pnpm --dir src/aspire/e2e lint           # browser tests in TypeScript: the same
 (cd src/catalog && uv run ruff check && uv run mypy)  # Python: ruff, and types in strict mode
 for m in chassis checkout notifications; do (cd src/$m && golangci-lint run); done  # Go: linters that match Sonar's rules
 (cd src/media && cargo clippy --all-targets -- -D warnings)  # Rust
@@ -367,7 +369,7 @@ A tool that isn't installed is skipped with a message. `--no-verify` skips a hoo
 Only SonarCloud finds duplicated code, conditions that never change (S2583), and problems in CSS, HTML, shell scripts,
 Dockerfiles and Kubernetes manifests.
 
-The web app and Payment have two TypeScripts: `typescript-7` checks the types, and `typescript` is version 6 for typescript-eslint, which
+The web app, Payment and the browser tests have two TypeScripts: `typescript-7` checks the types, and `typescript` is version 6 for typescript-eslint, which
 doesn't support 7 yet.
 
 ## Tests
@@ -379,13 +381,14 @@ doesn't support 7 yet.
 | `src/aspire/MicroCommerce.ToolingTests` | The Helm chart that `aspire deploy` installs, and that `deploy/` keeps up with it. That no token stays in a browser trace | Nothing |
 | `src/aspire/MicroCommerce.IntegrationTests` | The whole AppHost (Aspire.Hosting.Testing): every resource healthy, real Keycloak tokens against Cart and Inventory, a restart of Checkout while an Order waits, Payment, Inventory and Checkout killed in the middle of a purchase, what the API gateway passes on, the Refund of a late payment, and the Notifications and email that follow | A container runtime, Go, Rust, uv, Node.js and the Dapr CLI (`dapr init --slim`) |
 | `src/aspire/MicroCommerce.E2ETests` | What a person does in Chromium against the whole AppHost: sign-in and passkeys, a Buyer's browsing, Cart, Order and payment up to the email in Mailpit, what an Admin does with Categories, Products and Orders, and the shop on a phone without a connection | What the integration tests need, and port 5174 free. Chromium downloads itself on the first run |
+| `src/aspire/e2e` (Playwright) | The browser tests in TypeScript, so far one whole purchase. The suite above runs them too, against the same shop | The same |
 | `src/checkout` (Go) | The rules of an address and a total, and the saga when others are away for minutes, on Temporal's test clock. The whole service on real systems, with the other services played over real gRPC: placing, races, payment, a window that closes, late money, who may see what | A container runtime (Testcontainers: PostgreSQL and Temporal). `-short` runs the unit tests only, without one |
 | `src/chassis` (Go) | Which access tokens count | Nothing |
 | `src/notifications` (Go) | Unit tests: which event says what, the configuration, and faults that a real system can't be made to have. The rest run the whole service, or its store, on real systems: tokens and verified addresses from Keycloak with the dev realm, emails in Mailpit, retries, an outage and a restart, the live stream and the daily deletion | A container runtime (Testcontainers: PostgreSQL, Temporal, Keycloak and Mailpit). `-short` runs the unit tests only, without one |
 | `src/media` (Rust) | What becomes of a file: sizes, formats, turned photos, hidden data, files that are huge once unpacked. The whole service on real systems: who may upload and delete, what is refused and why, several uploads at once | A container runtime (Testcontainers: Azurite and Keycloak). `--test resize` runs without one |
 | `src/payment` (Vitest) | The rules: what counts, what is refunded and why. The whole service on a real PostgreSQL: gRPC and HTTP, forged and repeated confirmations, two payments at once, events that survive a broker or a process that is away | A container runtime (Testcontainers: PostgreSQL). `pnpm exec vitest run test/payment.test.ts` runs without one |
 | `src/catalog` (pytest) | The rules of a Product and a Category. The whole service on a real PostgreSQL: what visitors find and what only Admins may change, edits at the same time, and the gRPC contract. Search by meaning with the real model, and without it | A container runtime (Testcontainers: PostgreSQL and Docker Model Runner, which downloads the model). `uv run pytest -m 'not integration and not performance'` runs without one |
-| `src/web` (Vitest) | The home page signed out and signed in; the theme and the Category dialogs; the admin area, price, image order and uploads | Nothing |
+| `src/web` (Vitest) | The home page signed out and signed in, and the search in its address; the theme and the Category dialogs; the admin area, price, image order and uploads | Nothing |
 
 ```bash
 dotnet test --solution MicroCommerce.slnx             # every .NET suite
@@ -408,7 +411,7 @@ The [CI workflow](.github/workflows/ci.yml) runs all of these on GitHub for each
 | Check | Runs |
 |-------|------|
 | `Build and format` | `dotnet build MicroCommerce.slnx`, then `dotnet format MicroCommerce.slnx --verify-no-changes` |
-| `Cart tests`, `Inventory tests`, `Tooling tests`, `Integration tests`, `Browser tests` | The five .NET suites above, each on its own machine |
+| `Cart tests`, `Inventory tests`, `Tooling tests`, `Integration tests`, `Browser tests` | The five .NET suites above, each on its own machine. `Browser tests` also lints and runs the ones in TypeScript |
 | `Web app` | The web app's `lint`, `build` and tests |
 | `Notification service`, `Checkout service`, `Go chassis` | `gofmt`, `go mod tidy`, `go generate`, `golangci-lint` and the Go tests, each on its own machine |
 | `Media service` | `cargo fmt`, `clippy` and the Rust tests |
@@ -439,9 +442,22 @@ dotnet test --project src/aspire/MicroCommerce.E2ETests -- --filter-trait "Journ
 HEADED=1 dotnet test --project src/aspire/MicroCommerce.E2ETests -- --filter-method "*An_admin_publishes_a_product*"
 ```
 
+The newer ones are written in TypeScript, in `src/aspire/e2e`. To run, watch and replay them step by step in Playwright's
+[UI mode](https://playwright.dev/docs/test-ui-mode):
+
+```bash
+pnpm --dir src/aspire/e2e ui             # starts a shop, then opens the window; close the window to remove the shop
+pnpm --dir src/aspire/e2e test           # the same tests without a window
+```
+
+`MicroCommerce.E2ETests` starts the shop for them and hands over its addresses and passwords (`TypeScriptTests.cs`), so
+`npx playwright test` alone doesn't work. While the window is open you can change a test and run it again without a restart.
+`PLAYWRIGHT_ARGS` passes other options to Playwright, for example `PLAYWRIGHT_ARGS=--headed pnpm --dir src/aspire/e2e test`.
+All tests share one shop, also at the same time, so each makes its own Accounts and Products. Write new browser tests here.
+
 The HTML report is in `TestResults/`. A failed test also leaves a screenshot and a trace in `TestResults/e2e/`, which
-the report names. Replay a trace with `npx playwright show-trace <zip>`. Tokens are removed from it, and it never
-contains a password.
+the report names. Replay a trace with `npx playwright show-trace <zip>`. Tokens and passwords are
+removed from it.
 
 ### Performance checks
 

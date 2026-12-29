@@ -43,4 +43,27 @@ public class SignInTests(ShopFixture fixture) : BrowserTest(fixture)
         await Page.GotoAsync("/admin");
         await Expect(Page.GetByText("Sign in as an Admin.")).ToBeVisibleAsync();
     }
+
+    [Fact]
+    public async Task An_account_whose_session_has_ended_is_asked_to_sign_in_again()
+    {
+        await Page.Clock.InstallAsync();
+        await SignInAsync(Accounts.Buyer);
+        await Page.GetByRole(AriaRole.Link, new() { Name = "Orders" }).ClickAsync();
+
+        // Signing out in another tab ends the session at the identity provider, as staying away for too long does.
+        var otherTab = await Context.NewPageAsync();
+        await otherTab.GotoAsync("/");
+        await otherTab.GetByRole(AriaRole.Button, new() { Name = "Sign in" }).ClickAsync();
+        await otherTab.GetByRole(AriaRole.Button, new() { Name = Accounts.Buyer.DisplayName }).ClickAsync();
+        await otherTab.GetByRole(AriaRole.Menuitem, new() { Name = "Sign out" }).ClickAsync();
+        await Expect(otherTab.GetByRole(AriaRole.Button, new() { Name = "Sign in" })).ToBeVisibleAsync();
+
+        // Past the five minutes that a token lasts, so this tab asks for a new one.
+        await Page.Clock.FastForwardAsync("10:00");
+
+        await Expect(Page.GetByRole(AriaRole.Alert)).ToHaveTextAsync("Your session has ended. Sign in again to continue.");
+        await Expect(Page.GetByText("Sign in to see your Orders.")).ToBeVisibleAsync();
+        await Expect(Page.GetByRole(AriaRole.Button, new() { Name = "Sign in" })).ToBeVisibleAsync();
+    }
 }

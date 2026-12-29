@@ -68,7 +68,7 @@ install_dotnet() {
 install_node() {
   # Run in the folder, so that pnpm switches to the version that package.json names. The web app's install also turns
   # on the Git hooks.
-  for app in web payment; do (cd "src/$app" && pnpm install --frozen-lockfile); done
+  for app in web payment aspire/e2e; do (cd "src/$app" && pnpm install --frozen-lockfile); done
 }
 
 install_go() {
