@@ -163,6 +163,7 @@ else
     // the shop's addresses.
     // No WaitFor: while a service is away, only its own part of the shop is missing.
     var gateway = builder.AddGateway(webPort ?? (fixedPorts ? 5173 : null), pinned: webPort is not null)
+        .ChecksTokensOf(keycloak, "micro-commerce")
         .KnowsWhere("WEB", web.GetEndpoint("http"))
         .KnowsWhere("INVENTORY", inventory.GetEndpoint("http"))
         .KnowsWhere("NOTIFICATIONS", notifications.GetEndpoint("http"));

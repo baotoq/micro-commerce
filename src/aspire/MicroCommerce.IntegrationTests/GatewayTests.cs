@@ -1,5 +1,9 @@
+using System.Buffers.Text;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
 
 namespace MicroCommerce.IntegrationTests;
 
@@ -46,6 +50,44 @@ public class GatewayTests(AppHostFixture fixture)
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
+    /// <summary>Anyone may see the Categories, so Catalog itself doesn't look at the token: these answers are the gateway's.</summary>
+    [Fact]
+    public async Task A_token_that_is_sent_must_be_good()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await fixture.App.ResourceNotifications.WaitForResourceHealthyAsync("catalog", ct);
+        var token = await fixture.BuyerTokenAsync(ct);
+        var parts = token.Split('.');
+        var claims = Encoding.UTF8.GetString(Base64Url.DecodeFromChars(parts[1])).Replace("buyer", "admin", StringComparison.Ordinal);
+        var changed = $"{parts[0]}.{Base64Url.EncodeToString(Encoding.UTF8.GetBytes(claims))}.{parts[2]}";
+
+        (await CategoriesAsync(token, ct)).ShouldBe(HttpStatusCode.OK);
+        (await CategoriesAsync(changed, ct)).ShouldBe(HttpStatusCode.Unauthorized);
+        (await CategoriesAsync("not-a-token", ct)).ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    /// <summary>The gateway doesn't keep the token for itself: Cart needs it to know whose Cart it is.</summary>
+    [Fact]
+    public async Task A_good_token_reaches_the_service()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var response = await GetAsync("/api/cart", await fixture.BuyerTokenAsync(ct), ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    /// <summary>The web app shows the title of a problem.</summary>
+    [Fact]
+    public async Task A_refused_token_is_a_problem_like_that_of_a_service()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var response = await GetAsync("/api/catalog/shop/categories", "not-a-token", ct);
+
+        response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+        response.Headers.WwwAuthenticate.ShouldHaveSingleItem().Scheme.ShouldBe("Bearer");
+        (await response.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("title").GetString().ShouldBe("Unauthorized");
+    }
+
     /// <summary>Envoy ends an answer after 15 seconds, unless its route says otherwise.</summary>
     [Fact]
     public async Task The_live_stream_stays_open()
@@ -63,6 +105,20 @@ public class GatewayTests(AppHostFixture fixture)
         var opened = TimeProvider.System.GetTimestamp();
         while (TimeProvider.System.GetElapsedTime(opened) < TimeSpan.FromSeconds(16))
             (await reader.ReadLineAsync(ct)).ShouldNotBeNull("The gateway ended the stream."); // The service writes every 20 seconds.
+    }
+
+    private async Task<HttpStatusCode> CategoriesAsync(string token, CancellationToken ct)
+    {
+        using var response = await GetAsync("/api/catalog/shop/categories", token, ct);
+        return response.StatusCode;
+    }
+
+    private async Task<HttpResponseMessage> GetAsync(string path, string token, CancellationToken ct)
+    {
+        using var gateway = await GatewayAsync(ct);
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return await gateway.SendAsync(request, ct);
     }
 
     private async Task<HttpClient> GatewayAsync(CancellationToken ct)

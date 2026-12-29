@@ -104,8 +104,9 @@ Then:
   appears once the workflow has ended. **Metrics** has the shop's own figures under `checkout` › `MicroCommerce.Checkout`,
   such as Orders by status, and under `payment` › `MicroCommerce.Payment`, such as failed Payment Attempts.
 - **The shop**: <http://localhost:5173>. That is the API gateway, Envoy: it passes each path under `/api` on to the service that answers it,
-  and everything else to the web app. Its log in the dashboard has a line per request, such as `GET /api/cart -> cart 200 in 12 ms`.
-  The routes are in [`src/gateway/envoy.yaml`](src/gateway/envoy.yaml); after changing them, restart the resource `gateway`.
+  and everything else to the web app. Its log in the dashboard has a line per request, such as `GET /api/cart -> cart 200 in 12 ms (via_upstream)`.
+  It also refuses a false or expired access token. Each service still checks the token itself and decides who has to sign in.
+  All of this is in [`src/gateway/envoy.yaml`](src/gateway/envoy.yaml); after changing it, restart the resource `gateway`.
 - **Search by meaning**: type "đồ mặc mùa đông" and find a coat. The resource `embeddings` runs the model on your machine. The first
   start downloads its image and the model (278 MB); its log says when it is ready. It takes about 400 MB of memory while someone
   searches and gives it back after five minutes. To do without: `aspire run -- --SearchByMeaning=false`, and remove the

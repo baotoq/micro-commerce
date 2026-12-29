@@ -21,14 +21,14 @@ static_resources:
                 path_with_escaped_slashes_action: UNESCAPE_AND_REDIRECT
                 # What a browser claims about where it comes from (X-Forwarded-For) doesn't count.
                 use_remote_address: true
-                # One line per request in the gateway's log. NQ: without the query, which holds what people search for.
+                # One line per request in the gateway's log. The end says who answered, and why a token was refused. NQ: without the query, which holds what people search for.
                 access_log:
                   - name: envoy.access_loggers.stdout
                     typed_config:
                       "@type": type.googleapis.com/envoy.extensions.access_loggers.stream.v3.StdoutAccessLog
                       log_format:
                         text_format_source:
-                          inline_string: "%REQ(:METHOD)% %PATH(NQ)% -> %UPSTREAM_CLUSTER% %RESPONSE_CODE% in %DURATION% ms\n"
+                          inline_string: "%REQ(:METHOD)% %PATH(NQ)% -> %UPSTREAM_CLUSTER% %RESPONSE_CODE% in %DURATION% ms (%RESPONSE_CODE_DETAILS%)\n"
                 # Who gets which request. The first route that matches wins.
                 route_config:
                   virtual_hosts:
@@ -65,14 +65,64 @@ static_resources:
                         # tells an open page about changed code through a WebSocket.
                         - match: { prefix: / }
                           route: { cluster: web, timeout: 0s, upgrade_configs: [{ upgrade_type: websocket }] }
+                # What Envoy answers itself when it refuses a token: the same as a service would, so the web app can show it.
+                local_reply_config:
+                  mappers:
+                    # Without Keycloak's keys nobody can tell whether the token is good. That isn't the Buyer's fault, so not a 401.
+                    - filter:
+                        metadata_filter:
+                          matcher:
+                            filter: envoy.filters.http.jwt_authn
+                            path: [{ key: failure }, { key: message }]
+                            value: { string_match: { exact: Jwks remote fetch is failed } }
+                          match_if_key_not_found: false
+                      status_code: 503
+                      body_format_override:
+                        content_type: application/problem+json
+                        json_format:
+                          type: sign-in-unavailable
+                          title: Sign-in can't be checked right now. Try again in a moment.
+                          status: 503
+                    - filter: { status_code_filter: { comparison: { op: EQ, value: { default_value: 401, runtime_key: unused } } } }
+                      body_format_override:
+                        content_type: application/problem+json
+                        json_format: { title: Unauthorized, status: 401 }
                 # What each request passes through. The router comes last: it sends the request to the cluster.
                 http_filters:
+                  # Looks at the access token that Keycloak gave the browser. A false or an old one gets no further. This says
+                  # nothing about who may do what: each service still checks the token itself, and decides who has to sign in.
+                  - name: envoy.filters.http.jwt_authn
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.JwtAuthentication
+                      providers:
+                        keycloak:
+                          issuer: "${OIDC_ISSUER}"
+                          # The only place where a token is taken from. By default, Envoy also looks in the address, which ends up in logs.
+                          from_headers: [{ name: Authorization, value_prefix: "Bearer " }]
+                          forward: true # Envoy would take the token out, and the services need it.
+                          require_expiration: true
+                          # Keycloak's public keys, which tell whether it signed the token. Envoy asks for them before the first request
+                          # and every 5 minutes, not for each token.
+                          remote_jwks:
+                            http_uri: { uri: "http://keycloak/realms/micro-commerce/protocol/openid-connect/certs", cluster: keycloak, timeout: 5s }
+                            cache_duration: 300s
+                            async_fetch: {}
+                          failed_status_in_metadata: failure # Why a token was refused, for local_reply_config below.
+                      rules:
+                        # Either no token at all, or a good one.
+                        - match: { path_separated_prefix: /api }
+                          requires: { requires_any: { requirements: [{ provider_name: keycloak }, { allow_missing: {} }] } }
                   - name: envoy.filters.http.router
                     typed_config:
                       "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
 
   # Where the services are.
   clusters:
+    - name: keycloak # Only for its public keys. Browsers open Keycloak at its own address.
+      type: STRICT_DNS
+      load_assignment:
+        cluster_name: keycloak
+        endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${KEYCLOAK_HOST}", port_value: 8080 } } } }] }]
     - name: catalog
       type: STRICT_DNS
       load_assignment:

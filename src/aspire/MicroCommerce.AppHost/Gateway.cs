@@ -18,6 +18,16 @@ internal static class Gateway
         .WithUrlForEndpoint("http", url => url.DisplayText = "Shop")
         .WithHttpHealthCheck("/health");
 
+    /// <summary>
+    /// Whose access tokens the gateway lets through. A token names the address at which the browser opened Keycloak. The gateway
+    /// itself gets Keycloak's public keys from container to container.
+    /// </summary>
+    public static IResourceBuilder<ContainerResource> ChecksTokensOf(
+        this IResourceBuilder<ContainerResource> gateway, IResourceBuilder<KeycloakResource> keycloak, string realm) => gateway
+        .WithEnvironment("OIDC_ISSUER", ReferenceExpression.Create(
+            $"{keycloak.Resource.GetEndpoint("http", KnownNetworkIdentifiers.LocalhostNetwork)}/realms/{realm}"))
+        .WithEnvironment("KEYCLOAK_HOST", keycloak.GetEndpoint("http").Property(EndpointProperty.Host));
+
     /// <summary>Tells the configuration where a service is, as ${NAME_HOST} and ${NAME_PORT}.</summary>
     public static IResourceBuilder<ContainerResource> KnowsWhere(this IResourceBuilder<ContainerResource> gateway, string name, EndpointReference service) => gateway
         .WithEnvironment($"{name}_HOST", service.Property(EndpointProperty.Host))
