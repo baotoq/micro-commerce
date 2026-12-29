@@ -106,6 +106,7 @@ Then:
 - **The shop**: <http://localhost:5173>. That is the API gateway, Envoy: it passes each path under `/api` on to the service that answers it,
   and everything else to the web app. Its log in the dashboard has a line per request, such as `GET /api/cart -> cart 200 in 12 ms (via_upstream)`.
   It also refuses a false or expired access token. Each service still checks the token itself and decides who has to sign in.
+  One address can search 60 times a minute and one Account can place 10 Orders a minute; after that the gateway answers 429 for a while.
   All of this is in [`src/gateway/envoy.yaml`](src/gateway/envoy.yaml); after changing it, restart the resource `gateway`.
 - **Search by meaning**: type "đồ mặc mùa đông" and find a coat. The resource `embeddings` runs the model on your machine. The first
   start downloads its image and the model (278 MB); its log says when it is ready. It takes about 400 MB of memory while someone

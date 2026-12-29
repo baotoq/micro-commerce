@@ -88,6 +88,42 @@ public class GatewayTests(AppHostFixture fixture)
         (await response.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("title").GetString().ShouldBe("Unauthorized");
     }
 
+    /// <summary>Only searching is limited: who searched too often can still look around.</summary>
+    [Theory]
+    [InlineData("query=ao")]
+    [InlineData("page=1&%71uery=ao")]
+    public async Task Searching_too_often_is_refused_for_a_while(string search)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await fixture.App.ResourceNotifications.WaitForResourceHealthyAsync("catalog", ct);
+
+        await ShouldBeRefusedAfterAsync(60, () => new(HttpMethod.Get, $"/api/catalog/shop/products?{search}"), ct);
+
+        using var gateway = await GatewayAsync(ct);
+        using var list = await gateway.GetAsync("/api/catalog/shop/products", ct);
+        list.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    /// <summary>Each Account has a limit of its own.</summary>
+    [Fact]
+    public async Task Placing_Orders_too_often_is_refused_for_a_while()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await fixture.App.ResourceNotifications.WaitForResourceHealthyAsync("checkout", ct);
+
+        await ShouldBeRefusedAfterAsync(10, Order(await fixture.BuyerTokenAsync(ct)), ct);
+
+        using var gateway = await GatewayAsync(ct);
+        using var other = await gateway.SendAsync(Order(await fixture.AdminTokenAsync(ct))(), ct);
+        other.StatusCode.ShouldBe(HttpStatusCode.BadRequest); // It has no address, but it came through.
+
+        static Func<HttpRequestMessage> Order(string token) => () => new(HttpMethod.Post, "/api/checkout/orders")
+        {
+            Content = JsonContent.Create(new { }),
+            Headers = { Authorization = new AuthenticationHeaderValue("Bearer", token) },
+        };
+    }
+
     /// <summary>Envoy ends an answer after 15 seconds, unless its route says otherwise.</summary>
     [Fact]
     public async Task The_live_stream_stays_open()
@@ -105,6 +141,25 @@ public class GatewayTests(AppHostFixture fixture)
         var opened = TimeProvider.System.GetTimestamp();
         while (TimeProvider.System.GetElapsedTime(opened) < TimeSpan.FromSeconds(16))
             (await reader.ReadLineAsync(ct)).ShouldNotBeNull("The gateway ended the stream."); // The service writes every 20 seconds.
+    }
+
+    private async Task ShouldBeRefusedAfterAsync(int limit, Func<HttpRequestMessage> request, CancellationToken ct)
+    {
+        // Not the shop's test client: that one waits and tries again after a 429.
+        using var gateway = new HttpClient { BaseAddress = fixture.App.GetEndpoint("gateway", "http") };
+        await fixture.App.ResourceNotifications.WaitForResourceHealthyAsync("gateway", ct);
+        // More than the limit, because the bucket fills up again in the meantime.
+        for (var sent = 0; sent < 2 * limit; sent++)
+        {
+            using var response = await gateway.SendAsync(request(), ct);
+            if (response.StatusCode != HttpStatusCode.TooManyRequests) continue;
+
+            response.Headers.RetryAfter.ShouldNotBeNull().Delta.ShouldNotBeNull().ShouldBeGreaterThan(TimeSpan.Zero);
+            (await response.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("type").GetString().ShouldBe("too-many-requests");
+            return;
+        }
+
+        Assert.Fail($"{2 * limit} requests came through.");
     }
 
     private async Task<HttpStatusCode> CategoriesAsync(string token, CancellationToken ct)

@@ -40,10 +40,32 @@ static_resources:
                           direct_response: { status: 200 }
                         # These services have paths with nothing in common, so the browser puts the service's name in front.
                         # prefix_rewrite takes it out: /api/catalog/shop/products arrives at Catalog as /api/shop/products.
+                        # Only a search has the parameter "query". It is counted (rate_limits) by the address that it comes from, because one can
+                        # search without signing in. How many are allowed is below, at local_ratelimit.
+                        - match:
+                            path: /api/catalog/shop/products
+                            # Or a name with an escaped letter, because %71uery is "query" too.
+                            headers: [{ name: ":path", string_match: { safe_regex: { regex: '.*[?&](query|[^=&]*%[^=&]*)=.*' } } }]
+                          route:
+                            cluster: catalog
+                            prefix_rewrite: /api/shop/products
+                            rate_limits: [{ actions: [{ generic_key: { descriptor_key: limit, descriptor_value: search } }, { remote_address: {} }] }]
                         - match: { path_separated_prefix: /api/catalog }
                           route: { cluster: catalog, prefix_rewrite: /api }
                         - match: { path_separated_prefix: /api/inventory }
                           route: { cluster: inventory, prefix_rewrite: /api }
+                        # Placing an Order, counted by Account: "sub" is its ID in the token that jwt_authn checked. Without a token nothing is
+                        # counted, and Checkout refuses.
+                        - match: { path: /api/checkout/orders, headers: [{ name: ":method", string_match: { exact: POST } }] }
+                          route:
+                            cluster: checkout
+                            prefix_rewrite: /api/orders
+                            rate_limits:
+                              - actions:
+                                  - generic_key: { descriptor_key: limit, descriptor_value: place-order }
+                                  - metadata:
+                                      descriptor_key: account
+                                      metadata_key: { key: envoy.filters.http.jwt_authn, path: [{ key: token }, { key: sub }] }
                         - match: { path_separated_prefix: /api/checkout }
                           route: { cluster: checkout, prefix_rewrite: /api }
                         - match: { path_separated_prefix: /api/payment }
@@ -65,7 +87,7 @@ static_resources:
                         # tells an open page about changed code through a WebSocket.
                         - match: { prefix: / }
                           route: { cluster: web, timeout: 0s, upgrade_configs: [{ upgrade_type: websocket }] }
-                # What Envoy answers itself when it refuses a token: the same as a service would, so the web app can show it.
+                # What Envoy answers itself when it refuses a request: the same as a service would, so the web app can show it.
                 local_reply_config:
                   mappers:
                     # Without Keycloak's keys nobody can tell whether the token is good. That isn't the Buyer's fault, so not a 401.
@@ -87,6 +109,13 @@ static_resources:
                       body_format_override:
                         content_type: application/problem+json
                         json_format: { title: Unauthorized, status: 401 }
+                    - filter: { status_code_filter: { comparison: { op: EQ, value: { default_value: 429, runtime_key: unused } } } }
+                      body_format_override:
+                        content_type: application/problem+json
+                        json_format:
+                          type: too-many-requests
+                          title: That was a lot of requests at once. Wait a moment and try again.
+                          status: 429
                 # What each request passes through. The router comes last: it sends the request to the cluster.
                 http_filters:
                   # Looks at the access token that Keycloak gave the browser. A false or an old one gets no further. This says
@@ -107,11 +136,28 @@ static_resources:
                             http_uri: { uri: "http://keycloak/realms/micro-commerce/protocol/openid-connect/certs", cluster: keycloak, timeout: 5s }
                             cache_duration: 300s
                             async_fetch: {}
+                          payload_in_metadata: token # What the token says, for the limit on placing Orders.
                           failed_status_in_metadata: failure # Why a token was refused, for local_reply_config below.
                       rules:
                         # Either no token at all, or a good one.
                         - match: { path_separated_prefix: /api }
                           requires: { requires_any: { requirements: [{ provider_name: keycloak }, { allow_missing: {} }] } }
+                  # Counts the requests of the routes that have rate_limits. Everyone has a bucket of tokens (not access tokens):
+                  # each request takes one out, and it fills up again little by little. When it is empty, the answer is 429.
+                  - name: envoy.filters.http.local_ratelimit
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                      stat_prefix: gateway
+                      filter_enabled: { default_value: { numerator: 100 } }
+                      filter_enforced: { default_value: { numerator: 100 } }
+                      descriptors:
+                        # An entry without a value has a bucket for each value: one per address, one per Account.
+                        - entries: [{ key: limit, value: search }, { key: remote_address }]
+                          token_bucket: { max_tokens: 60, tokens_per_fill: 60, fill_interval: 60s }
+                        - entries: [{ key: limit, value: place-order }, { key: account }]
+                          token_bucket: { max_tokens: 10, tokens_per_fill: 10, fill_interval: 60s }
+                      max_dynamic_descriptors: 10000 # With the default of 20, the 21st Buyer would make Envoy forget the first.
+                      enable_retry_after_header: true
                   - name: envoy.filters.http.router
                     typed_config:
                       "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router

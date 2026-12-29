@@ -135,7 +135,8 @@ The approved stack. Changing an item here is a constitution amendment.
   shop, just as `src/chassis` for Go.
 - **Calls between services**: gRPC, defined in protobuf. They go directly, not through the API gateway.
 - **API gateway**: Envoy, with a static configuration in `src/gateway`. It knows addresses and no rule of the shop. It refuses
-  access tokens that are false or expired; each service still checks them and decides who may do what.
+  access tokens that are false or expired; each service still checks them and decides who may do what. It
+  limits how often someone can ask for what is expensive.
 - **Go services**: Kratos v3, with APIs defined in protobuf. pgx on PostgreSQL with goose migrations, in a schema or database
   of the service's own. What every one of them needs, such as sign-in, telemetry, health and migrations, is in the module
   `src/chassis`. It knows nothing of the shop: no rule, no contract and no name of a service.
