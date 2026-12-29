@@ -14,10 +14,10 @@ var ephemeral = builder.Configuration.GetValue<bool>("EphemeralResources");
 var publishing = builder.ExecutionContext.IsPublishMode;
 
 // Ephemeral runs get random ports unless they also pass --FixedPorts=true:
-// the browser sign-in needs Keycloak on 8080 and the web app on 5173 (see the realm file).
+// the browser sign-in needs Keycloak on 8080 and the shop on 5173 (see the realm file).
 var fixedPorts = builder.Configuration.GetValue("FixedPorts", !ephemeral);
 
-// --WebPort pins only the web app's port. The browser e2e suite passes 5174, the realm's second
+// --WebPort pins only the port at which the browser opens the shop. The browser e2e suite passes 5174, the realm's second
 // redirect URI, so it can run next to a dev run on 5173 and 8080; Keycloak keeps a random port.
 var webPort = builder.Configuration.GetValue<int?>("WebPort");
 
@@ -105,9 +105,6 @@ var web = builder.AddViteApp("web", "../../web")
 
 if (!publishing)
 {
-    // No WaitFor: without the service, only what is in stock is missing. So it goes for each service below.
-    web.WithReference(inventory.GetEndpoint("http"));
-
     // The browser's telemetry goes through Vite's proxy to the dashboard (035). Browsers can't speak gRPC. Test
     // runs have no dashboard, and so no browser telemetry.
     web.WithOtlpExporterIfEndpointAvailable(OtlpProtocol.HttpProtobuf);
@@ -119,23 +116,8 @@ if (ephemeral)
     web.WithArgs("--bypass-lock");
 }
 
-// The realm registers http://localhost:5173 (development) and http://localhost:5174 (e2e suite)
-// as the web app's redirect URIs.
-if (webPort is { } port)
-{
-    // Not proxied: Aspire's testing builder randomizes the host port of proxied endpoints, and the
-    // realm only accepts this exact port. Vite listens on it directly (PORT, strictPort).
-    web.WithEndpoint("http", e =>
-    {
-        e.Port = port;
-        e.TargetPort = port;
-        e.IsProxied = false;
-    });
-}
-else if (fixedPorts)
-{
-    web.WithEndpoint("http", e => e.Port = 5173);
-}
+// In the cluster the web app's own server also routes to the services. Here the API gateway below has this port.
+if (publishing) web.WithEndpoint("http", e => e.Port = 5173);
 
 // The notification service (019), written in Go with Kratos. Nobody calls it: it listens to the other services' events and
 // keeps its Notifications in a database of its own. Mailpit catches its emails and shows them on its own page, so none
@@ -164,7 +146,6 @@ var notifications = builder.AddGoApp(notificationsName, "../../notifications", p
     .WithEnvironment("SMTP_HOST", smtp.Property(EndpointProperty.Host))
     .WithEnvironment("SMTP_PORT", smtp.Property(EndpointProperty.Port))
     .WithEnvironment("MAIL_FROM", "no-reply@micro-commerce.test")
-    .WithEnvironment("WEB_URL", web.GetEndpoint("http"))
     .WaitFor(notificationsDb.Database)
     .WaitFor(redis)
     .WaitFor(temporal)
@@ -177,6 +158,18 @@ if (publishing)
 }
 else
 {
+    // The API gateway: the one address that the browser opens. It passes each path on to the service that answers it, and all
+    // others to the web app. The realm registers http://localhost:5173 (development) and http://localhost:5174 (e2e suite) as
+    // the shop's addresses.
+    // No WaitFor: while a service is away, only its own part of the shop is missing.
+    var gateway = builder.AddGateway(webPort ?? (fixedPorts ? 5173 : null), pinned: webPort is not null)
+        .KnowsWhere("WEB", web.GetEndpoint("http"))
+        .KnowsWhere("INVENTORY", inventory.GetEndpoint("http"))
+        .KnowsWhere("NOTIFICATIONS", notifications.GetEndpoint("http"));
+    // Signing in only works at the gateway's address, so the dashboard shows that one.
+    web.WithUrlForEndpoint("http", url => url.DisplayLocation = UrlDisplayLocation.DetailsOnly);
+    notifications.WithEnvironment("WEB_URL", gateway.GetEndpoint("http"));
+
     // Registers the lifecycle hook that starts each sidecar with the Dapr CLI (`dapr init --slim`).
     builder.AddDapr();
 
@@ -191,9 +184,6 @@ else
 
     notifications.WithDaprSidecar(sidecar => ReceiveEvents(AddPubSub(sidecar, notificationsName)));
 
-    // No WaitFor: without the service, only the bell and the emails are missing.
-    web.WithReference(notifications.GetEndpoint("http"));
-
     // Media (039), written in Rust with axum: takes image files in and gives them out in the sizes that a page needs.
     // Aspire's own Rust integration is still a preview. The cluster gets it with its manifests.
     var media = builder.AddExecutable("media", "cargo", "../../media", "run", "--quiet")
@@ -206,8 +196,7 @@ else
         .WithAccessTokensOf(keycloakIssuer)
         .WaitFor(blobs)
         .WaitFor(keycloak);
-    // No WaitFor: without the service, only the images are missing.
-    web.WithReference(media.GetEndpoint("http"));
+    gateway.KnowsWhere("MEDIA", media.GetEndpoint("http"));
 
     // Catalog (038), written in Python with FastAPI. Every service has a database and a login of its own, so it
     // can't read another one's tables.
@@ -229,8 +218,7 @@ else
     // Search by meaning takes about 400 MB of memory while someone searches, and a download of several hundred MB the first
     // time. --SearchByMeaning=false turns it off, as test runs do; then search only looks at words.
     if (builder.Configuration.GetValue("SearchByMeaning", !ephemeral)) catalog.WithEmbeddings(ephemeral);
-    // No WaitFor: without Catalog there are no Products to see, but Orders can still be paid and followed.
-    web.WithReference(catalog.GetEndpoint("http"));
+    gateway.KnowsWhere("CATALOG", catalog.GetEndpoint("http"));
 
     // Payment (043), written in TypeScript with Fastify. The payment provider is simulated: no real money moves.
     const string paymentName = "payment";
@@ -252,8 +240,7 @@ else
         .WaitFor(paymentDb.Database)
         .WaitFor(redis)
         .WaitFor(keycloak);
-    // No WaitFor: without the service, only paying is missing.
-    web.WithReference(payment.GetEndpoint("http"));
+    gateway.KnowsWhere("PAYMENT", payment.GetEndpoint("http"));
 
     // Cart (040), written in C#: what each Account is about to buy. It asks Catalog what a Product costs and Inventory
     // whether there is enough of it.
@@ -270,7 +257,7 @@ else
         .WithEnvironment("Inventory__Address", inventory.GetEndpoint("grpc"))
         .WithEnvironment("Inventory__Token", inventoryToken)
         .WithEnvironment("Cart__ShippingFee", shippingFee);
-    web.WithReference(cart.GetEndpoint("http"));
+    gateway.KnowsWhere("CART", cart.GetEndpoint("http"));
 
     // Checkout (042), written in Go with Kratos: Orders, and the saga that takes each from placed to paid or cancelled. It
     // is the only one that knows all the others. It asks them with gRPC and tells the rest of the shop with events.
@@ -296,12 +283,7 @@ else
     Calls("INVENTORY", inventory.GetEndpoint("grpc"), inventoryToken);
     Calls("CATALOG", catalog.GetEndpoint("grpc"), catalogToken);
     Calls("PAYMENT", payment.GetEndpoint("grpc"), paymentToken);
-    web.WithReference(checkout.GetEndpoint("http"));
-
-    // The API gateway: one address in front of the services. So far it only knows Catalog, and the web app doesn't use it yet.
-    // No WaitFor: it answers 504 while a service is away, and passes requests on again once it is back.
-    builder.AddGateway(port: fixedPorts ? 8000 : null)
-        .KnowsWhere("CATALOG", catalog.GetEndpoint("http"));
+    gateway.KnowsWhere("CHECKOUT", checkout.GetEndpoint("http"));
 
     // Without TLS a port can't tell HTTP/1.1 from HTTP/2, which gRPC needs. So gRPC has a port of its own.
     static void TakesCalls(IResourceBuilder<DotnetProjectResource> service, IResourceBuilder<ParameterResource> token) => service

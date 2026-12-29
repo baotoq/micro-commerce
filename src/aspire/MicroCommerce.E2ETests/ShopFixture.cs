@@ -9,7 +9,7 @@ namespace MicroCommerce.E2ETests;
 
 /// <summary>
 /// Starts the whole AppHost once for the run, with throwaway containers and random passwords, and
-/// one Chromium browser (research R2–R4). The web app is pinned to port 5174, the dev realm's second
+/// one Chromium browser (research R2–R4). The shop is pinned to port 5174, the dev realm's second
 /// redirect URI, so the suite can run next to a developer's own shop on 5173 and 8080.
 /// Copied from the integration tests' AppHostFixture rather than shared, because it differs in the
 /// web port, the Keycloak admin password, the pre-flight checks and the resources it waits for.
@@ -19,7 +19,7 @@ public class ShopFixture : IAsyncLifetime
     public const int WebPort = 5174;
 
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromMinutes(5);
-    private static readonly string[] Resources = ["inventory", "cart", "catalog", "checkout", "keycloak", "temporal", "web", "notifications", "media", "payment", "mailpit"];
+    private static readonly string[] Resources = ["inventory", "cart", "catalog", "checkout", "keycloak", "temporal", "web", "gateway", "notifications", "media", "payment", "mailpit"];
 
     private string? _originalWorkingDirectory;
     private IPlaywright? _playwright;
@@ -43,7 +43,7 @@ public class ShopFixture : IAsyncLifetime
 
     public HttpClient KeycloakClient { get; private set; } = null!;
 
-    /// <summary>The web app's address, <c>http://localhost:5174</c>.</summary>
+    /// <summary>The shop's address, <c>http://localhost:5174</c>.</summary>
     public string WebUrl { get; } = $"http://localhost:{WebPort}";
 
     /// <summary>The identity provider's origin as the browser sees it, for example <c>http://localhost:49152</c>.</summary>
@@ -93,8 +93,8 @@ public class ShopFixture : IAsyncLifetime
         // One wait per resource, so a timeout names the resource that never became healthy (FR-003).
         await Task.WhenAll(Resources.Select(name => WaitHealthyAsync(name, cts.Token)));
 
-        var web = App.GetEndpoint("web", "http");
-        web.Port.ShouldBe(WebPort, "The web app must be on the port the dev realm registers for the e2e suite.");
+        var gateway = App.GetEndpoint("gateway", "http");
+        gateway.Port.ShouldBe(WebPort, "The shop must be on the port the dev realm registers for the e2e suite.");
         KeycloakUrl = App.GetEndpoint("keycloak", "http").GetLeftPart(UriPartial.Authority);
 
         CartClient = App.CreateHttpClient("cart", "http");
@@ -169,7 +169,7 @@ public class ShopFixture : IAsyncLifetime
             throw new InvalidOperationException("uv not installed: see README.md.");
 
         if (PortInUse(WebPort))
-            throw new InvalidOperationException($"Port {WebPort} is in use: the e2e suite serves the web app there. Free the port and run again.");
+            throw new InvalidOperationException($"Port {WebPort} is in use: the e2e suite serves the shop there. Free the port and run again.");
     }
 
     private static async Task<bool> SucceedsAsync(string fileName, string arguments)

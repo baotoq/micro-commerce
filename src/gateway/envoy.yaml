@@ -15,6 +15,12 @@ static_resources:
               typed_config:
                 "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
                 stat_prefix: gateway
+                # Different spellings of a path become one before a route is chosen, so that none of them slips past a rule.
+                normalize_path: true
+                merge_slashes: true
+                path_with_escaped_slashes_action: UNESCAPE_AND_REDIRECT
+                # What a browser claims about where it comes from (X-Forwarded-For) doesn't count.
+                use_remote_address: true
                 # One line per request in the gateway's log. NQ: without the query, which holds what people search for.
                 access_log:
                   - name: envoy.access_loggers.stdout
@@ -34,6 +40,40 @@ static_resources:
                           direct_response: { status: 200 }
                         - match: { path_separated_prefix: /api/shop }
                           route: { cluster: catalog }
+                        - match: { path_separated_prefix: /api/admin/products }
+                          route: { cluster: catalog }
+                        - match: { path_separated_prefix: /api/admin/categories }
+                          route: { cluster: catalog }
+                        - match: { path_separated_prefix: /api/images }
+                          route: { cluster: media }
+                        - match: { path_separated_prefix: /api/cart }
+                          route: { cluster: cart }
+                        - match: { path_separated_prefix: /api/availability }
+                          route: { cluster: inventory }
+                        - match: { path_separated_prefix: /api/admin/stock }
+                          route: { cluster: inventory }
+                        - match: { path_separated_prefix: /api/orders }
+                          route: { cluster: checkout }
+                        - match: { path_separated_prefix: /api/admin/orders }
+                          route: { cluster: checkout }
+                        - match: { path_separated_prefix: /api/payments }
+                          route: { cluster: payment }
+                        - match: { path_separated_prefix: /api/refunds }
+                          route: { cluster: payment }
+                        - match: { path_separated_prefix: /api/simulated-provider }
+                          route: { cluster: payment }
+                        # This answer never ends: it tells the bell what is new. Envoy would cut it off after 15 seconds.
+                        - match: { path: /api/notifications/live }
+                          route: { cluster: notifications, timeout: 0s }
+                        - match: { path_separated_prefix: /api/notifications }
+                          route: { cluster: notifications }
+                        # No service answers it. Without this line, the web app would, with its page.
+                        - match: { path_separated_prefix: /api }
+                          direct_response: { status: 404 }
+                        # Everything else is the web app. Its development server compiles on demand, which can take a while, and
+                        # tells an open page about changed code through a WebSocket.
+                        - match: { prefix: / }
+                          route: { cluster: web, timeout: 0s, upgrade_configs: [{ upgrade_type: websocket }] }
                 # What each request passes through. The router comes last: it sends the request to the cluster.
                 http_filters:
                   - name: envoy.filters.http.router
@@ -44,9 +84,41 @@ static_resources:
   clusters:
     - name: catalog
       type: STRICT_DNS
-      connect_timeout: 2s
       load_assignment:
         cluster_name: catalog
-        endpoints:
-          - lb_endpoints:
-              - endpoint: { address: { socket_address: { address: "${CATALOG_HOST}", port_value: ${CATALOG_PORT} } } }
+        endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${CATALOG_HOST}", port_value: ${CATALOG_PORT} } } } }] }]
+    - name: media
+      type: STRICT_DNS
+      load_assignment:
+        cluster_name: media
+        endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${MEDIA_HOST}", port_value: ${MEDIA_PORT} } } } }] }]
+    - name: cart
+      type: STRICT_DNS
+      load_assignment:
+        cluster_name: cart
+        endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${CART_HOST}", port_value: ${CART_PORT} } } } }] }]
+    - name: inventory
+      type: STRICT_DNS
+      load_assignment:
+        cluster_name: inventory
+        endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${INVENTORY_HOST}", port_value: ${INVENTORY_PORT} } } } }] }]
+    - name: checkout
+      type: STRICT_DNS
+      load_assignment:
+        cluster_name: checkout
+        endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${CHECKOUT_HOST}", port_value: ${CHECKOUT_PORT} } } } }] }]
+    - name: payment
+      type: STRICT_DNS
+      load_assignment:
+        cluster_name: payment
+        endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${PAYMENT_HOST}", port_value: ${PAYMENT_PORT} } } } }] }]
+    - name: notifications
+      type: STRICT_DNS
+      load_assignment:
+        cluster_name: notifications
+        endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${NOTIFICATIONS_HOST}", port_value: ${NOTIFICATIONS_PORT} } } } }] }]
+    - name: web
+      type: STRICT_DNS
+      load_assignment:
+        cluster_name: web
+        endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${WEB_HOST}", port_value: ${WEB_PORT} } } } }] }]

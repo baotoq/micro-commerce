@@ -38,11 +38,12 @@ public class StartupTests(AppHostFixture fixture)
     }
 
     [Fact]
-    public async Task Web_app_serves_its_home_page()
+    public async Task The_gateway_serves_the_home_page_of_the_web_app()
     {
         var ct = TestContext.Current.CancellationToken;
         await fixture.App.ResourceNotifications.WaitForResourceHealthyAsync("web", ct);
-        using var web = fixture.App.CreateHttpClient("web", "http");
+        await fixture.App.ResourceNotifications.WaitForResourceHealthyAsync("gateway", ct);
+        using var web = fixture.App.CreateHttpClient("gateway", "http");
 
         var response = await web.GetAsync("/", ct);
 

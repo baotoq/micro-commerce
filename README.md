@@ -94,7 +94,7 @@ aspire run
 
 This starts PostgreSQL, Redis, Temporal, Keycloak (with the `micro-commerce` realm imported), Azure
 Blob Storage as the Azurite emulator (`storage` and `blobs`, for images), Cart, Inventory,
-Catalog, Media, Mailpit, the web app, and Checkout, Payment and the notification service with a Dapr sidecar each. The first start compiles Media,
+Catalog, Media, Mailpit, the API gateway, the web app, and Checkout, Payment and the notification service with a Dapr sidecar each. The first start compiles Media,
 which takes a few minutes; until then only the images are missing. In Development Catalog starts with a few Categories.
 Then:
 
@@ -103,9 +103,9 @@ Then:
   the Temporal workflows. Placing an Order and paying for it are two traces: the span `RunWorkflow:SeeThrough` links them, and
   appears once the workflow has ended. **Metrics** has the shop's own figures under `checkout` › `MicroCommerce.Checkout`,
   such as Orders by status, and under `payment` › `MicroCommerce.Payment`, such as failed Payment Attempts.
-- **Web app**: <http://localhost:5173>.
-- **API gateway**: Envoy on <http://localhost:8000>. So far it only passes on `/api/shop`, to Catalog: try <http://localhost:8000/api/shop/categories>.
-  Its log in the dashboard has a line per request. After changing [`envoy.yaml`](src/gateway/envoy.yaml), restart the resource `gateway`.
+- **The shop**: <http://localhost:5173>. That is the API gateway, Envoy: it passes each path under `/api` on to the service that answers it,
+  and everything else to the web app. Its log in the dashboard has a line per request, such as `GET /api/cart -> cart 200 in 12 ms`.
+  The routes are in [`src/gateway/envoy.yaml`](src/gateway/envoy.yaml); after changing them, restart the resource `gateway`.
 - **Search by meaning**: type "đồ mặc mùa đông" and find a coat. The resource `embeddings` runs the model on your machine. The first
   start downloads its image and the model (278 MB); its log says when it is ready. It takes about 400 MB of memory while someone
   searches and gives it back after five minutes. To do without: `aspire run -- --SearchByMeaning=false`, and remove the
@@ -379,7 +379,7 @@ doesn't support 7 yet.
 | `src/cart/MicroCommerce.Cart.Tests` | The rules of a Cart and of money. The whole service on a real PostgreSQL (FastEndpoints.Testing) with signed test tokens: every endpoint, what Checkout asks with gRPC, and a Catalog or Inventory that is away | A container runtime (Testcontainers: PostgreSQL) |
 | `src/inventory/MicroCommerce.Inventory.Tests` | The rules of stock and Reservations. The whole service in the same way: every endpoint, what Checkout and Cart ask with gRPC, 200 Orders racing for 10 units, and a start without a database | A container runtime (Testcontainers: PostgreSQL) |
 | `src/aspire/MicroCommerce.ToolingTests` | The Helm chart that `aspire deploy` installs, and that `deploy/` keeps up with it. That no token stays in a browser trace | Nothing |
-| `src/aspire/MicroCommerce.IntegrationTests` | The whole AppHost (Aspire.Hosting.Testing): every resource healthy, real Keycloak tokens against Cart and Inventory, a restart of Checkout while an Order waits, Payment, Inventory and Checkout killed in the middle of a purchase, what the API gateway passes on, the Refund of a late payment, and the Notifications and email that follow | A container runtime, Go, Rust, uv, Node.js and the Dapr CLI (`dapr init --slim`) |
+| `src/aspire/MicroCommerce.IntegrationTests` | The whole AppHost (Aspire.Hosting.Testing): every resource healthy, real Keycloak tokens against Cart and Inventory, a restart of Checkout while an Order waits, Payment, Inventory and Checkout killed in the middle of a purchase, which service the API gateway passes each path on to, the Refund of a late payment, and the Notifications and email that follow | A container runtime, Go, Rust, uv, Node.js and the Dapr CLI (`dapr init --slim`) |
 | `src/aspire/MicroCommerce.E2ETests` | What a person does in Chromium against the whole AppHost: sign-in and passkeys, a Buyer's browsing, Cart, Order and payment up to the email in Mailpit, what an Admin does with Categories, Products and Orders, and the shop on a phone without a connection | What the integration tests need, and port 5174 free. Chromium downloads itself on the first run |
 | `src/aspire/e2e` (Playwright) | The browser tests in TypeScript, so far one whole purchase. The suite above runs them too, against the same shop | The same |
 | `src/checkout` (Go) | The rules of an address and a total, and the saga when others are away for minutes, on Temporal's test clock. The whole service on real systems, with the other services played over real gRPC: placing, races, payment, a window that closes, late money, who may see what | A container runtime (Testcontainers: PostgreSQL and Temporal). `-short` runs the unit tests only, without one |
