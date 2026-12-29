@@ -1,0 +1,109 @@
+# Dependabot looks for newer versions every Monday. Per ecosystem, the minor and patch updates come as one pull request.
+# A major update comes alone, because it can need changes in the code, except for packages that must move together.
+# Security updates don't wait for Monday or the cooldown, which gives others time to notice a bad release.
+#
+# Not here: the image tags in deploy/k8s, because they have to match the ones in the AppHost, which Dependabot can't read.
+version: 2
+updates:
+  # Checkout, Notifications, and the chassis that both use
+  - package-ecosystem: gomod
+    directories: [/src/chassis, /src/checkout, /src/notifications]
+    schedule: { interval: weekly, day: monday, time: "07:00", timezone: Asia/Ho_Chi_Minh }
+    cooldown: { default-days: 7 }
+    # Also the indirect ones: the services' go.mod files list what the chassis brings in, and CI checks that they are tidy.
+    allow:
+      - dependency-type: all
+    groups:
+      go:
+        update-types: [minor, patch]
+      go-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  # Media
+  - package-ecosystem: cargo
+    directory: /src/media
+    schedule: { interval: weekly, day: monday, time: "07:00", timezone: Asia/Ho_Chi_Minh }
+    cooldown: { default-days: 7 }
+    groups:
+      rust:
+        update-types: [minor, patch]
+      rust-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  # Cart, Inventory and Aspire: their versions are all in Directory.Packages.props, and dotnet-ef's in dotnet-tools.json
+  - package-ecosystem: nuget
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "07:00", timezone: Asia/Ho_Chi_Minh }
+    cooldown: { default-days: 7 }
+    groups:
+      dotnet:
+        update-types: [minor, patch]
+      aspire-major:
+        patterns: ["Aspire.*", "CommunityToolkit.Aspire.*"]
+        update-types: [major]
+      microsoft-major:
+        patterns: ["Microsoft.AspNetCore.*", "Microsoft.Bcl.*", "Microsoft.EntityFrameworkCore.*", "Microsoft.Extensions.*", dotnet-ef]
+        update-types: [major]
+      fastendpoints-major:
+        patterns: ["FastEndpoints*"]
+        update-types: [major]
+      dotnet-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  # Catalog
+  - package-ecosystem: uv
+    directory: /src/catalog
+    schedule: { interval: weekly, day: monday, time: "07:00", timezone: Asia/Ho_Chi_Minh }
+    cooldown: { default-days: 7 }
+    groups:
+      python:
+        update-types: [minor, patch]
+      python-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  # Payment and the web app
+  - package-ecosystem: npm
+    directories: [/src/payment, /src/web]
+    schedule: { interval: weekly, day: monday, time: "07:00", timezone: Asia/Ho_Chi_Minh }
+    cooldown: { default-days: 7 }
+    groups:
+      typescript:
+        update-types: [minor, patch]
+      react-major:
+        patterns: [react, react-dom, "@types/react", "@types/react-dom"]
+        update-types: [major]
+      testcontainers-major:
+        patterns: [testcontainers, "@testcontainers/*"]
+        update-types: [major]
+      typescript-security:
+        applies-to: security-updates
+        patterns: ["*"]
+    ignore:
+      # Follows the version of Node.js, which is changed by hand.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
+
+  # The Dockerfiles of the web app and Notifications
+  - package-ecosystem: docker
+    directories: [/deploy, /src/notifications]
+    schedule: { interval: weekly, day: monday, time: "07:00", timezone: Asia/Ho_Chi_Minh }
+    cooldown: { default-days: 7 }
+    groups:
+      docker:
+        update-types: [minor, patch]
+    ignore:
+      # Not every major version of Node.js gets long-term support.
+      - dependency-name: node
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "07:00", timezone: Asia/Ho_Chi_Minh }
+    cooldown: { default-days: 7 }
+    groups:
+      github-actions:
+        patterns: ["*"]
