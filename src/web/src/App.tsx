@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from 'react-oidc-context'
-import { CircleUserRoundIcon, FingerprintIcon, LogOutIcon, ReceiptTextIcon, ShieldIcon, ShoppingBagIcon, ShoppingCartIcon } from 'lucide-react'
-import { Link } from 'react-router'
-import { ButtonLink } from '@/components/button-link'
+import { CircleUserRoundIcon, FingerprintIcon, LogOutIcon, ReceiptTextIcon, ShieldIcon, ShoppingBagIcon, ShoppingCartIcon, StoreIcon } from 'lucide-react'
+import { cn } from 'cn'
+import { Link, NavLink, type NavLinkProps } from 'react-router'
 import { ErrorAlert } from '@/components/page'
 import { ThemeToggle, useApplyTheme } from '@/components/theme'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -71,6 +71,20 @@ function Account() {
   )
 }
 
+/** A button in the header; on a phone, a tab at the bottom of the screen. */
+function NavTab({ className, ...props }: Omit<NavLinkProps, 'className'> & { className?: string }) {
+  return (
+    <NavLink
+      className={cn(
+        buttonVariants({ variant: 'ghost' }),
+        'max-sm:h-14 max-sm:flex-1 max-sm:flex-col max-sm:gap-1 max-sm:text-xs max-sm:text-muted-foreground max-sm:aria-[current=page]:text-brand',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
 /** Where the signed-in Account can go, by what it is: Buyer or Admin. */
 function HeaderNav() {
   const { token, me } = useSession()
@@ -79,18 +93,25 @@ function HeaderNav() {
   if (!me) return null
 
   return (
-    <nav className="flex flex-wrap items-center gap-1 max-sm:-mx-2.5 max-sm:w-full max-sm:[&_svg]:hidden">
+    <nav
+      aria-label="Main"
+      className="flex items-center gap-1 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:border-t max-sm:bg-background max-sm:px-2 max-sm:pt-1 max-sm:pb-[max(0.25rem,env(safe-area-inset-bottom))]"
+    >
+      {/* On a wider screen the shop's name in the header is enough. */}
+      <NavTab to="/" end className="sm:hidden">
+        <StoreIcon /> Shop
+      </NavTab>
       {me.isAdmin && (
-        <ButtonLink variant="ghost" to="/admin">
+        <NavTab to="/admin">
           <ShieldIcon /> Admin
-        </ButtonLink>
+        </NavTab>
       )}
-      <ButtonLink variant="ghost" to="/orders">
+      <NavTab to="/orders">
         <ReceiptTextIcon /> Orders
-      </ButtonLink>
-      <ButtonLink variant="ghost" to="/cart">
+      </NavTab>
+      <NavTab to="/cart">
         <ShoppingCartIcon /> Cart{count !== undefined && ` (${count})`}
-      </ButtonLink>
+      </NavTab>
     </nav>
   )
 }
@@ -120,7 +141,8 @@ export function App() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur">
+      {/* No blur on a phone: it would tie the tab bar to the header instead of to the screen. */}
+      <header className="sticky top-0 z-40 border-b bg-background sm:bg-background/85 sm:backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
           <h1 className="mr-auto text-lg font-semibold tracking-tight">
             <Link to="/" className="flex items-center gap-2">
@@ -136,7 +158,7 @@ export function App() {
           <HeaderNav />
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-8">
+      <main className="mx-auto max-w-6xl px-4 py-8 max-sm:pt-5 max-sm:pb-28">
         <Notices />
         <AppRoutes />
       </main>

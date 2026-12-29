@@ -28,12 +28,16 @@ export function useTheme(): Theme {
   return useThemeChoice((state) => state.chosen) ?? system
 }
 
+/** `--background` of each theme, for the browser's own bars. */
+const barColour: Record<Theme, string> = { light: '#ffffff', dark: '#0a0a0a' }
+
 /** Puts the theme on the page. Call it once, at the root. */
 export function useApplyTheme() {
   const theme = useTheme()
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
     document.documentElement.style.colorScheme = theme
+    for (const bar of document.querySelectorAll<HTMLMetaElement>('meta[name=theme-color]')) bar.content = barColour[theme]
   }, [theme])
 }
 

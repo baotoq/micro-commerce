@@ -137,6 +137,8 @@
     }
   body {
     @apply bg-background text-foreground;
+    /* Beside a phone's camera when it is held sideways. */
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
     }
   html {
     @apply font-sans;

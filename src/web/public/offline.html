@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>MicroCommerce can't be reached</title>
+    <!-- Complete in itself: without a connection there is no other file to load. Raise CACHE in sw.js after a change. -->
+    <style>
+      body {
+        display: grid;
+        place-items: center;
+        min-height: 100svh;
+        margin: 0;
+        padding: 1.5rem;
+        box-sizing: border-box;
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+        text-align: center;
+        color: light-dark(#0a0a0a, #fafafa);
+        background: light-dark(#ffffff, #0a0a0a);
+      }
+      h1 {
+        margin: 0 0 0.5rem;
+        font-size: 1.5rem;
+      }
+      p {
+        margin: 0 0 1.5rem;
+        color: light-dark(#666666, #a1a1a1);
+      }
+      button {
+        padding: 0.75rem 1.5rem;
+        border: 0;
+        border-radius: 2rem;
+        font: inherit;
+        font-weight: 500;
+        color: #ffffff;
+        background: #1447e6;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>The shop can't be reached</h1>
+      <p>Check your connection, then try again.</p>
+      <button type="button">Try again</button>
+    </main>
+    <script>
+      // The address is still the page that was asked for, so loading it again goes there.
+      document.querySelector('button').addEventListener('click', () => location.reload())
+      // By itself once the shop answers again. The browser's "online" event isn't enough: it can come too early, and says
+      // nothing when it was the shop that was away.
+      setInterval(() => {
+        if (!document.hidden) fetch('/', { method: 'HEAD', cache: 'no-store' }).then(() => location.reload(), () => {})
+      }, 3000)
+    </script>
+  </body>
+</html>
