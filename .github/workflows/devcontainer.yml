@@ -12,6 +12,7 @@ on:
       - Directory.Packages.props
       - global.json
       - src/*/package.json
+      - src/aspire/e2e/package.json
       - src/*/go.mod
       - src/catalog/.python-version
       - src/media/rust-toolchain.toml

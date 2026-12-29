@@ -65,9 +65,9 @@ updates:
         applies-to: security-updates
         patterns: ["*"]
 
-  # Payment and the web app
+  # Payment, the web app and the browser tests in TypeScript
   - package-ecosystem: npm
-    directories: [/src/payment, /src/web]
+    directories: [/src/payment, /src/web, /src/aspire/e2e]
     schedule: { interval: weekly, day: monday, time: "07:00", timezone: Asia/Ho_Chi_Minh }
     cooldown: { default-days: 7 }
     groups:

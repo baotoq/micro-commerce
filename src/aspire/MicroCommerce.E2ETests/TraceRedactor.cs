@@ -5,8 +5,9 @@ using System.Text.RegularExpressions;
 namespace MicroCommerce.E2ETests;
 
 /// <summary>
-/// Removes bearer tokens from a Playwright trace before it is kept (research R6, constitution IV). A trace
-/// records every request's headers and bodies, so it holds the web app's access, ID and refresh tokens.
+/// Removes bearer tokens and passwords from Playwright's traces and texts before they are kept (research R6, constitution IV).
+/// A trace records every request's headers and bodies, so it holds the web app's access, ID and refresh tokens. One that
+/// records a sign-in also holds the password.
 /// </summary>
 public static partial class TraceRedactor
 {
@@ -18,26 +19,50 @@ public static partial class TraceRedactor
     [GeneratedRegex(@"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*", RegexOptions.None, matchTimeoutMilliseconds: 10_000)]
     private static partial Regex Jwt();
 
-    /// <summary>Rewrites the zip in place, with every JWT replaced.</summary>
-    public static void Redact(string zipPath)
+    /// <summary>Replaces every JWT, and every one of the <paramref name="secrets"/>.</summary>
+    public static string Redact(string text, IReadOnlyCollection<string> secrets) =>
+        secrets.Aggregate(Jwt().Replace(text, Replacement), (redacted, secret) => redacted.Replace(secret, Replacement, StringComparison.Ordinal));
+
+    /// <summary>Rewrites the zip in place, without JWTs and <paramref name="secrets"/>.</summary>
+    public static void RedactZip(string zipPath, IReadOnlyCollection<string> secrets)
     {
         using var zip = ZipFile.Open(zipPath, ZipArchiveMode.Update);
         foreach (var entry in zip.Entries.ToList())
         {
-            if (ReadText(entry) is not { } text) continue;
-
-            var redacted = Jwt().Replace(text, Replacement);
-            if (redacted == text) continue;
-
             using var stream = entry.Open();
-            stream.SetLength(0);
-            stream.Write(StrictUtf8.GetBytes(redacted));
+            Redact(stream, secrets);
         }
     }
 
-    private static string? ReadText(ZipArchiveEntry entry)
+    /// <summary>Rewrites every file in the folder in place: the traces, and the texts next to them, such as a page's content.</summary>
+    public static void RedactFolder(string folder, IReadOnlyCollection<string> secrets)
     {
-        using var stream = entry.Open();
+        foreach (var path in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+        {
+            if (Path.GetExtension(path) == ".zip")
+            {
+                RedactZip(path, secrets);
+                continue;
+            }
+
+            using var stream = File.Open(path, FileMode.Open, FileAccess.ReadWrite);
+            Redact(stream, secrets);
+        }
+    }
+
+    private static void Redact(Stream stream, IReadOnlyCollection<string> secrets)
+    {
+        if (ReadText(stream) is not { } text) return;
+
+        var redacted = Redact(text, secrets);
+        if (redacted == text) return;
+
+        stream.SetLength(0);
+        stream.Write(StrictUtf8.GetBytes(redacted));
+    }
+
+    private static string? ReadText(Stream stream)
+    {
         using var buffer = new MemoryStream();
         stream.CopyTo(buffer);
         try
