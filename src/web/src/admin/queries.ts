@@ -10,7 +10,7 @@ import type { AdminProduct, AdminProductSummary, Stock } from './types'
 export const adminProductsQuery = (page: number, token: string | undefined) =>
   queryOptions({
     queryKey: ['admin', 'products', page],
-    queryFn: () => getJson<Page<AdminProductSummary>>(`/api/admin/products?page=${page}`, token),
+    queryFn: () => getJson<Page<AdminProductSummary>>(`/api/catalog/admin/products?page=${page}`, token),
     enabled: token !== undefined,
     placeholderData: keepPreviousData,
   })
@@ -19,12 +19,12 @@ export const adminProductsQuery = (page: number, token: string | undefined) =>
 export const adminProductQuery = (id: string | undefined, token: string | undefined) =>
   queryOptions({
     queryKey: ['admin', 'product', id],
-    queryFn: () => getJson<AdminProduct>(`/api/admin/products/${id}`, token),
+    queryFn: () => getJson<AdminProduct>(`/api/catalog/admin/products/${id}`, token),
     enabled: Boolean(id) && token !== undefined,
     ...forForm,
   })
 
-const getStock = (productIds: string[], token: string | undefined) => getJson<Stock[]>(`/api/admin/stock?${productsParams(productIds)}`, token)
+const getStock = (productIds: string[], token: string | undefined) => getJson<Stock[]>(`/api/inventory/admin/stock?${productsParams(productIds)}`, token)
 
 /** What is on hand of each Product, by its ID. */
 export const stockQuery = (productIds: string[], token: string | undefined) =>
@@ -51,7 +51,7 @@ export const adminOrdersQuery = (status: string, page: number, token: string | u
     queryFn: () => {
       const params = new URLSearchParams({ page: String(page) })
       if (status) params.set('status', status)
-      return getJson<Page<Order>>(`/api/admin/orders?${params}`, token)
+      return getJson<Page<Order>>(`/api/checkout/admin/orders?${params}`, token)
     },
     enabled: token !== undefined,
     placeholderData: keepPreviousData,
@@ -71,7 +71,7 @@ type AdminRefund = {
 export const adminRefundsQuery = (page: number, token: string | undefined) =>
   queryOptions({
     queryKey: ['admin', 'refunds', page],
-    queryFn: () => getJson<Page<AdminRefund>>(`/api/refunds?page=${page}`, token),
+    queryFn: () => getJson<Page<AdminRefund>>(`/api/payment/refunds?page=${page}`, token),
     enabled: token !== undefined,
     placeholderData: keepPreviousData,
   })

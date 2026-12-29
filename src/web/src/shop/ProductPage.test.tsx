@@ -47,14 +47,14 @@ describe('ProductPage', () => {
     [5, '90,000 · 5 available'],
     [0, '90,000 · Sold out'],
   ])('shows the price and an Availability of %i', async (availability, text) => {
-    serve({ '/api/shop/products/p1': answer(product), '/api/availability?productIds=p1': answer([{ productId: 'p1', availability }]) })
+    serve({ '/api/catalog/shop/products/p1': answer(product), '/api/inventory/availability?productIds=p1': answer([{ productId: 'p1', availability }]) })
     open()
 
     await waitFor(async () => expect(await price()).toBe(text))
   })
 
   it('shows the Product also while nobody knows how many there are', async () => {
-    serve({ '/api/shop/products/p1': answer(product), '/api/availability?productIds=p1': answer({ title: 'Away' }, 503) })
+    serve({ '/api/catalog/shop/products/p1': answer(product), '/api/inventory/availability?productIds=p1': answer({ title: 'Away' }, 503) })
     open()
 
     expect(await price()).toBe('90,000')
@@ -64,9 +64,9 @@ describe('ProductPage', () => {
   it('recommends other Products, and says which of them are sold out', async () => {
     const card = (id: string, name: string) => ({ id, name, categoryId: 'c1', price: 50_000, coverImageId: null })
     serve({
-      '/api/shop/products/p1': answer(product),
-      '/api/shop/products/p1/recommendations': answer([card('p2', 'Bowl'), card('p3', 'Plate')]),
-      '/api/availability?productIds=p2&productIds=p3': answer([{ productId: 'p2', availability: 3 }, { productId: 'p3', availability: 0 }]),
+      '/api/catalog/shop/products/p1': answer(product),
+      '/api/catalog/shop/products/p1/recommendations': answer([card('p2', 'Bowl'), card('p3', 'Plate')]),
+      '/api/inventory/availability?productIds=p2&productIds=p3': answer([{ productId: 'p2', availability: 3 }, { productId: 'p3', availability: 0 }]),
     })
     open()
 
@@ -76,7 +76,7 @@ describe('ProductPage', () => {
   })
 
   it('says when the Product is not available', async () => {
-    serve({ '/api/shop/products/p1': answer({ title: 'Not Found' }, 404) })
+    serve({ '/api/catalog/shop/products/p1': answer({ title: 'Not Found' }, 404) })
     open()
 
     expect(await screen.findByText('This Product is not available.')).toBeTruthy()

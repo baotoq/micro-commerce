@@ -121,7 +121,7 @@ func (s *Orders) place(ctx context.Context, r http.Context) (order, error) {
 	if err != nil {
 		return order{}, err
 	}
-	r.Response().Header().Set("Location", "/api/orders/"+placed.ID.String())
+	r.Response().Header().Set("Location", "orders/"+placed.ID.String())
 	return show(placed), nil
 }
 

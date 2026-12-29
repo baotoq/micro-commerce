@@ -58,8 +58,8 @@ function ProductEditor({ product }: Readonly<{ product: AdminProduct | undefined
   const save = useMutation({
     mutationFn: (body: object) =>
       product
-        ? sendJson<AdminProduct>(`/api/admin/products/${product.id}`, { token, method: 'PUT', body: { ...body, version: product.version } })
-        : sendJson<AdminProduct>('/api/admin/products', { token, body }),
+        ? sendJson<AdminProduct>(`/api/catalog/admin/products/${product.id}`, { token, method: 'PUT', body: { ...body, version: product.version } })
+        : sendJson<AdminProduct>('/api/catalog/admin/products', { token, body }),
     onSuccess: (saved) => {
       if (!product) return navigate(`/admin/products/${saved.id}`)
       queryClient.setQueryData(adminProductQuery(saved.id, token).queryKey, saved)

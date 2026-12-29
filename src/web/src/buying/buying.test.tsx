@@ -73,7 +73,7 @@ describe('buying pages', () => {
     vi.mocked(useAuth).mockReturnValue({ isAuthenticated: false, signinRedirect } as unknown as ReturnType<typeof useAuth>)
     window.history.replaceState({}, '', '/products/p1')
     serve({
-      'GET /api/shop/products/p1': () => ({
+      'GET /api/catalog/shop/products/p1': () => ({
         body: {
           id: 'p1', name: 'Mug', description: null, category: { id: 'c', name: 'Kitchen' }, price: 1, imageIds: [],
         },
@@ -102,8 +102,8 @@ describe('buying pages', () => {
     }
     const calls = serve({
       'GET /api/cart': () => ({ body: cart }),
-      'POST /api/orders': () => ({ status: 201, body: order }),
-      'GET /api/orders/o1': () => ({ body: order }),
+      'POST /api/checkout/orders': () => ({ status: 201, body: order }),
+      'GET /api/checkout/orders/o1': () => ({ body: order }),
     })
     open('/checkout')
 
@@ -121,8 +121,8 @@ describe('buying pages', () => {
     const placed = { id: 'o1', status: 'Cancelled', lines: [], deliveryAddress: {} }
     serve({
       'GET /api/cart': () => ({ body: cart }),
-      'POST /api/orders': () => ({ status: 201, body: placed }),
-      'GET /api/orders/o1': () => ({ body: placed }),
+      'POST /api/checkout/orders': () => ({ status: 201, body: placed }),
+      'GET /api/checkout/orders/o1': () => ({ body: placed }),
     })
     renderWithQueries(
       <MemoryRouter initialEntries={['/cart']}>
@@ -166,8 +166,8 @@ describe('buying pages', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     let status = 'AwaitingPayment'
     const expiresAt = new Date(Date.now() + 60_000).toISOString()
-    const calls = serve({ 'GET /api/orders/o1': () => ({ body: { id: 'o1', status, expiresAt, lines: [], deliveryAddress: {} } }) })
-    const reads = () => calls.filter((c) => c.key === 'GET /api/orders/o1').length
+    const calls = serve({ 'GET /api/checkout/orders/o1': () => ({ body: { id: 'o1', status, expiresAt, lines: [], deliveryAddress: {} } }) })
+    const reads = () => calls.filter((c) => c.key === 'GET /api/checkout/orders/o1').length
     open('/orders/o1')
     await screen.findByText('Awaiting Payment')
 
@@ -191,9 +191,9 @@ describe('buying pages', () => {
 
     it('sends the Buyer to the payment provider', async () => {
       const calls = serve({
-          'GET /api/orders/o1': () => ({ body: awaiting }),
-        'GET /api/payments/o1': () => ({ body: unpaid }),
-        'POST /api/payments/o1/attempts': () => ({ status: 201, body: { attemptId: 'a1', redirectUrl: '/simulated-provider/a1' } }),
+          'GET /api/checkout/orders/o1': () => ({ body: awaiting }),
+        'GET /api/payment/payments/o1': () => ({ body: unpaid }),
+        'POST /api/payment/payments/o1/attempts': () => ({ status: 201, body: { attemptId: 'a1', redirectUrl: '/simulated-provider/a1' } }),
       })
       open('/orders/o1')
 
@@ -205,8 +205,8 @@ describe('buying pages', () => {
 
     it('says that the last payment failed and offers another try', async () => {
       serve({
-          'GET /api/orders/o1': () => ({ body: awaiting }),
-        'GET /api/payments/o1': () => ({ body: { ...unpaid, attempts: [{ id: 'a1', status: 'Failed' }] } }),
+          'GET /api/checkout/orders/o1': () => ({ body: awaiting }),
+        'GET /api/payment/payments/o1': () => ({ body: { ...unpaid, attempts: [{ id: 'a1', status: 'Failed' }] } }),
       })
       open('/orders/o1')
 
@@ -216,9 +216,9 @@ describe('buying pages', () => {
 
     it('says when the provider cannot be reached', async () => {
       serve({
-          'GET /api/orders/o1': () => ({ body: awaiting }),
-        'GET /api/payments/o1': () => ({ body: unpaid }),
-        'POST /api/payments/o1/attempts': () => ({ status: 503, body: { type: 'payment-unavailable', title: "Payment isn't available right now." } }),
+          'GET /api/checkout/orders/o1': () => ({ body: awaiting }),
+        'GET /api/payment/payments/o1': () => ({ body: unpaid }),
+        'POST /api/payment/payments/o1/attempts': () => ({ status: 503, body: { type: 'payment-unavailable', title: "Payment isn't available right now." } }),
       })
       open('/orders/o1')
 
@@ -231,7 +231,7 @@ describe('buying pages', () => {
     it('waits until Payment knows the Order', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
       let reply: Reply = { status: 404, body: {} }
-      serve({ 'GET /api/orders/o1': () => ({ body: awaiting }), 'GET /api/payments/o1': () => reply })
+      serve({ 'GET /api/checkout/orders/o1': () => ({ body: awaiting }), 'GET /api/payment/payments/o1': () => reply })
       open('/orders/o1')
       expect(await screen.findByText('Getting the payment ready.')).toBeTruthy()
       const pay = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Pay 270,000' })
@@ -247,7 +247,7 @@ describe('buying pages', () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
       let order: object = awaiting
       let payment: object = { ...unpaid, attempts: [{ id: 'a1', status: 'InProgress' }] }
-      serve({ 'GET /api/orders/o1': () => ({ body: order }), 'GET /api/payments/o1': () => ({ body: payment }) })
+      serve({ 'GET /api/checkout/orders/o1': () => ({ body: order }), 'GET /api/payment/payments/o1': () => ({ body: payment }) })
       open('/orders/o1')
       expect(await screen.findByText(/Waiting for the payment provider/)).toBeTruthy()
 
@@ -269,8 +269,8 @@ describe('buying pages', () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
       const refund = { id: 'r1', amount: 270_000, cause: 'TooLate', completedAt: null as string | null }
       serve({
-          'GET /api/orders/o1': () => ({ body: { ...awaiting, status: 'Cancelled' } }),
-        'GET /api/payments/o1': () => ({ body: { ...unpaid, attempts: [{ id: 'a1', status: 'Abandoned' }], refunds: [refund] } }),
+          'GET /api/checkout/orders/o1': () => ({ body: { ...awaiting, status: 'Cancelled' } }),
+        'GET /api/payment/payments/o1': () => ({ body: { ...unpaid, attempts: [{ id: 'a1', status: 'Abandoned' }], refunds: [refund] } }),
       })
       open('/orders/o1')
       expect(await screen.findByText('Refund in progress')).toBeTruthy()
@@ -284,10 +284,10 @@ describe('buying pages', () => {
 
     it('decides at the simulated provider and returns', async () => {
       const calls = serve({
-          'GET /api/simulated-provider/payments/a1': () => ({ body: { attemptId: 'a1', amount: 270_000, returnPath: '/orders/o1', status: 'Open' } }),
-        'POST /api/simulated-provider/payments/a1/decision': () => ({ body: {} }),
-        'GET /api/orders/o1': () => ({ body: awaiting }),
-        'GET /api/payments/o1': () => ({ body: { ...unpaid, attempts: [{ id: 'a1', status: 'InProgress' }] } }),
+          'GET /api/payment/simulated-provider/payments/a1': () => ({ body: { attemptId: 'a1', amount: 270_000, returnPath: '/orders/o1', status: 'Open' } }),
+        'POST /api/payment/simulated-provider/payments/a1/decision': () => ({ body: {} }),
+        'GET /api/checkout/orders/o1': () => ({ body: awaiting }),
+        'GET /api/payment/payments/o1': () => ({ body: { ...unpaid, attempts: [{ id: 'a1', status: 'InProgress' }] } }),
       })
       open('/simulated-provider/a1')
 
@@ -304,7 +304,7 @@ describe('buying pages', () => {
     let total = 270_000
     serve({
       'GET /api/cart': () => ({ body: { ...cart, total } }),
-      'POST /api/orders': () => {
+      'POST /api/checkout/orders': () => {
         total = 300_000
         return { status: 409, body: { type: 'order-total-changed', title: 'The total changed.' } }
       },

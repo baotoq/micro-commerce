@@ -267,7 +267,7 @@ public class BuyerBrowsingTests(ShopFixture fixture) : BrowserTest(fixture)
         await Expect(Page.GetByRole(AriaRole.Button, new() { Name = "Use light theme" })).ToBeVisibleAsync();
     }
 
-    private static bool IsListing(string url) => url.Contains("/api/shop/products?");
+    private static bool IsListing(string url) => url.Contains("/api/catalog/shop/products?");
 
     private static Func<string, bool> IsListingFor(string query) => url => IsListing(url) && url.Contains($"query={query}");
 

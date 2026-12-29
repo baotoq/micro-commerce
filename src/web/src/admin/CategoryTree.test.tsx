@@ -25,9 +25,9 @@ describe('CategoryTree', () => {
   })
 
   it.each([
-    ['Add top-level Category', '', ['POST', '/api/admin/categories', '{"name":"Garden","parentId":null}']],
-    ['Add a child to Home', '', ['POST', '/api/admin/categories', '{"name":"Garden","parentId":"c1"}']],
-    ['Rename Home', 'Home', ['PUT', '/api/admin/categories/c1', '{"name":"Garden"}']],
+    ['Add top-level Category', '', ['POST', '/api/catalog/admin/categories', '{"name":"Garden","parentId":null}']],
+    ['Add a child to Home', '', ['POST', '/api/catalog/admin/categories', '{"name":"Garden","parentId":"c1"}']],
+    ['Rename Home', 'Home', ['PUT', '/api/catalog/admin/categories/c1', '{"name":"Garden"}']],
   ])('%s asks for a name in a dialog', async (button, initial, call) => {
     fireEvent.click(await screen.findByRole('button', { name: button }))
     const name = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Category name' })
@@ -47,6 +47,6 @@ describe('CategoryTree', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete Home' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
-    await waitFor(() => expect(calls()).toEqual([['DELETE', '/api/admin/categories/c1', undefined]]))
+    await waitFor(() => expect(calls()).toEqual([['DELETE', '/api/catalog/admin/categories/c1', undefined]]))
   })
 })

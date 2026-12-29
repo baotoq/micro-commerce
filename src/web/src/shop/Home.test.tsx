@@ -7,8 +7,8 @@ import { Home } from './Home'
 /** A shop with two pages of one Product each. Its name says what was asked for. */
 function answer(input: RequestInfo | URL) {
   const { pathname, searchParams } = new URL(String(input), 'http://localhost')
-  if (pathname === '/api/shop/categories') return Response.json([{ id: 'c1', name: 'Kitchen', children: [] }])
-  if (pathname !== '/api/shop/products') return Response.json([])
+  if (pathname === '/api/catalog/shop/categories') return Response.json([{ id: 'c1', name: 'Kitchen', children: [] }])
+  if (pathname !== '/api/catalog/shop/products') return Response.json([])
   const page = Number(searchParams.get('page'))
   const name = `${searchParams.get('query') ?? 'anything'} in ${searchParams.get('categoryId') ?? 'all'}, page ${page}`
   const items = page > 2 ? [] : [{ id: name, name, categoryId: 'c1', price: 90_000, coverImageId: null }]

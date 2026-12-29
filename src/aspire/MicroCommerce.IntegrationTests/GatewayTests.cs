@@ -8,17 +8,17 @@ public class GatewayTests(AppHostFixture fixture)
 {
     /// <summary>Another service than the right one would answer 404.</summary>
     [Theory]
-    [InlineData("catalog", "/api/shop/categories", HttpStatusCode.OK)]
-    [InlineData("catalog", "/api/admin/products", HttpStatusCode.Unauthorized)]
-    [InlineData("catalog", "/api/admin/categories", HttpStatusCode.MethodNotAllowed)] // It only takes new ones there.
+    [InlineData("catalog", "/api/catalog/shop/categories", HttpStatusCode.OK)]
+    [InlineData("catalog", "/api/catalog/admin/products", HttpStatusCode.Unauthorized)]
+    [InlineData("catalog", "/api/catalog/admin/categories", HttpStatusCode.MethodNotAllowed)] // It only takes new ones there.
     [InlineData("cart", "/api/cart", HttpStatusCode.Unauthorized)]
-    [InlineData("inventory", "/api/availability?productIds=5f0f7c1e-7f5c-4c39-8f6e-0d9b3f1c2a11", HttpStatusCode.OK)]
-    [InlineData("inventory", "/api/admin/stock", HttpStatusCode.Unauthorized)]
-    [InlineData("checkout", "/api/orders", HttpStatusCode.Unauthorized)]
-    [InlineData("checkout", "/api/admin/orders", HttpStatusCode.Unauthorized)]
-    [InlineData("payment", "/api/payments/5f0f7c1e-7f5c-4c39-8f6e-0d9b3f1c2a11", HttpStatusCode.Unauthorized)]
-    [InlineData("payment", "/api/refunds", HttpStatusCode.Unauthorized)]
-    [InlineData("payment", "/api/simulated-provider/payments/not-an-id", HttpStatusCode.BadRequest)]
+    [InlineData("inventory", "/api/inventory/availability?productIds=5f0f7c1e-7f5c-4c39-8f6e-0d9b3f1c2a11", HttpStatusCode.OK)]
+    [InlineData("inventory", "/api/inventory/admin/stock", HttpStatusCode.Unauthorized)]
+    [InlineData("checkout", "/api/checkout/orders", HttpStatusCode.Unauthorized)]
+    [InlineData("checkout", "/api/checkout/admin/orders", HttpStatusCode.Unauthorized)]
+    [InlineData("payment", "/api/payment/payments/5f0f7c1e-7f5c-4c39-8f6e-0d9b3f1c2a11", HttpStatusCode.Unauthorized)]
+    [InlineData("payment", "/api/payment/refunds", HttpStatusCode.Unauthorized)]
+    [InlineData("payment", "/api/payment/simulated-provider/payments/not-an-id", HttpStatusCode.BadRequest)]
     [InlineData("notifications", "/api/notifications", HttpStatusCode.Unauthorized)]
     [InlineData("media", "/api/images", HttpStatusCode.MethodNotAllowed)] // It only takes files there.
     public async Task Each_path_reaches_its_service(string service, string path, HttpStatusCode expected)
@@ -35,6 +35,7 @@ public class GatewayTests(AppHostFixture fixture)
     [Theory]
     [InlineData("/api/shopping")]
     [InlineData("/api/health")]
+    [InlineData("/api/shop/categories")] // It has to say which service.
     public async Task A_path_of_no_service_is_not_found(string path)
     {
         var ct = TestContext.Current.CancellationToken;

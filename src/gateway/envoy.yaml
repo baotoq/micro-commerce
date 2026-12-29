@@ -38,30 +38,21 @@ static_resources:
                         # Envoy answers this one itself, so it tells how the gateway is, not the services.
                         - match: { path: /health }
                           direct_response: { status: 200 }
-                        - match: { path_separated_prefix: /api/shop }
-                          route: { cluster: catalog }
-                        - match: { path_separated_prefix: /api/admin/products }
-                          route: { cluster: catalog }
-                        - match: { path_separated_prefix: /api/admin/categories }
-                          route: { cluster: catalog }
-                        - match: { path_separated_prefix: /api/images }
-                          route: { cluster: media }
+                        # These services have paths with nothing in common, so the browser puts the service's name in front.
+                        # prefix_rewrite takes it out: /api/catalog/shop/products arrives at Catalog as /api/shop/products.
+                        - match: { path_separated_prefix: /api/catalog }
+                          route: { cluster: catalog, prefix_rewrite: /api }
+                        - match: { path_separated_prefix: /api/inventory }
+                          route: { cluster: inventory, prefix_rewrite: /api }
+                        - match: { path_separated_prefix: /api/checkout }
+                          route: { cluster: checkout, prefix_rewrite: /api }
+                        - match: { path_separated_prefix: /api/payment }
+                          route: { cluster: payment, prefix_rewrite: /api }
+                        # All paths of these begin the same already.
                         - match: { path_separated_prefix: /api/cart }
                           route: { cluster: cart }
-                        - match: { path_separated_prefix: /api/availability }
-                          route: { cluster: inventory }
-                        - match: { path_separated_prefix: /api/admin/stock }
-                          route: { cluster: inventory }
-                        - match: { path_separated_prefix: /api/orders }
-                          route: { cluster: checkout }
-                        - match: { path_separated_prefix: /api/admin/orders }
-                          route: { cluster: checkout }
-                        - match: { path_separated_prefix: /api/payments }
-                          route: { cluster: payment }
-                        - match: { path_separated_prefix: /api/refunds }
-                          route: { cluster: payment }
-                        - match: { path_separated_prefix: /api/simulated-provider }
-                          route: { cluster: payment }
+                        - match: { path_separated_prefix: /api/images }
+                          route: { cluster: media }
                         # This answer never ends: it tells the bell what is new. Envoy would cut it off after 15 seconds.
                         - match: { path: /api/notifications/live }
                           route: { cluster: notifications, timeout: 0s }

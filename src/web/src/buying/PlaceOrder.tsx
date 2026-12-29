@@ -26,7 +26,7 @@ export function PlaceOrder() {
   const { data: cart, error: loadError } = useQuery(cartQuery(token))
   const place = useMutation({
     mutationFn: (expectedTotal: number) =>
-      sendJson<Order>('/api/orders', { token, body: { deliveryAddress: address, expectedTotal } }),
+      sendJson<Order>('/api/checkout/orders', { token, body: { deliveryAddress: address, expectedTotal } }),
     onSuccess: (order) => {
       void navigate(`/orders/${order.id}`)
       clear()

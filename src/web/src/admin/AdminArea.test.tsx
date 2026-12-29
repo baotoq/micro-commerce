@@ -59,11 +59,11 @@ describe('AdminArea', () => {
     })
 
     fireEvent.click(await screen.findByRole('button', { name: 'Mark as delivered' }))
-    expect(calls).not.toContain('POST /api/admin/orders/o1/deliver')
+    expect(calls).not.toContain('POST /api/checkout/admin/orders/o1/deliver')
     fireEvent.click((await screen.findAllByRole('button', { name: 'Mark as delivered' })).at(-1)!)
 
     expect(await screen.findByText(/^Delivered on/)).toBeTruthy()
-    expect(calls).toContain('POST /api/admin/orders/o1/deliver')
+    expect(calls).toContain('POST /api/checkout/admin/orders/o1/deliver')
     expect(screen.queryByRole('button', { name: 'Mark as delivered' })).toBeNull()
   })
 
@@ -85,6 +85,6 @@ describe('AdminArea', () => {
     fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'Cancelled' } })
 
     expect(await screen.findByText('No Orders here.')).toBeTruthy()
-    expect(calls.at(-1)).toBe('GET /api/admin/orders?page=1&status=Cancelled')
+    expect(calls.at(-1)).toBe('GET /api/checkout/admin/orders?page=1&status=Cancelled')
   })
 })

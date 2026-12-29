@@ -281,6 +281,7 @@ Checkout from `src/checkout/internal/data/migrations`, and the notification serv
 ## OpenAPI files
 
 Each service describes the HTTP API that the web app calls in an `openapi.yaml` in its folder, such as `src/cart/openapi.yaml`.
+The web app reaches Catalog, Inventory, Checkout and Payment through the gateway with their name in front: `/api/orders` of Checkout is `/api/checkout/orders` there.
 The files are generated from the code, so don't edit them. After changing an endpoint, write its service's file again and commit it:
 
 | Service | Command |
