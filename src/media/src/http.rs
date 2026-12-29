@@ -7,13 +7,18 @@ use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, FromRequest, MatchedPath, Path, Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{delete, get, post};
+use axum::routing::get;
 use axum::{Json, Router};
 use serde::Serialize;
 use tokio::sync::Semaphore;
 use tower_http::timeout::TimeoutLayer;
 use tower_http::trace::TraceLayer;
 use tracing::{Span, field};
+use utoipa::ToSchema;
+use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};
+use utoipa::openapi::{Info, OpenApi, OpenApiBuilder};
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
 use uuid::Uuid;
 
 use crate::auth::{Auth, Denied};
@@ -40,10 +45,16 @@ struct App {
     resizes: Arc<Semaphore>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 struct Uploaded {
     id: Uuid,
 }
+
+/// The bytes of an image file.
+#[derive(ToSchema)]
+#[schema(value_type = String, format = Binary)]
+#[expect(dead_code, reason = "only its schema is used")]
+struct ImageFile(Vec<u8>);
 
 pub fn router(auth: Auth, storage: Storage) -> Router {
     let app = App {
@@ -52,10 +63,7 @@ pub fn router(auth: Auth, storage: Storage) -> Router {
         uploads: Arc::new(Semaphore::new(UPLOADS)),
         resizes: Arc::new(Semaphore::new(RESIZES)),
     };
-    Router::new()
-        .route("/api/images", post(upload))
-        .route("/api/images/{id}", delete(remove))
-        .route("/api/images/{id}/{width}", get(read))
+    Router::from(images())
         .layer(DefaultBodyLimit::max(MAX_FILE_BYTES))
         .layer(TimeoutLayer::with_status_code(StatusCode::REQUEST_TIMEOUT, TIMEOUT))
         .layer(TraceLayer::new_for_http().make_span_with(start_span).on_request(()).on_response(end_span))
@@ -64,7 +72,43 @@ pub fn router(auth: Auth, storage: Storage) -> Router {
         .with_state(app)
 }
 
+/// What the web app calls, with its description.
+fn images() -> OpenApiRouter<App> {
+    OpenApiRouter::new().routes(routes!(upload)).routes(routes!(remove)).routes(routes!(read))
+}
+
+/// The description of the HTTP API, which is committed as `openapi.yaml`.
+#[must_use]
+pub fn openapi() -> OpenApi {
+    let mut document = OpenApiBuilder::new().info(Info::new("Media", "1.0.0")).build();
+    document.merge(images().into_openapi());
+    let bearer = HttpBuilder::new().scheme(HttpAuthScheme::Bearer).bearer_format("JWT").build();
+    document.components.get_or_insert_default().add_security_scheme("bearer", SecurityScheme::Http(bearer));
+    document
+}
+
 /// Takes the file as the request's body and answers with its ID.
+#[utoipa::path(
+    post,
+    path = "/api/images",
+    operation_id = "uploadImage",
+    summary = "Upload an image",
+    description = "The body is the file itself: a JPEG, PNG or WebP image of at most 10 MB and 25 megapixels.",
+    request_body(content = ImageFile, content_type = "image/*"),
+    security(("bearer" = [])),
+    responses(
+        (status = 201, description = "Stored in every width.", body = Uploaded),
+        (status = 400, description = "The file couldn't be read.", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "Not signed in.", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Not an Admin.", body = Problem, content_type = "application/problem+json"),
+        (status = 408, description = "It took more than a minute."),
+        (status = 413, description = "image-too-large", body = Problem, content_type = "application/problem+json"),
+        (status = 415, description = "image-not-supported", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "image-too-many-pixels", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "Sign-in can't be checked now.", body = Problem, content_type = "application/problem+json"),
+        (status = "default", description = "Something went wrong.", body = Problem, content_type = "application/problem+json"),
+    )
+)]
 async fn upload(State(app): State<App>, request: Request) -> Result<Response, Problem> {
     app.auth.admin(request.headers()).await?;
 
@@ -90,6 +134,19 @@ async fn upload(State(app): State<App>, request: Request) -> Result<Response, Pr
     Ok((StatusCode::CREATED, Json(Uploaded { id })).into_response())
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/images/{id}/{width}",
+    operation_id = "readImage",
+    summary = "Read an image in one of its widths",
+    params(("id" = Uuid, Path), ("width" = u32, Path, description = "320, 800 or 1600 pixels")),
+    responses(
+        (status = 200, description = "The image. It never changes.", body = ImageFile, content_type = "image/webp"),
+        (status = 400, description = "The ID or the width isn't valid.", body = String, content_type = "text/plain"),
+        (status = 404, description = "No such image or width.", body = Problem, content_type = "application/problem+json"),
+        (status = "default", description = "Something went wrong.", body = Problem, content_type = "application/problem+json"),
+    )
+)]
 async fn read(State(app): State<App>, Path((id, width)): Path<(Uuid, u32)>) -> Result<Response, Problem> {
     if !WIDTHS.contains(&width) {
         return Err(Problem::NOT_FOUND);
@@ -104,6 +161,22 @@ async fn read(State(app): State<App>, Path((id, width)): Path<(Uuid, u32)>) -> R
     Ok((headers, image).into_response())
 }
 
+#[utoipa::path(
+    delete,
+    path = "/api/images/{id}",
+    operation_id = "deleteImage",
+    summary = "Delete an image",
+    security(("bearer" = [])),
+    params(("id" = Uuid, Path)),
+    responses(
+        (status = 204, description = "Deleted, now or before."),
+        (status = 400, description = "The ID isn't valid.", body = String, content_type = "text/plain"),
+        (status = 401, description = "Not signed in.", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Not an Admin.", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "Sign-in can't be checked now.", body = Problem, content_type = "application/problem+json"),
+        (status = "default", description = "Something went wrong.", body = Problem, content_type = "application/problem+json"),
+    )
+)]
 async fn remove(State(app): State<App>, Path(id): Path<Uuid>, headers: HeaderMap) -> Result<StatusCode, Problem> {
     app.auth.admin(&headers).await?;
     app.storage.delete(id).await.map_err(Problem::internal)?;
@@ -145,12 +218,15 @@ fn end_span(response: &Response, _: Duration, span: &Span) {
 }
 
 /// A refusal in the form that all services of the shop use (RFC 9457). The web app shows the title.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ToSchema)]
 struct Problem {
+    /// Tells refusals apart. It is left out when the status says enough.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
     r#type: Option<&'static str>,
     title: &'static str,
     #[serde(serialize_with = "as_number")]
+    #[schema(value_type = u16)]
     status: StatusCode,
 }
 

@@ -9,6 +9,7 @@ import { Toaster } from '@/components/ui/sonner'
 import { App } from './App'
 import { createQueryClient } from './lib/queryClient'
 import { returnPath } from './lib/returnPath'
+import { startServiceWorker } from './lib/serviceWorker'
 
 // Authorization code with PKCE against the public micro-commerce-web client; no secret in the browser.
 // The AppHost passes the authority and client ID as VITE_ environment variables.
@@ -38,6 +39,8 @@ if (import.meta.env.VITE_TELEMETRY === 'true') {
   }
 }
 
+startServiceWorker()
+
 const queryClient = createQueryClient()
 
 createRoot(document.getElementById('root')!).render(
@@ -46,7 +49,8 @@ createRoot(document.getElementById('root')!).render(
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
           <App />
-          <Toaster />
+          {/* On a phone, above the tab bar. */}
+          <Toaster mobileOffset={{ bottom: 'calc(5rem + env(safe-area-inset-bottom))' }} />
         </BrowserRouter>
       </QueryClientProvider>
     </AuthProvider>

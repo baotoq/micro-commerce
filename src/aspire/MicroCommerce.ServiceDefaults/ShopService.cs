@@ -5,6 +5,7 @@ using MicroCommerce.ServiceDefaults.Calls;
 using MicroCommerce.ServiceDefaults.Data;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi;
 using Scalar.AspNetCore;
 
 namespace MicroCommerce.ServiceDefaults;
@@ -50,7 +51,22 @@ public static class ShopService
             .AddPolicy(AuthPolicies.Admin, p => p.RequireRole(AuthPolicies.AdminRole));
         builder.AddCallsFromServices();
 
-        builder.Services.AddFastEndpoints().OpenApiDocument(o => o.DocumentName = "v1");
+        builder.Services.AddFastEndpoints().OpenApiDocument(o =>
+        {
+            o.DocumentName = "v1";
+            o.Title = builder.Environment.ApplicationName;
+            o.ShortSchemaNames = true;
+            o.ConfigureOpenApi = document =>
+            {
+                document.OpenApiVersion = OpenApiSpecVersion.OpenApi3_1;
+                // The address differs from one place to the next, and openapi.yaml is the same everywhere.
+                document.AddDocumentTransformer((d, _, _) =>
+                {
+                    d.Servers?.Clear();
+                    return Task.CompletedTask;
+                });
+            };
+        });
     }
 
     /// <summary>Maps everything but the gRPC calls, which each service maps with <see cref="ServiceToken.MapForServices{T}"/>.</summary>
@@ -63,6 +79,8 @@ public static class ShopService
         app.UseFastEndpoints(c =>
         {
             c.Endpoints.RoutePrefix = "api";
+            c.Endpoints.ShortNames = true;
+            c.Endpoints.Configurator = DescribeRefusals;
             c.Errors.UseProblemDetails();
             // RFC 9457 validation problems with one entry per field, e.g. errors.quantity.
             c.Errors.ProducesMetadataType = typeof(HttpValidationProblemDetails);
@@ -79,9 +97,26 @@ public static class ShopService
         if (app.Environment.IsDevelopment())
         {
             app.MapOpenApi();
+            app.MapOpenApi("/openapi/{documentName}.yaml");
             app.MapScalarApiReference(o => o.AddDocument("v1"));
         }
 
         app.MapDefaultEndpoints();
+    }
+    /// <summary>
+    /// Adds the refusals that an endpoint's summary names to the OpenAPI document, which otherwise leaves out those that the
+    /// endpoint's types don't tell. From 409 on they are problem details; the others have no body.
+    /// </summary>
+    private static void DescribeRefusals(EndpointDefinition endpoint)
+    {
+        var refusals = endpoint.EndpointSummary?.Responses.Keys.Where(status => status > StatusCodes.Status400BadRequest).ToList() ?? [];
+        endpoint.Description(b =>
+        {
+            foreach (var status in refusals)
+            {
+                if (status >= StatusCodes.Status409Conflict) b.ProducesProblem(status);
+                else b.Produces(status);
+            }
+        });
     }
 }

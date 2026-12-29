@@ -25,9 +25,10 @@ const (
 )
 
 // IsStatus says whether an Order can have it.
-func IsStatus(s Status) bool {
-	return slices.Contains([]Status{AwaitingPayment, Paid, Delivered, Cancelled}, s)
-}
+func IsStatus(s Status) bool { return slices.Contains(s.Enum(), any(s)) }
+
+// Enum lists all of them, for openapi.yaml too.
+func (Status) Enum() []any { return []any{AwaitingPayment, Paid, Delivered, Cancelled} }
 
 // Order is one purchase of a Cart. Its lines, Shipping Fee and Delivery Address are those of the moment it was placed
 // (042 FR-002); only its status and the times that go with it change.

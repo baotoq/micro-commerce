@@ -107,6 +107,9 @@ const (
 	TotalTooLarge Reason = "TotalTooLarge"
 )
 
+// Enum lists the values for openapi.yaml.
+func (Reason) Enum() []any { return []any{Unavailable, NotEnoughAvailable, TotalTooLarge} }
+
 // LineProblem is one line that keeps the Order from being placed.
 type LineProblem struct {
 	ProductID    uuid.UUID `json:"productId"`

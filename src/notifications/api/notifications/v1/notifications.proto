@@ -62,7 +62,7 @@ message Notification {
   string link = 5;
   google.protobuf.Timestamp created_at = 6;
   // Unset while it is unread.
-  google.protobuf.Timestamp read_at = 7;
+  optional google.protobuf.Timestamp read_at = 7;
 }
 
 message NotificationPage {

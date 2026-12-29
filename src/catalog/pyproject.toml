@@ -27,10 +27,12 @@ dev = [
     "grpcio-tools==1.86.1",
     "mypy==2.5.0",
     "pytest==9.2.0",
+    "pyyaml==6.0.5",
     "ruff==0.17.8",
     "testcontainers==4.16.0",
     "types-grpcio==1.86.1.20261226",
     "types-protobuf==7.37.0.20261227",
+    "types-pyyaml==6.0.12.20261226",
 ]
 
 [tool.uv]
@@ -55,7 +57,7 @@ ignore = ["RUF001", "TC001", "TC002", "TC003"]
 
 [tool.mypy]
 strict = true
-files = ["catalog", "tests"]
+files = ["catalog", "tests", "generate_openapi.py"]
 exclude = ["catalog/v1/"]
 
 [[tool.mypy.overrides]]

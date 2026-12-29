@@ -1,6 +1,7 @@
 # Specs
 
-The shop is seven small services. [037](037-shop/spec.md) is the whole picture; each other spec is one service.
+The shop is seven small services. [037](037-shop/spec.md) is the whole picture; 038 to 044 are one service each, and
+045 is the web app on a phone.
 
 | Spec | Service | Language | Today |
 |------|---------|----------|-------|
@@ -12,6 +13,7 @@ The shop is seven small services. [037](037-shop/spec.md) is the whole picture; 
 | [042](042-checkout/spec.md) | Checkout | Go | `src/checkout` |
 | [043](043-payment/spec.md) | Payment | TypeScript | `src/payment` |
 | [044](044-notifications/spec.md) | Notifications | Go | `src/notifications` |
+| [045](045-phone/spec.md) | The web app on a phone | TypeScript | `src/web` |
 
 These specs use the words of the finished shop, such as Order and Admin. [CONTEXT.md](../CONTEXT.md) describes the code as it
 is now, and changes together with the code.

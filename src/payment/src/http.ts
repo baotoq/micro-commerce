@@ -5,37 +5,33 @@ import { maxAmount, type Payment } from './payment.ts'
 import type { Payments } from './payments.ts'
 import { Problem, problems } from './problems.ts'
 import { isSigned, signatureHeader, type Confirmation } from './provider.ts'
+import { problem, schemas } from './schemas.ts'
 import type { ListedRefund, PaymentStore } from './store.ts'
 
-export const idParams = { type: 'object', properties: { id: { type: 'string', format: 'uuid' } } } as const
-
-const paging = {
-  type: 'object',
-  properties: { page: { type: 'integer', minimum: 1, default: 1 }, pageSize: { type: 'integer', minimum: 1, default: 20 } },
-} as const
 const maxPageSize = 100
 
 type Dependencies = { payments: Payments; store: PaymentStore; auth: Auth; confirmationKey: string }
 
 /** What the web app and the payment provider call. */
 export function paymentRoutes(app: FastifyInstance, { payments, store, auth, confirmationKey }: Dependencies): void {
-  app.get('/health', async (_request, reply) => reply.status((await store.isReachable()) ? 200 : 503).send())
+  app.addSchema(problem)
+  app.get('/health', { schema: { hide: true } }, async (_request, reply) => reply.status((await store.isReachable()) ? 200 : 503).send())
 
-  app.get<{ Params: { id: OrderId } }>('/api/payments/:id', { schema: { params: idParams } }, async (request) => {
+  app.get<{ Params: { id: OrderId } }>('/api/payments/:id', { schema: schemas.payment }, async (request) => {
     const { accountId } = await auth.signedIn(request.headers.authorization)
     const payment = await payments.ownedBy(accountId, request.params.id)
     if (!payment) throw problems.notFound()
     return toResponse(payment)
   })
 
-  app.post<{ Params: { id: OrderId } }>('/api/payments/:id/attempts', { schema: { params: idParams } }, async (request, reply) => {
+  app.post<{ Params: { id: OrderId } }>('/api/payments/:id/attempts', { schema: schemas.startAttempt }, async (request, reply) => {
     const { accountId } = await auth.signedIn(request.headers.authorization)
     return reply.status(201).send(await payments.startAttempt(accountId, request.params.id))
   })
 
   // Public: the signature takes the place of a token. It covers these exact characters, so they are checked before they are
   // read. The provider repeats a confirmation until it gets a 2xx.
-  app.post<{ Body: string }>('/api/payments/confirmations', async (request, reply) => {
+  app.post<{ Body: string }>('/api/payments/confirmations', { schema: schemas.confirm }, async (request, reply) => {
     if (typeof request.body !== 'string' || !isSigned(request.body, request.headers[signatureHeader], confirmationKey)) {
       request.log.warn("A payment confirmation without the provider's signature was refused")
       throw problems.notSigned()
@@ -50,7 +46,7 @@ export function paymentRoutes(app: FastifyInstance, { payments, store, auth, con
   })
 
   // For Admins, who must see money of a wrong amount. It names no Buyer.
-  app.get<{ Querystring: { page: number; pageSize: number } }>('/api/refunds', { schema: { querystring: paging } }, async (request) => {
+  app.get<{ Querystring: { page: number; pageSize: number } }>('/api/refunds', { schema: schemas.refunds }, async (request) => {
     await auth.admin(request.headers.authorization)
     const { page } = request.query
     const pageSize = Math.min(request.query.pageSize, maxPageSize)

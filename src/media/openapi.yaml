@@ -1,0 +1,200 @@
+openapi: 3.1.0
+info:
+  title: Media
+  version: 1.0.0
+paths:
+  /api/images:
+    post:
+      summary: Upload an image
+      description: 'The body is the file itself: a JPEG, PNG or WebP image of at most 10 MB and 25 megapixels.'
+      operationId: uploadImage
+      requestBody:
+        content:
+          image/*:
+            schema:
+              $ref: '#/components/schemas/ImageFile'
+        required: true
+      responses:
+        '201':
+          description: Stored in every width.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Uploaded'
+        '400':
+          description: The file couldn't be read.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Not signed in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Not an Admin.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '408':
+          description: It took more than a minute.
+        '413':
+          description: image-too-large
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: image-not-supported
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: image-too-many-pixels
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Sign-in can't be checked now.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          description: Something went wrong.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security:
+      - bearer: []
+  /api/images/{id}:
+    delete:
+      summary: Delete an image
+      operationId: deleteImage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Deleted, now or before.
+        '400':
+          description: The ID isn't valid.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '401':
+          description: Not signed in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Not an Admin.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Sign-in can't be checked now.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          description: Something went wrong.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security:
+      - bearer: []
+  /api/images/{id}/{width}:
+    get:
+      summary: Read an image in one of its widths
+      operationId: readImage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: width
+        in: path
+        description: 320, 800 or 1600 pixels
+        required: true
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      responses:
+        '200':
+          description: The image. It never changes.
+          content:
+            image/webp:
+              schema:
+                $ref: '#/components/schemas/ImageFile'
+        '400':
+          description: The ID or the width isn't valid.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '404':
+          description: No such image or width.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          description: Something went wrong.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+components:
+  schemas:
+    ImageFile:
+      type: string
+      format: binary
+      description: The bytes of an image file.
+    Problem:
+      type: object
+      description: A refusal in the form that all services of the shop use (RFC 9457). The web app shows the title.
+      required:
+      - title
+      - status
+      properties:
+        status:
+          type: integer
+          format: int32
+          minimum: 0
+        title:
+          type: string
+        type:
+          type: string
+          description: Tells refusals apart. It is left out when the status says enough.
+    Uploaded:
+      type: object
+      required:
+      - id
+      properties:
+        id:
+          type: string
+          format: uuid
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

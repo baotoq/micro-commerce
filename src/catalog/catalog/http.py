@@ -6,6 +6,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, FastAPI, Query, Request, Response
+from fastapi.security import HTTPBearer
 from opentelemetry.instrumentation.utils import suppress_instrumentation
 from pydantic import AfterValidator, BaseModel, ConfigDict, StrictInt
 from pydantic.alias_generators import to_camel
@@ -18,7 +19,7 @@ from catalog.auth import admin_only
 from catalog.database import Sessions
 from catalog.domain import Category, CategoryId, ImageId, Product, ProductDetails, ProductId, ProductStatus
 from catalog.meaning import Embeddings, Indexer
-from catalog.problems import not_found
+from catalog.problems import not_found, refusals
 
 
 async def _open_session(request: Request) -> AsyncIterator[AsyncSession]:
@@ -191,9 +192,21 @@ class ImageOrder(Versioned):
     image_ids: list[UUID]
 
 
+INVALID = {400: "The request is invalid."}
+CHANGED = "product-version-conflict"
+
 health = APIRouter()
-shop = APIRouter(prefix="/api/shop")
-admin = APIRouter(prefix="/api/admin", dependencies=[Depends(admin_only)])
+shop = APIRouter(prefix="/api/shop", tags=["Shop"], responses=refusals({}))
+admin = APIRouter(
+    prefix="/api/admin",
+    tags=["Admin"],
+    # The second one only tells openapi.yaml how to sign in.
+    dependencies=[Depends(admin_only), Depends(HTTPBearer(auto_error=False, bearerFormat="JWT"))],
+    responses=refusals(
+        INVALID
+        | {401: "Not signed in.", 403: "Not an Admin.", 503: "sign-in-unavailable: the token can't be checked now."}
+    ),
+)
 
 
 def add_routes(app: FastAPI) -> None:
@@ -217,7 +230,7 @@ async def category_tree(session: Session) -> list[CategoryNode]:
     return [CategoryNode.of(node) for node in await storefront.category_tree(session)]
 
 
-@shop.get("/products")
+@shop.get("/products", responses=refusals(INVALID))
 async def list_products(
     session: Session,
     wanted: Annotated[storefront.Wanted | None, Depends(_wanted)],
@@ -237,7 +250,7 @@ async def list_products(
     )
 
 
-@shop.get("/products/{product_id}")
+@shop.get("/products/{product_id}", responses=refusals(INVALID | {404: "Visitors can't see this Product."}))
 async def show_product(session: Session, product_id: UUID) -> ProductDetail:
     found = await storefront.find_published(session, ProductId(product_id))
     if found is None:
@@ -253,28 +266,32 @@ async def show_product(session: Session, product_id: UUID) -> ProductDetail:
     )
 
 
-@shop.get("/products/{product_id}/recommendations")
+@shop.get("/products/{product_id}/recommendations", responses=refusals(INVALID))
 async def recommend(session: Session, product_id: UUID) -> list[ProductCard]:
     return [ProductCard.of(card) for card in await storefront.recommend(session, ProductId(product_id))]
 
 
-@admin.post("/categories", status_code=201)
+@admin.post("/categories", status_code=201, responses=refusals({409: "category-name-taken or category-has-products"}))
 async def create_category(session: Session, body: NewCategory) -> CategoryResponse:
     parent_id = CategoryId(body.parent_id) if body.parent_id else None
     return CategoryResponse.of(await categories.create(session, body.name, parent_id))
 
 
-@admin.get("/categories/{category_id}")
+@admin.get("/categories/{category_id}", responses=refusals({404: "No such Category."}))
 async def show_category(session: Session, category_id: UUID) -> CategoryResponse:
     return CategoryResponse.of(await categories.get(session, CategoryId(category_id)))
 
 
-@admin.put("/categories/{category_id}")
+@admin.put("/categories/{category_id}", responses=refusals({404: "No such Category.", 409: "category-name-taken"}))
 async def rename_category(session: Session, category_id: UUID, body: CategoryName) -> CategoryResponse:
     return CategoryResponse.of(await categories.rename(session, CategoryId(category_id), body.name))
 
 
-@admin.delete("/categories/{category_id}", status_code=204)
+@admin.delete(
+    "/categories/{category_id}",
+    status_code=204,
+    responses=refusals({404: "No such Category.", 409: "category-has-children or category-has-products"}),
+)
 async def delete_category(session: Session, category_id: UUID) -> None:
     await categories.delete(session, CategoryId(category_id))
 
@@ -296,37 +313,46 @@ async def create_product(session: Session, body: NewProduct) -> AdminProduct:
     return AdminProduct.of(await products.create(session, body.details()))
 
 
-@admin.get("/products/{product_id}")
+@admin.get("/products/{product_id}", responses=refusals({404: "No such Product."}))
 async def show_any_product(session: Session, product_id: UUID) -> AdminProduct:
     return AdminProduct.of(await products.get(session, ProductId(product_id)))
 
 
-@admin.put("/products/{product_id}", dependencies=[Depends(_index_afterwards)])
+@admin.put(
+    "/products/{product_id}",
+    dependencies=[Depends(_index_afterwards)],
+    responses=refusals({404: "No such Product.", 409: CHANGED}),
+)
 async def edit_product(session: Session, product_id: UUID, body: EditedProduct) -> AdminProduct:
     return AdminProduct.of(await products.edit(session, ProductId(product_id), body.version, body.details()))
 
 
-@admin.post("/products/{product_id}/publish")
+@admin.post("/products/{product_id}/publish", responses=refusals({404: "No such Product.", 409: CHANGED}))
 async def publish_product(session: Session, product_id: UUID, body: Versioned) -> AdminProduct:
     return AdminProduct.of(await products.publish(session, ProductId(product_id), body.version))
 
 
-@admin.post("/products/{product_id}/unpublish")
+@admin.post("/products/{product_id}/unpublish", responses=refusals({404: "No such Product.", 409: CHANGED}))
 async def unpublish_product(session: Session, product_id: UUID, body: Versioned) -> AdminProduct:
     return AdminProduct.of(await products.unpublish(session, ProductId(product_id), body.version))
 
 
-@admin.post("/products/{product_id}/images")
+@admin.post(
+    "/products/{product_id}/images",
+    responses=refusals({404: "No such Product.", 409: f"image-limit-reached or {CHANGED}"}),
+)
 async def add_image(session: Session, product_id: UUID, body: NewImage) -> AdminProduct:
     return AdminProduct.of(await products.add_image(session, ProductId(product_id), ImageId(body.image_id)))
 
 
-@admin.put("/products/{product_id}/images/order")
+@admin.put("/products/{product_id}/images/order", responses=refusals({404: "No such Product.", 409: CHANGED}))
 async def reorder_images(session: Session, product_id: UUID, body: ImageOrder) -> AdminProduct:
     order = [ImageId(i) for i in body.image_ids]
     return AdminProduct.of(await products.reorder_images(session, ProductId(product_id), body.version, order))
 
 
-@admin.delete("/products/{product_id}/images/{image_id}")
+@admin.delete(
+    "/products/{product_id}/images/{image_id}", responses=refusals({404: "No such Product or image.", 409: CHANGED})
+)
 async def remove_image(session: Session, product_id: UUID, image_id: UUID, version: Version) -> AdminProduct:
     return AdminProduct.of(await products.remove_image(session, ProductId(product_id), version, ImageId(image_id)))

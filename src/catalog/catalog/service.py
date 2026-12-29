@@ -11,6 +11,7 @@ from catalog.database import Sessions, connect, migrate
 from catalog.grpc_api import CatalogService, serve
 from catalog.http import add_routes
 from catalog.meaning import Embeddings, Indexer
+from catalog.openapi import describe
 from catalog.problems import answer_problems
 from catalog.seed import seed_categories
 
@@ -59,7 +60,15 @@ def create_service(config: Config) -> FastAPI:
             await engine.dispose()
 
     # The interactive pages load scripts from elsewhere, so only the document itself is served.
-    app = FastAPI(title="Catalog", lifespan=lifespan, docs_url=None, redoc_url=None)
+    app = FastAPI(
+        title="Catalog",
+        version="1.0.0",
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        generate_unique_id_function=lambda route: route.name,
+    )
     answer_problems(app)
     add_routes(app)
+    describe(app)
     return app

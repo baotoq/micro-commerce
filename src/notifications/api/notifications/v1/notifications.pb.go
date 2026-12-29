@@ -88,7 +88,7 @@ type Notification struct {
 	Link      string                 `protobuf:"bytes,5,opt,name=link,proto3" json:"link,omitempty"`
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// Unset while it is unread.
-	ReadAt        *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=read_at,json=readAt,proto3" json:"read_at,omitempty"`
+	ReadAt        *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=read_at,json=readAt,proto3,oneof" json:"read_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -620,7 +620,7 @@ const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"\tpage_size\x18\x02 \x01(\x05H\x01R\bpageSize\x88\x01\x01B\a\n" +
 	"\x05_pageB\f\n" +
 	"\n" +
-	"_page_size\"\xe0\x01\n" +
+	"_page_size\"\xf1\x01\n" +
 	"\fNotification\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x14\n" +
@@ -628,8 +628,10 @@ const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"\x04text\x18\x04 \x01(\tR\x04text\x12\x12\n" +
 	"\x04link\x18\x05 \x01(\tR\x04link\x129\n" +
 	"\n" +
-	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x123\n" +
-	"\aread_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\"\xbd\x01\n" +
+	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x128\n" +
+	"\aread_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampH\x00R\x06readAt\x88\x01\x01B\n" +
+	"\n" +
+	"\b_read_at\"\xbd\x01\n" +
 	"\x10NotificationPage\x124\n" +
 	"\x05items\x18\x01 \x03(\v2\x1e.notifications.v1.NotificationR\x05items\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
@@ -721,6 +723,7 @@ func file_notifications_v1_notifications_proto_init() {
 		return
 	}
 	file_notifications_v1_notifications_proto_msgTypes[0].OneofWrappers = []any{}
+	file_notifications_v1_notifications_proto_msgTypes[1].OneofWrappers = []any{}
 	file_notifications_v1_notifications_proto_msgTypes[10].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
