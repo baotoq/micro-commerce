@@ -36,6 +36,10 @@ What the shop sells and for how much. Python with FastAPI and SQLAlchemy, on Pos
 - **FR-013**: The model MUST run on the shop's own machine, so that a search costs nothing and nobody else sees it.
 - **FR-014**: Words MUST also be found when they are typed without their accents. Accents that are typed count: "ban" finds "bàn"
   (table) and "bạn" (friend), but "bàn" doesn't find "bạn".
+- **FR-015**: It MUST be possible to turn search by meaning on or off while the shop runs, for everyone or for a share of the browsers.
+  A browser MUST get the same answer until that share changes, and keep the feature when the share grows. Products go on being
+  indexed meanwhile.
+- **FR-016**: What tells browsers apart MUST be random, say nothing about the Account, and stay out of logs and traces.
 
 ## How search by meaning works
 
@@ -60,6 +64,18 @@ Linux with 4 cores:
 | The model's file | 278 MB, downloaded once |
 | A search with 10,000 Products | 166 ms at the 95th percentile |
 | The first search after a quiet time | about 1 second more |
+
+### Who gets it
+
+The feature flag `search-by-meaning` decides, in `src/flags/flags.json`: now it is on for everyone.
+[How to turn it](../../docs/running.md#turn-a-feature-flag).
+
+The web app makes up a random ID for each browser and sends it with a search, in the header `Visitor-Id`. flagd's rule turns the ID into a
+number, always the same one for the same ID, and compares it with the share. So nobody has to remember who has the feature. Whoever sends no
+ID shares one with all others who don't.
+
+Catalog gets the rules from flagd and applies them itself, so a search doesn't wait for flagd. While flagd is away, the last
+rules stay. If it wasn't there when Catalog started, the feature is on.
 
 ### Known limits
 

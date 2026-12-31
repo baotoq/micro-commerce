@@ -58,8 +58,8 @@ async function send<T>(path: string, token: string | undefined, init: RequestIni
 }
 
 /** GET a JSON resource; signed in when a token is given. */
-export function getJson<T>(path: string, token?: string): Promise<T> {
-  return send<T>(path, token)
+export function getJson<T>(path: string, token?: string, headers: Record<string, string> = {}): Promise<T> {
+  return send<T>(path, token, { headers })
 }
 
 /** POST, PUT or DELETE with an optional JSON body. */

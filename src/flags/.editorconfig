@@ -1,0 +1,4 @@
+# The feature flags. Adds to the .editorconfig at the root of the repository.
+
+[*.json]
+indent_size = 2

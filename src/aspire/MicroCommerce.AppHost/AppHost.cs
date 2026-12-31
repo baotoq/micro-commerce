@@ -218,7 +218,12 @@ else
         .WaitFor(keycloak);
     // Search by meaning takes about 400 MB of memory while someone searches, and a download of several hundred MB the first
     // time. --SearchByMeaning=false turns it off, as test runs do; then search only looks at words.
-    if (builder.Configuration.GetValue("SearchByMeaning", !ephemeral)) catalog.WithEmbeddings(ephemeral);
+    if (builder.Configuration.GetValue("SearchByMeaning", !ephemeral))
+    {
+        catalog.WithEmbeddings(ephemeral);
+        // Decides for whom it is on, while the shop runs. No other part of the shop has a flag yet.
+        catalog.WithEnvironment("FLAGS_ADDRESS", builder.AddFlags().GetEndpoint("sync").Property(EndpointProperty.HostAndPort));
+    }
     gateway.KnowsWhere("CATALOG", catalog.GetEndpoint("http"));
 
     // Payment (043), written in TypeScript with Fastify. The payment provider is simulated: no real money moves.
