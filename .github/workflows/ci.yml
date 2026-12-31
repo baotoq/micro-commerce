@@ -1,5 +1,5 @@
 # Builds and tests every pull request and every change to master (004). "CI passed" sums up the others: it is
-# the one check to require before merging. README.md says how to run each suite locally.
+# the one check to require before merging. docs/development.md says how to run each suite locally.
 name: CI
 
 on:
@@ -125,7 +125,7 @@ jobs:
           [ -z "$(git status --porcelain .)" ] || { git diff; exit 1; }
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
-          version: v2.16.0 # as in README.md
+          version: v2.16.0 # as in docs/running.md
           working-directory: ${{ matrix.folder }}
       - run: go test -race ./...
 
@@ -186,7 +186,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: "pipx install --pip-args=--only-binary=:all: uv==0.11.32" # as in README.md
+      - run: "pipx install --pip-args=--only-binary=:all: uv==0.11.32" # as in docs/running.md
       # Also downloads the Python that .python-version names.
       - run: uv sync --locked --no-build
       - name: openapi.yaml and the code generated from the protobuf file are up to date

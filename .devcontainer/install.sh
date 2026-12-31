@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installs the tools and packages that everything in README.md needs to build, lint and test, on Linux. Running it again
+# Installs the tools and packages that everything in docs/running.md needs to build, lint and test, on Linux. Running it again
 # only does what is missing, in a few seconds.
 #
 # The dev container (post-create.sh) and Claude Code's cloud sessions (.claude/hooks/session-start.sh) both run it, so
@@ -73,7 +73,7 @@ install_node() {
 
 install_go() {
   local lint
-  lint=$(pinned 'version: v([0-9.]+) # as in README' .github/workflows/ci.yml)
+  lint=$(pinned 'version: v([0-9.]+) # as in docs/running' .github/workflows/ci.yml)
   if [[ $(golangci-lint version 2>/dev/null) != *"version $lint "* ]]; then
     download "https://github.com/golangci/golangci-lint/releases/download/v$lint/golangci-lint-$lint-linux-$go_arch.tar.gz" |
       tar -xz -C "$bin" --strip-components=1 "golangci-lint-$lint-linux-$go_arch/golangci-lint"

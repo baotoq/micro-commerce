@@ -1,4 +1,4 @@
-# Rustup installs this version by itself. Change it together with README.md.
+# Rustup installs this version by itself. Change it together with docs/running.md.
 [toolchain]
 channel = "1.100.1"
 profile = "minimal"
