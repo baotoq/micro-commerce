@@ -1,0 +1,18 @@
+# For every Dapr sidecar. The shop only publishes and receives events with Dapr, so all else is off.
+apiVersion: dapr.io/v1alpha1
+kind: Configuration
+metadata:
+  name: shop
+spec:
+  # Other sidecars, or whoever acts like one, may not call a service through this one. The port for that is open to the
+  # network whatever --dapr-listen-addresses says, and daprd would add the service's token for the caller.
+  accessControl:
+    defaultAction: deny
+  # The secret store reads all environment variables. Only daprd itself needs one of them.
+  secrets:
+    scopes:
+      - storeName: secretstore
+        defaultAccess: deny
+  # Nobody reads them, and their port is open to the network too.
+  metrics:
+    enabled: false
