@@ -45,8 +45,8 @@ export async function startPaymentService(config: Config, { clock = () => new Da
   paymentRoutes(app, { payments, store, auth: new Auth(config.oidc), confirmationKey: config.confirmationKey })
   if (simulated) simulatedProviderRoutes(app, simulated)
 
-  const grpc = await serveGrpc(config.grpcPort, config.grpcToken, payments, log)
-  await app.listen({ host: '0.0.0.0', port: config.port })
+  const grpc = await serveGrpc(`${config.host}:${config.grpcPort}`, config.grpcToken, payments, log)
+  await app.listen({ host: config.host, port: config.port })
   workers.push(
     new Worker('Sending an event', log, relayEvent(db, daprPublisher(config.daprUrl))),
     new Worker('Paying a Refund', log, () => payments.payOneRefund()))

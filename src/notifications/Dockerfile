@@ -17,4 +17,6 @@ FROM gcr.io/distroless/static-debian13:nonroot
 WORKDIR /app
 COPY --from=build /out/server ./
 COPY notifications/configs ./configs
+# Others in the cluster call it. Without this it listens to its own container only.
+ENV HOST=0.0.0.0
 ENTRYPOINT ["/app/server"]

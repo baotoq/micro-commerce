@@ -21,8 +21,14 @@ func TestTheConfigurationComesFromTheEnvironment(t *testing.T) {
 	if err := config.Load(path, c); err != nil {
 		t.Fatal(err)
 	}
-	if c.Server.Http.Addr != ":5005" || c.Server.Http.Timeout.AsDuration().Seconds() != 10 || c.Data.Smtp.Port != 1025 || c.Data.DatabaseUrl != "postgresql://u:p%40@h/db?x=1" {
+	if c.Server.Http.Addr != "127.0.0.1:5005" || c.Server.Http.Timeout.AsDuration().Seconds() != 10 || c.Data.Smtp.Port != 1025 || c.Data.DatabaseUrl != "postgresql://u:p%40@h/db?x=1" {
 		t.Errorf("got %v", c)
+	}
+
+	// As in a container.
+	t.Setenv("HOST", "0.0.0.0")
+	if err := config.Load(path, c); err != nil || c.Server.Http.Addr != "0.0.0.0:5005" {
+		t.Errorf("got %v and %v", c, err)
 	}
 
 	t.Setenv("KEYCLOAK_CLIENT_SECRET", "")

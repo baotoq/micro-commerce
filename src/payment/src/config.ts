@@ -1,4 +1,6 @@
 export type Config = {
+  /** The address to listen on. */
+  host: string
   /** Where the web app's requests and the provider's confirmations arrive. */
   port: number
   /** Where Checkout calls. */
@@ -27,6 +29,8 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
     return value
   }
   return {
+    // Only this machine, unless a container says that others may reach it.
+    host: env.HOST || '127.0.0.1',
     port: port('PORT'),
     grpcPort: port('GRPC_PORT'),
     databaseUrl: text('DATABASE_URL'),
