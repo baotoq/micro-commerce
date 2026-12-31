@@ -30,29 +30,27 @@ they are handled in the code and proven by tests that run on every pull request.
 ## How it works
 
 ```mermaid
-flowchart TB
-    web["Web app<br/>React, installs on a phone"] --> gateway["API gateway<br/>Envoy"]
+flowchart LR
+    web["Web app<br/>React"] --> gateway["API gateway<br/>Envoy"] --> services
 
-    gateway --> catalog["Catalog<br/>Python"]
-    gateway --> cart["Cart<br/>C#"]
-    gateway --> checkout["Checkout<br/>Go"]
-    gateway --> inventory["Inventory<br/>C#"]
-    gateway --> payment["Payment<br/>TypeScript"]
-    gateway --> notifications["Notifications<br/>Go"]
-    gateway --> media["Media<br/>Rust"]
+    subgraph services["Seven services, none shares its data"]
+        direction LR
+        cart["Cart<br/>C#"]
+        checkout["Checkout<br/>Go"]
+        catalog["Catalog<br/>Python"]
+        inventory["Inventory<br/>C#"]
+        payment["Payment<br/>TypeScript"]
+        notifications["Notifications<br/>Go"]
+        media["Media<br/>Rust"]
 
-    cart -- gRPC --> catalog
-    cart -- gRPC --> inventory
-    checkout -- gRPC --> cart
-    checkout -- gRPC --> catalog
-    checkout -- gRPC --> inventory
-    checkout -- gRPC --> payment
-
-    payment -. events .-> checkout
-    checkout -. events .-> notifications
+        cart --> catalog & inventory
+        checkout --> cart & catalog & inventory & payment
+        payment -.-> checkout
+        checkout -.-> notifications
+    end
 ```
 
-A service calls another only when it needs the answer now. Everything else is an event. No service reads another's data.
+A solid line between services is a gRPC call, for an answer that is needed now. A dotted line is an event, for everything else.
 
 | Service | Does | Written in |
 |---------|------|------------|
