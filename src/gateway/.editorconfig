@@ -1,0 +1,4 @@
+# Envoy's configuration. Adds to the .editorconfig at the root of the repository.
+
+[*.yaml]
+max_line_length = 140

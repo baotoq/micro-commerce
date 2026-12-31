@@ -65,7 +65,7 @@ function OrderCard({ order }: Readonly<{ order: Order }>) {
   const { token } = useSession()
   const queryClient = useQueryClient()
   const deliver = useMutation({
-    mutationFn: () => sendJson<Order>(`/api/admin/orders/${order.id}/deliver`, { token }),
+    mutationFn: () => sendJson<Order>(`/api/checkout/admin/orders/${order.id}/deliver`, { token }),
     onSuccess: () => toast.success('Marked as delivered.'),
     // Also when it was refused: the Order may have changed elsewhere.
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['admin', 'orders'] }),

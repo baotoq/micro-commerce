@@ -13,20 +13,20 @@ export const productsQuery = (filter: ProductFilter, page: number) =>
     queryFn: () => {
       const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) })
       for (const [name, value] of Object.entries(filter)) if (value) params.set(name, value)
-      return getJson<Page<ProductCard>>(`/api/shop/products?${params}`)
+      return getJson<Page<ProductCard>>(`/api/catalog/shop/products?${params}`)
     },
     // The last Products stay while the next ones load, so the page doesn't jump.
     placeholderData: keepPreviousData,
   })
 
 export const productQuery = (id: string) =>
-  queryOptions({ queryKey: ['shop', 'product', id], queryFn: () => getJson<ProductDetail>(`/api/shop/products/${id}`) })
+  queryOptions({ queryKey: ['shop', 'product', id], queryFn: () => getJson<ProductDetail>(`/api/catalog/shop/products/${id}`) })
 
 /** A few other Products that a Buyer of this one may like. */
 export const recommendationsQuery = (id: string) =>
   queryOptions({
     queryKey: ['shop', 'recommendations', id],
-    queryFn: () => getJson<ProductCard[]>(`/api/shop/products/${id}/recommendations`),
+    queryFn: () => getJson<ProductCard[]>(`/api/catalog/shop/products/${id}/recommendations`),
   })
 
 /**
@@ -36,7 +36,7 @@ export const recommendationsQuery = (id: string) =>
 export const availabilityQuery = (productIds: string[]) =>
   queryOptions({
     queryKey: ['shop', 'availability', productIds],
-    queryFn: () => getJson<Availability[]>(`/api/availability?${productsParams(productIds)}`),
+    queryFn: () => getJson<Availability[]>(`/api/inventory/availability?${productsParams(productIds)}`),
     enabled: productIds.length > 0,
     select: (rows) => new Map(rows.map((row) => [row.productId, row.availability])),
   })
@@ -46,6 +46,6 @@ export const productsParams = (productIds: string[]) => new URLSearchParams(prod
 /** The public Category tree. It rarely changes, so it isn't read again on every page. */
 export const categoriesQuery = queryOptions({
   queryKey: ['shop', 'categories'],
-  queryFn: () => getJson<CategoryNode[]>('/api/shop/categories'),
+  queryFn: () => getJson<CategoryNode[]>('/api/catalog/shop/categories'),
   staleTime: 5 * 60_000,
 })

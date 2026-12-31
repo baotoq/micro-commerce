@@ -174,10 +174,9 @@ internal static class KubernetesDeployment
         IResourceBuilder<GoAppResource> notifications, EndpointReference telemetry) => web
         .PublishAsStaticWebsite()
         // One address for the browser, whichever service answers (an API gateway).
-        .WithEnvironment("REVERSEPROXY__ROUTES__availability__CLUSTERID", "inventory")
-        .WithEnvironment("REVERSEPROXY__ROUTES__availability__MATCH__PATH", "/api/availability/{**catch-all}")
-        .WithEnvironment("REVERSEPROXY__ROUTES__stock__CLUSTERID", "inventory")
-        .WithEnvironment("REVERSEPROXY__ROUTES__stock__MATCH__PATH", "/api/admin/stock/{**catch-all}")
+        .WithEnvironment("REVERSEPROXY__ROUTES__inventory__CLUSTERID", "inventory")
+        .WithEnvironment("REVERSEPROXY__ROUTES__inventory__MATCH__PATH", "/api/inventory/{**path}")
+        .WithEnvironment("REVERSEPROXY__ROUTES__inventory__TRANSFORMS__0__PathPattern", "/api/{**path}")
         .WithEnvironment("REVERSEPROXY__CLUSTERS__inventory__DESTINATIONS__destination1__ADDRESS", inventory.GetEndpoint("http"))
         .WithEnvironment("REVERSEPROXY__ROUTES__notifications__CLUSTERID", "notifications")
         .WithEnvironment("REVERSEPROXY__ROUTES__notifications__MATCH__PATH", "/api/notifications/{**catch-all}")

@@ -94,16 +94,20 @@ aspire run
 
 This starts PostgreSQL, Redis, Temporal, Keycloak (with the `micro-commerce` realm imported), Azure
 Blob Storage as the Azurite emulator (`storage` and `blobs`, for images), Cart, Inventory,
-Catalog, Media, Mailpit, the web app, and Checkout, Payment and the notification service with a Dapr sidecar each. The first start compiles Media,
+Catalog, Media, Mailpit, the API gateway, the web app, and Checkout, Payment and the notification service with a Dapr sidecar each. The first start compiles Media,
 which takes a few minutes; until then only the images are missing. In Development Catalog starts with a few Categories.
 Then:
 
 - **Dashboard**: the URL that `aspire run` prints. Every resource should become Running or Healthy.
-  **Traces** follow a click from the browser (`web-browser`) through the services, their database calls and
+  **Traces** follow a click from the browser (`web-browser`) through the API gateway (`gateway`) and the services, their database calls and
   the Temporal workflows. Placing an Order and paying for it are two traces: the span `RunWorkflow:SeeThrough` links them, and
   appears once the workflow has ended. **Metrics** has the shop's own figures under `checkout` › `MicroCommerce.Checkout`,
   such as Orders by status, and under `payment` › `MicroCommerce.Payment`, such as failed Payment Attempts.
-- **Web app**: <http://localhost:5173>.
+- **The shop**: <http://localhost:5173>. That is the API gateway, Envoy: it passes each path under `/api` on to the service that answers it,
+  and everything else to the web app. Its log in the dashboard has a line per request, such as `GET /api/cart -> cart 200 in 12 ms (via_upstream)`.
+  It also refuses a false or expired access token. Each service still checks the token itself and decides who has to sign in.
+  One address can search 60 times a minute and one Account can place 10 Orders a minute; after that the gateway answers 429 for a while.
+  All of this is in [`src/gateway/envoy.yaml`](src/gateway/envoy.yaml); after changing it, restart the resource `gateway`.
 - **Search by meaning**: type "đồ mặc mùa đông" and find a coat. The resource `embeddings` runs the model on your machine. The first
   start downloads its image and the model (278 MB); its log says when it is ready. It takes about 400 MB of memory while someone
   searches and gives it back after five minutes. To do without: `aspire run -- --SearchByMeaning=false`, and remove the
@@ -218,7 +222,7 @@ Directory.Packages.props             # every package version, pinned centrally
 
 src/                                     # each service also has an openapi.yaml, generated from its code
 ├── aspire/                              # starts everything locally; belongs to no service
-│   ├── MicroCommerce.AppHost/           # postgres, redis, temporal, keycloak, azurite, embeddings, dapr pubsub, checkout, notifications and payment + sidecars, cart, inventory, catalog, media, mailpit, web
+│   ├── MicroCommerce.AppHost/           # postgres, redis, temporal, keycloak, azurite, embeddings, dapr pubsub, checkout, notifications and payment + sidecars, cart, inventory, catalog, media, mailpit, gateway, web
 │   ├── MicroCommerce.ServiceDefaults/   # what every C# service needs: sign-in, HTTP, gRPC between services, telemetry, health, migrations
 │   ├── MicroCommerce.IntegrationTests/  # whole AppHost, Aspire.Hosting.Testing
 │   ├── MicroCommerce.E2ETests/          # whole AppHost in a real browser, Playwright; also starts the shop for e2e/
@@ -237,6 +241,7 @@ src/                                     # each service also has an openapi.yaml
 ├── checkout/                            # Checkout, in Go with Kratos v3: Orders, and the saga that sees each through (own database)
 │   ├── cmd/server/                      # starts it; the tests of the whole service
 │   └── internal/                        # biz (rules), saga (Temporal), data (PostgreSQL, the other services, Dapr), service, server, contracts (generated)
+├── gateway/                             # the API gateway: Envoy's configuration, and the script that fills in the addresses
 ├── inventory/                           # Inventory, in C# with FastEndpoints: stock, Availability and Reservations (own database)
 │   ├── MicroCommerce.Inventory/         # laid out as Cart
 │   ├── MicroCommerce.Inventory.Tests/
@@ -278,6 +283,7 @@ Checkout from `src/checkout/internal/data/migrations`, and the notification serv
 ## OpenAPI files
 
 Each service describes the HTTP API that the web app calls in an `openapi.yaml` in its folder, such as `src/cart/openapi.yaml`.
+The web app reaches Catalog, Inventory, Checkout and Payment through the gateway with their name in front: `/api/orders` of Checkout is `/api/checkout/orders` there.
 The files are generated from the code, so don't edit them. After changing an endpoint, write its service's file again and commit it:
 
 | Service | Command |
@@ -376,7 +382,7 @@ doesn't support 7 yet.
 | `src/cart/MicroCommerce.Cart.Tests` | The rules of a Cart and of money. The whole service on a real PostgreSQL (FastEndpoints.Testing) with signed test tokens: every endpoint, what Checkout asks with gRPC, and a Catalog or Inventory that is away | A container runtime (Testcontainers: PostgreSQL) |
 | `src/inventory/MicroCommerce.Inventory.Tests` | The rules of stock and Reservations. The whole service in the same way: every endpoint, what Checkout and Cart ask with gRPC, 200 Orders racing for 10 units, and a start without a database | A container runtime (Testcontainers: PostgreSQL) |
 | `src/aspire/MicroCommerce.ToolingTests` | The Helm chart that `aspire deploy` installs, and that `deploy/` keeps up with it. That no token stays in a browser trace | Nothing |
-| `src/aspire/MicroCommerce.IntegrationTests` | The whole AppHost (Aspire.Hosting.Testing): every resource healthy, real Keycloak tokens against Cart and Inventory, a restart of Checkout while an Order waits, Payment, Inventory and Checkout killed in the middle of a purchase, the Refund of a late payment, and the Notifications and email that follow | A container runtime, Go, Rust, uv, Node.js and the Dapr CLI (`dapr init --slim`) |
+| `src/aspire/MicroCommerce.IntegrationTests` | The whole AppHost (Aspire.Hosting.Testing): every resource healthy, real Keycloak tokens against Cart and Inventory, a restart of Checkout while an Order waits, Payment, Inventory and Checkout killed in the middle of a purchase, which service the API gateway passes each path on to, the Refund of a late payment, and the Notifications and email that follow | A container runtime, Go, Rust, uv, Node.js and the Dapr CLI (`dapr init --slim`) |
 | `src/aspire/MicroCommerce.E2ETests` | What a person does in Chromium against the whole AppHost: sign-in and passkeys, a Buyer's browsing, Cart, Order and payment up to the email in Mailpit, what an Admin does with Categories, Products and Orders, and the shop on a phone without a connection | What the integration tests need, and port 5174 free. Chromium downloads itself on the first run |
 | `src/aspire/e2e` (Playwright) | The browser tests in TypeScript, so far one whole purchase. The suite above runs them too, against the same shop | The same |
 | `src/checkout` (Go) | The rules of an address and a total, and the saga when others are away for minutes, on Temporal's test clock. The whole service on real systems, with the other services played over real gRPC: placing, races, payment, a window that closes, late money, who may see what | A container runtime (Testcontainers: PostgreSQL and Temporal). `-short` runs the unit tests only, without one |

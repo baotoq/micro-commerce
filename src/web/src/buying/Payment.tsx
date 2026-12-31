@@ -18,7 +18,7 @@ export function Pay({ order }: Readonly<{ order: Order }>) {
   const queryClient = useQueryClient()
   const { data: payment } = useQuery(paymentQuery(order.id, token, order.status))
   const start = useMutation({
-    mutationFn: () => sendJson<{ redirectUrl: string }>(`/api/payments/${order.id}/attempts`, { token }),
+    mutationFn: () => sendJson<{ redirectUrl: string }>(`/api/payment/payments/${order.id}/attempts`, { token }),
     onSuccess: ({ redirectUrl }) => leaveTo(redirectUrl),
     // It may be paid or closed by now.
     onError: () =>

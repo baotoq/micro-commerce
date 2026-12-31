@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Asks what is in stock and reports failed requests.
-//   node deploy/load.mjs [--seconds 60] [--rps 100] [--url http://localhost:5173/api/availability?productIds=00000000-0000-0000-0000-000000000001]
+//   node deploy/load.mjs [--seconds 60] [--rps 100] [--url http://localhost:5173/api/inventory/availability?productIds=00000000-0000-0000-0000-000000000001]
 // --rps 0 sends as fast as 64 connections allow, which is what makes Inventory scale out.
 import http from 'node:http'
 import { parseArgs } from 'node:util'
@@ -9,7 +9,7 @@ const { values } = parseArgs({
   options: {
     seconds: { type: 'string', default: '60' },
     rps: { type: 'string', default: '100' },
-    url: { type: 'string', default: 'http://localhost:5173/api/availability?productIds=00000000-0000-0000-0000-000000000001' },
+    url: { type: 'string', default: 'http://localhost:5173/api/inventory/availability?productIds=00000000-0000-0000-0000-000000000001' },
   },
 })
 const seconds = Number(values.seconds)

@@ -43,8 +43,8 @@ describe('StockForm', () => {
 
     await waitFor(() =>
       expect(saves).toEqual([
-        ['/api/admin/stock/p1', { stock: 8, version: 3 }],
-        ['/api/admin/stock/p1', { stock: 9, version: 4 }],
+        ['/api/inventory/admin/stock/p1', { stock: 8, version: 3 }],
+        ['/api/inventory/admin/stock/p1', { stock: 9, version: 4 }],
       ]),
     )
   })

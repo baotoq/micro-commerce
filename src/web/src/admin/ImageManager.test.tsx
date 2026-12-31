@@ -35,7 +35,7 @@ describe('ImageManager', () => {
 
     fireEvent.change(screen.getByLabelText('Add an image'), { target: { files: [file] } })
 
-    await waitFor(() => expect(requests).toEqual(['POST /api/images', 'POST /api/admin/products/p1/images']))
+    await waitFor(() => expect(requests).toEqual(['POST /api/images', 'POST /api/catalog/admin/products/p1/images']))
     expect(fetch.mock.calls[0]![1]!.body).toBe(file)
     expect(fetch.mock.calls[1]![1]!.body).toBe(JSON.stringify({ imageId: 'new' }))
   })
@@ -68,7 +68,7 @@ describe('ImageManager', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
 
-    await waitFor(() => expect(requests).toEqual(['DELETE /api/admin/products/p1/images/old?version=1', 'DELETE /api/images/old']))
+    await waitFor(() => expect(requests).toEqual(['DELETE /api/catalog/admin/products/p1/images/old?version=1', 'DELETE /api/images/old']))
     expect(screen.queryByRole('alert')).toBeNull()
   })
 })

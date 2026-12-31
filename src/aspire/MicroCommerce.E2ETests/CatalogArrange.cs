@@ -121,7 +121,7 @@ public static class CatalogArrange
         return response;
     }
 
-    /// <summary>Who answers this address, as the web app's proxy decides it.</summary>
+    /// <summary>Which service has this address. Here the services are called directly, not through the gateway.</summary>
     private static HttpClient ServiceOf(this ShopFixture fixture, string url)
     {
         if (CatalogPaths.Any(StartsUrl)) return fixture.CatalogClient;

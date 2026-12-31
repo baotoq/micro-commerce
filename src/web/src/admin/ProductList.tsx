@@ -27,8 +27,8 @@ export function ProductList() {
   const changeStatus = useMutation({
     mutationFn: async ({ product, action }: { product: AdminProductSummary; action: 'publish' | 'unpublish' }) => {
       // The list has no version; read the Product's current one first.
-      const current = await getJson<AdminProduct>(`/api/admin/products/${product.id}`, token)
-      return sendJson(`/api/admin/products/${product.id}/${action}`, { token, body: { version: current.version } })
+      const current = await getJson<AdminProduct>(`/api/catalog/admin/products/${product.id}`, token)
+      return sendJson(`/api/catalog/admin/products/${product.id}/${action}`, { token, body: { version: current.version } })
     },
     onSuccess: (_, { product, action }) => {
       toast.success(`${product.name} is ${action === 'publish' ? 'published' : 'unpublished'}.`)

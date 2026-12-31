@@ -42,7 +42,7 @@ export function ImageManager({ product }: Readonly<{ product: AdminProduct }>) {
     change.mutate(async () => {
       const imageId = await uploadImage(file, token)
       try {
-        return await sendJson<AdminProduct>(`/api/admin/products/${product.id}/images`, { token, body: { imageId } })
+        return await sendJson<AdminProduct>(`/api/catalog/admin/products/${product.id}/images`, { token, body: { imageId } })
       } catch (e) {
         await discardImage(imageId, token)
         throw e
@@ -53,7 +53,7 @@ export function ImageManager({ product }: Readonly<{ product: AdminProduct }>) {
   const move = (from: number, to: number) => {
     const ids = moveImage(product.imageIds, from, to)
     change.mutate(() =>
-      sendJson<AdminProduct>(`/api/admin/products/${product.id}/images/order`, {
+      sendJson<AdminProduct>(`/api/catalog/admin/products/${product.id}/images/order`, {
         token,
         method: 'PUT',
         body: { imageIds: ids, version: product.version },
@@ -63,7 +63,7 @@ export function ImageManager({ product }: Readonly<{ product: AdminProduct }>) {
 
   const remove = (imageId: string) =>
     change.mutate(async () => {
-      const updated = await sendJson<AdminProduct>(`/api/admin/products/${product.id}/images/${imageId}?version=${product.version}`, { token, method: 'DELETE' })
+      const updated = await sendJson<AdminProduct>(`/api/catalog/admin/products/${product.id}/images/${imageId}?version=${product.version}`, { token, method: 'DELETE' })
       await discardImage(imageId, token)
       return updated
     })

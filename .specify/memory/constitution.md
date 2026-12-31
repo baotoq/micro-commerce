@@ -1,7 +1,7 @@
 <!--
 Sync Impact Report
-- Version: 1.22.0 → 1.23.0 (MINOR: browser tests in TypeScript)
-- Why: Playwright has its UI mode, in which a test is run, watched and replayed step by step, only in its own runner for TypeScript.
+- Version: 1.23.0 → 1.24.0 (MINOR: an API gateway)
+- Why: the browser gets one address in front of the services (specs/037-shop, SR-003) that isn't the development server of the web app.
 - Templates: none affected.
 -->
 # MicroCommerce Constitution
@@ -133,7 +133,10 @@ The approved stack. Changing an item here is a constitution amendment.
 - **C# services**: one project each, with its rules in the folder `Domain`. What every one of them needs, such as sign-in, gRPC
   between services, telemetry, health and migrations, is in `src/aspire/MicroCommerce.ServiceDefaults`. It knows nothing of the
   shop, just as `src/chassis` for Go.
-- **Calls between services**: gRPC, defined in protobuf.
+- **Calls between services**: gRPC, defined in protobuf. They go directly, not through the API gateway.
+- **API gateway**: Envoy, with a static configuration in `src/gateway`. It knows addresses and no rule of the shop. It refuses
+  access tokens that are false or expired; each service still checks them and decides who may do what. It
+  limits how often someone can ask for what is expensive.
 - **Go services**: Kratos v3, with APIs defined in protobuf. pgx on PostgreSQL with goose migrations, in a schema or database
   of the service's own. What every one of them needs, such as sign-in, telemetry, health and migrations, is in the module
   `src/chassis`. It knows nothing of the shop: no rule, no contract and no name of a service.
@@ -190,4 +193,4 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Compliance**: `/speckit-plan` runs the Constitution Check gate. `/speckit-analyze` flags
   violations in spec, plan and tasks. Code review confirms them before merge.
 
-**Version**: 1.23.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-29
+**Version**: 1.24.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-29

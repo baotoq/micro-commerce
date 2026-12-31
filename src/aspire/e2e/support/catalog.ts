@@ -16,21 +16,21 @@ interface Category {
 export async function publishProduct(prefix: string, { price, stock }: { price: number; stock: number }): Promise<Product> {
   const token = await getAdminToken()
   const name = unique(prefix)
-  const product = await call<{ id: string; version: number }>('POST', `${shop.webUrl}/api/admin/products`, {
+  const product = await call<{ id: string; version: number }>('POST', `${shop.webUrl}/api/catalog/admin/products`, {
     token,
     json: { name, description: 'Created by the e2e suite', categoryId: await getKitchenId(), price },
   })
 
-  const [current] = await call<{ version: number }[]>('GET', `${shop.webUrl}/api/admin/stock?productIds=${product.id}`, { token })
-  await call('PUT', `${shop.webUrl}/api/admin/stock/${product.id}`, { token, json: { stock, version: current?.version } })
+  const [current] = await call<{ version: number }[]>('GET', `${shop.webUrl}/api/inventory/admin/stock?productIds=${product.id}`, { token })
+  await call('PUT', `${shop.webUrl}/api/inventory/admin/stock/${product.id}`, { token, json: { stock, version: current?.version } })
 
-  await call('POST', `${shop.webUrl}/api/admin/products/${product.id}/publish`, { token, json: { version: product.version } })
+  await call('POST', `${shop.webUrl}/api/catalog/admin/products/${product.id}/publish`, { token, json: { version: product.version } })
   return { id: product.id, name }
 }
 
 /** The seeded Category "Home › Kitchen". */
 async function getKitchenId(): Promise<string> {
-  const categories = await call<Category[]>('GET', `${shop.webUrl}/api/shop/categories`)
+  const categories = await call<Category[]>('GET', `${shop.webUrl}/api/catalog/shop/categories`)
   const kitchen = categories.find(({ name }) => name === 'Home')?.children.find(({ name }) => name === 'Kitchen')
   if (!kitchen) throw new Error('The Category "Home › Kitchen" is missing.')
   return kitchen.id

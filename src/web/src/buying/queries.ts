@@ -22,7 +22,7 @@ export function useCartUpdates() {
 export const ordersQuery = (page: number, token: string | undefined) =>
   queryOptions({
     queryKey: ['orders', page],
-    queryFn: () => getJson<Page<Order>>(`/api/orders?page=${page}`, token),
+    queryFn: () => getJson<Page<Order>>(`/api/checkout/orders?page=${page}`, token),
     enabled: token !== undefined,
     placeholderData: keepPreviousData,
   })
@@ -31,7 +31,7 @@ export const ordersQuery = (page: number, token: string | undefined) =>
 export const orderQuery = (id: string, token: string | undefined) =>
   queryOptions({
     queryKey: ['order', id],
-    queryFn: () => getJson<Order>(`/api/orders/${id}`, token),
+    queryFn: () => getJson<Order>(`/api/checkout/orders/${id}`, token),
     enabled: token !== undefined,
     refetchInterval: ({ state: { data } }) =>
       data?.status === 'AwaitingPayment' && Math.max(Date.parse(data.expiresAt) - Date.now(), 2000),
@@ -53,7 +53,7 @@ export const paymentQuery = (orderId: string, token: string | undefined, status?
   queryOptions({
     queryKey: ['payment', orderId],
     queryFn: () =>
-      getJson<Payment>(`/api/payments/${orderId}`, token).catch((error: unknown) => {
+      getJson<Payment>(`/api/payment/payments/${orderId}`, token).catch((error: unknown) => {
         if (error instanceof ApiError && error.status === 404) return null
         throw error
       }),

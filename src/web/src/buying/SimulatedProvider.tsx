@@ -15,7 +15,7 @@ import { formatPrice } from '../lib/price'
 type SimulatedPayment = { attemptId: string; amount: number; returnPath: string; status: 'Open' | 'Approved' | 'Declined' | 'Closed' }
 
 const simulatedPaymentQuery = (id: string) =>
-  queryOptions({ queryKey: ['simulated-payment', id], queryFn: () => getJson<SimulatedPayment>(`/api/simulated-provider/payments/${id}`) })
+  queryOptions({ queryKey: ['simulated-payment', id], queryFn: () => getJson<SimulatedPayment>(`/api/payment/simulated-provider/payments/${id}`) })
 
 /**
  * The page of the simulated payment provider, which exists in development and tests only (009 FR-013). It stands
@@ -28,7 +28,7 @@ export function SimulatedProvider() {
   const [delaySeconds, setDelaySeconds] = useState(0)
   const [times, setTimes] = useState(1)
   const decide = useMutation({
-    mutationFn: (approve: boolean) => sendJson(`/api/simulated-provider/payments/${id}/decision`, { body: { approve, delaySeconds, times } }),
+    mutationFn: (approve: boolean) => sendJson(`/api/payment/simulated-provider/payments/${id}/decision`, { body: { approve, delaySeconds, times } }),
     onSuccess: () => navigate(payment!.returnPath),
   })
 

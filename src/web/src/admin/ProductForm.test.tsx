@@ -19,8 +19,8 @@ describe('ProductForm', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((url: string, init?: RequestInit) => {
-        if (url === '/api/shop/categories') return Promise.resolve(new Response('[]'))
-        if (url.startsWith('/api/admin/stock')) return Promise.resolve(Response.json([{ productId: 'p1', stock: 5, reserved: 0, version: 1 }]))
+        if (url === '/api/catalog/shop/categories') return Promise.resolve(new Response('[]'))
+        if (url.startsWith('/api/inventory/admin/stock')) return Promise.resolve(Response.json([{ productId: 'p1', stock: 5, reserved: 0, version: 1 }]))
         if (init?.method === 'PUT') onServer = { ...product, name: 'Big mug', version: 2 }
         return Promise.resolve(new Response(JSON.stringify(onServer)))
       }),

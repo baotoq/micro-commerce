@@ -28,7 +28,7 @@ export function CategoryTree() {
   const queryClient = useQueryClient()
   const { data: tree = [] } = useQuery(categoriesQuery)
   const change = useMutation({
-    mutationFn: ({ path = '', ...request }: { path?: string; method: string; body?: unknown }) => sendJson(`/api/admin/categories${path}`, { token, ...request }),
+    mutationFn: ({ path = '', ...request }: { path?: string; method: string; body?: unknown }) => sendJson(`/api/catalog/admin/categories${path}`, { token, ...request }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: categoriesQuery.queryKey }),
   })
   const [dialog, setDialog] = useState<NameDialog | null>(null)
