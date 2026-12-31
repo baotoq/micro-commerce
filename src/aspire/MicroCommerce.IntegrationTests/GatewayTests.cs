@@ -143,6 +143,34 @@ public class GatewayTests(AppHostFixture fixture)
             (await reader.ReadLineAsync(ct)).ShouldNotBeNull("The gateway ended the stream."); // The service writes every 20 seconds.
     }
 
+    /// <summary>Catalog closes a connection after 5 idle seconds. A request that Envoy sends on it just then would be lost.</summary>
+    [Fact]
+    public async Task No_request_is_lost_on_a_connection_that_a_service_closes()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await fixture.App.ResourceNotifications.WaitForResourceHealthyAsync("catalog", ct);
+        await fixture.App.ResourceNotifications.WaitForResourceHealthyAsync("gateway", ct);
+        // Not the shop's test client: that one tries again after a 503.
+        using var gateway = new HttpClient { BaseAddress = fixture.App.GetEndpoint("gateway", "http") };
+
+        var answers = new List<HttpStatusCode>();
+        await SendManyAsync();
+        // Around the moment at which the connections of the last round end. Many at once, so that Envoy needs all of them.
+        for (var idle = 4940; idle <= 5060; idle += 20)
+        {
+            await Task.Delay(idle, ct);
+            answers.AddRange(await SendManyAsync());
+        }
+
+        answers.ShouldAllBe(status => status == HttpStatusCode.OK);
+
+        Task<HttpStatusCode[]> SendManyAsync() => Task.WhenAll(Enumerable.Range(0, 40).Select(async _ =>
+        {
+            using var response = await gateway.GetAsync("/api/catalog/shop/categories", ct);
+            return response.StatusCode;
+        }));
+    }
+
     private async Task ShouldBeRefusedAfterAsync(int limit, Func<HttpRequestMessage> request, CancellationToken ct)
     {
         // Not the shop's test client: that one waits and tries again after a 429.
