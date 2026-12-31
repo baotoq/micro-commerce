@@ -1,0 +1,20 @@
+{
+  "$schema": "https://flagd.dev/schema/v0/flags.json",
+  "flags": {
+    "search-by-meaning": {
+      "state": "ENABLED",
+      "variants": { "on": true, "off": false },
+      "defaultVariant": "on",
+      "targeting": {
+        "fractional": [
+          ["on", 100],
+          ["off", 0]
+        ]
+      },
+      "metadata": {
+        "description": "How many of 100 browsers find Products by meaning. The others search by words only.",
+        "askedBy": "Catalog"
+      }
+    }
+  }
+}

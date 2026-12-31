@@ -1,7 +1,7 @@
 <!--
 Sync Impact Report
-- Version: 1.23.0 → 1.24.0 (MINOR: an API gateway)
-- Why: the browser gets one address in front of the services (specs/037-shop, SR-003) that isn't the development server of the web app.
+- Version: 1.24.0 → 1.25.0 (MINOR: feature flags)
+- Why: search by meaning can be turned off, or given to a share of the visitors, while the shop runs (specs/038-catalog, FR-015).
 - Templates: none affected.
 -->
 # MicroCommerce Constitution
@@ -150,6 +150,8 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Persistence**: EF Core on PostgreSQL. Schema changes go through migrations.
 - **Embeddings**: EmbeddingGemma, run locally by Docker Model Runner, and kept in PostgreSQL with pgvector. Only Catalog uses
   them, for search by meaning. No paid AI API.
+- **Feature flags**: OpenFeature in the code, and flagd with `src/flags/flags.json` behind it. Only for what is turned while the
+  shop runs.
 - **Typed identifiers**: Vogen.
 - **Durable workflows**: Temporal.
 - **Asynchronous messaging**: Dapr (pub/sub).
@@ -193,4 +195,4 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Compliance**: `/speckit-plan` runs the Constitution Check gate. `/speckit-analyze` flags
   violations in spec, plan and tasks. Code review confirms them before merge.
 
-**Version**: 1.24.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-29
+**Version**: 1.25.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-31

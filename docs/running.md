@@ -77,6 +77,8 @@ Then:
   searches and gives it back after five minutes. To do without: `aspire run -- --SearchByMeaning=false`, and remove the
   container `embeddings-…` if there already is one.
   [How it works](../specs/038-catalog/spec.md#how-search-by-meaning-works).
+- **Feature flags**: a flag turns a part of the shop on or off while it runs. [`src/flags/flags.json`](../src/flags/flags.json) has the
+  only one so far, `search-by-meaning`. [Try it](#turn-a-feature-flag).
 - **API reference (Scalar)**: `/scalar/v1` on Cart's and Inventory's addresses, in Development only. The OpenAPI
   document is at `/openapi/v1.json`. Catalog's own is at `<catalog-url>/openapi.json`.
 - **Emails**: the `mailpit` resource shows every email the shop sends. None leaves your machine.
@@ -109,12 +111,25 @@ These settings change it. The AppHost sets those without a default:
 | Checkout | `SHIPPING_FEE` | `30000` | The flat Shipping Fee per Order |
 | Checkout | `CART_`, `CATALOG_`, `INVENTORY_` and `PAYMENT_`, each with `ADDRESS` and `TOKEN` | | Where the service's gRPC is, and what proves that Checkout calls |
 | Catalog | `EMBEDDINGS_URL`, `EMBEDDINGS_MODEL` | | Where the model for search by meaning answers, and its name. Without them, search only looks at words |
+| Catalog | `FLAGS_ADDRESS` | | Where flagd gives out the feature flags, as `host:port`. Without it, every flag is on |
 | Cart | `Cart:ShippingFee` | `30000` | The Shipping Fee that the Cart shows: the same as Checkout's |
 | Cart | `Catalog:` and `Inventory:`, each with `Address` and `Token` | | Where the service's gRPC is, and what proves that Cart calls |
 | Cart, Inventory | `Grpc:Port`, `Grpc:Token` | | Where other services call it, and what a caller proves itself with |
 
 The bell tells an Account what happened to its Orders, at once and without a reload. Under **See all and choose
 your emails** it turns off the emails that aren't about money.
+
+## Turn a feature flag
+
+1. Search for "đồ mặc mùa đông" and find a coat by its meaning. It needs a Published Product such as "Wool overcoat".
+2. In [`src/flags/flags.json`](../src/flags/flags.json), change the two numbers to `["on", 0]` and `["off", 100]`, and save. Don't restart anything.
+3. Search again after two seconds. The coat is gone: search only looks at words now.
+4. Try `["on", 10]` and `["off", 90]`. About one browser in ten finds the coat, and always the same ones. A private window counts as
+   another browser. If you raise the number, those who had it keep it.
+
+The resource `flags` is [flagd](https://flagd.dev). It looks at the file every second and sends it to Catalog. If the file has a mistake, its log says so
+and the last good flags stay. In a trace, the event `feature_flag.evaluation` on Catalog's span says what the flag was for that search.
+Change the numbers and nothing else to turn a flag off: `"state": "DISABLED"` means that there is no such flag, and then Catalog leaves the feature on.
 
 ## After an update
 
