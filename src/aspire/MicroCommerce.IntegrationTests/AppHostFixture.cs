@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Net;
 using System.Security.Cryptography;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -42,6 +43,9 @@ public class AppHostFixture : IAsyncLifetime
         using var cts = new CancellationTokenSource(StartupTimeout);
         _originalWorkingDirectory = Directory.GetCurrentDirectory();
         Directory.SetCurrentDirectory(Path.GetFullPath("../../../../MicroCommerce.AppHost", AppContext.BaseDirectory));
+        // Dapr sidecars find each other at this machine's address in its network. A proxy, if there is one, can't reach that.
+        var addresses = await Dns.GetHostAddressesAsync(Dns.GetHostName(), cts.Token);
+        Environment.SetEnvironmentVariable("NO_PROXY", string.Join(',', [Environment.GetEnvironmentVariable("NO_PROXY"), .. addresses.Select(a => a.ToString())]));
 
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.MicroCommerce_AppHost>(
             [

@@ -126,7 +126,8 @@ type Sessions = async_sessionmaker[AsyncSession]
 
 
 def connect(url: str) -> tuple[AsyncEngine, Sessions]:
-    engine = create_async_engine(url, pool_pre_ping=True)
+    # An error of the database ends up in the logs and the trace. Its parameters may be what a visitor searched for.
+    engine = create_async_engine(url, pool_pre_ping=True, hide_parameters=True)
     return engine, async_sessionmaker(engine, expire_on_commit=False)
 
 

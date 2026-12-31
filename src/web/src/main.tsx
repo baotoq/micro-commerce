@@ -8,8 +8,11 @@ import './index.css'
 import { Toaster } from '@/components/ui/sonner'
 import { App } from './App'
 import { createQueryClient } from './lib/queryClient'
-import { returnPath } from './lib/returnPath'
+import { dropUsedAnswer, returnPath } from './lib/returnPath'
 import { startServiceWorker } from './lib/serviceWorker'
+
+// What this browser asked Keycloak for and got no answer to yet.
+const signInRequests = new WebStorageStateStore({ store: window.localStorage })
 
 // Authorization code with PKCE against the public micro-commerce-web client; no secret in the browser.
 // The AppHost passes the authority and client ID as VITE_ environment variables.
@@ -19,6 +22,7 @@ const oidcConfig = {
   redirect_uri: window.location.origin,
   post_logout_redirect_uri: window.location.origin,
   scope: 'openid profile email',
+  stateStore: signInRequests,
   // Session storage, never local storage: the session ends with the tab.
   userStore: new WebStorageStateStore({ store: window.sessionStorage }),
   // Drop ?code=…&state=… from the address bar once the sign-in callback is handled, and go back to
@@ -40,6 +44,9 @@ if (import.meta.env.VITE_TELEMETRY === 'true') {
 }
 
 startServiceWorker()
+
+// Before the first render, because AuthProvider reads the answer in the address at once.
+await dropUsedAnswer(signInRequests)
 
 const queryClient = createQueryClient()
 

@@ -309,7 +309,15 @@ else
     IResourceBuilder<IDaprSidecarResource> AddPubSub(IResourceBuilder<IDaprSidecarResource> sidecar, string appId) => sidecar
         // Only pub/sub is used. With the addresses left at their defaults, daprd waits for a placement and a
         // scheduler service that `dapr init --slim` doesn't start, and never reports healthy.
-        .WithOptions(new DaprSidecarOptions { AppId = appId, PlacementHostAddress = "", SchedulerHostAddress = "" })
+        .WithOptions(new DaprSidecarOptions
+        {
+            AppId = appId,
+            PlacementHostAddress = "",
+            SchedulerHostAddress = "",
+            // Only this machine may use Dapr. That doesn't cover every port, so dapr.yaml closes the rest.
+            DaprListenAddresses = "127.0.0.1",
+            Config = Path.Combine(builder.AppHostDirectory, "dapr.yaml"),
+        })
         .WithReference(pubsub);
 }
 
