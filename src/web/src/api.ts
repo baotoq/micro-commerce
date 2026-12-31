@@ -27,8 +27,30 @@ async function toError(response: Response): Promise<ApiError> {
   }
 }
 
-async function send<T>(path: string, init: RequestInit): Promise<T> {
-  const response = await fetch(path, init)
+type RenewToken = () => Promise<string | undefined>
+
+let renewToken: RenewToken = () => Promise.resolve(undefined)
+let renewal: Promise<string | undefined> | undefined
+
+/** How to get a new access token when a service refuses the old one. */
+export function renewTokenWith(renew: RenewToken) {
+  renewToken = renew
+}
+
+/** Calls that are refused together wait for the same new token. */
+function newToken() {
+  renewal ??= renewToken().finally(() => (renewal = undefined))
+  return renewal
+}
+
+async function send<T>(path: string, token: string | undefined, init: RequestInit = {}): Promise<T> {
+  const ask = (accessToken: string | undefined) => fetch(path, { ...init, headers: { ...init.headers, ...authHeaders(accessToken) } })
+  let response = await ask(token)
+  if (response.status === 401 && token) {
+    // While the computer slept, nothing renewed the token. A refused call did nothing, so it is safe to send it again.
+    const renewed = await newToken()
+    if (renewed) response = await ask(renewed)
+  }
   if (!response.ok) throw await toError(response)
   if (response.status === 204) return undefined as T
   const text = await response.text()
@@ -37,19 +59,19 @@ async function send<T>(path: string, init: RequestInit): Promise<T> {
 
 /** GET a JSON resource; signed in when a token is given. */
 export function getJson<T>(path: string, token?: string): Promise<T> {
-  return send<T>(path, { headers: authHeaders(token) })
+  return send<T>(path, token)
 }
 
 /** POST, PUT or DELETE with an optional JSON body. */
 export function sendJson<T>(path: string, { token, method = 'POST', body }: RequestOptions): Promise<T> {
-  return send<T>(path, {
+  return send<T>(path, token, {
     method,
-    headers: { ...authHeaders(token), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
 }
 
 /** POST one file as the whole body. */
 export function sendFile<T>(path: string, file: File, token?: string): Promise<T> {
-  return send<T>(path, { method: 'POST', headers: authHeaders(token), body: file })
+  return send<T>(path, token, { method: 'POST', body: file })
 }

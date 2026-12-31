@@ -22,14 +22,15 @@ import { cartQuery } from './buying/queries'
 import { returnHere } from './lib/returnPath'
 import { Bell } from './notifications/Bell'
 import { AppRoutes } from './router'
-import { useSession } from './session'
+import { useSession, useTokenRenewal } from './session'
 
 function Account() {
   const auth = useAuth()
   const { me, ended } = useSession()
   const signIn = () => void auth.signinRedirect({ state: returnHere() })
 
-  if (auth.isLoading) return <p className="text-sm text-muted-foreground">Checking your session…</p>
+  // A token that is renewed doesn't change who is signed in.
+  if (auth.isLoading && !me) return <p className="text-sm text-muted-foreground">Checking your session…</p>
 
   // Usually Keycloak is still starting (spec edge case): let the Account try again.
   if (auth.error && !ended) return <Button onClick={signIn}>Try again</Button>
@@ -141,6 +142,7 @@ function Notices() {
 
 export function App() {
   useApplyTheme()
+  useTokenRenewal()
 
   return (
     <>

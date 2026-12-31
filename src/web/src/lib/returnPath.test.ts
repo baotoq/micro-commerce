@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { returnHere, returnPath } from './returnPath'
+import { WebStorageStateStore } from 'oidc-client-ts'
+import { dropUsedAnswer, returnHere, returnPath } from './returnPath'
 
 describe('returnHere', () => {
   afterEach(() => window.history.replaceState({}, '', '/'))
@@ -13,6 +14,28 @@ describe('returnHere', () => {
     window.history.replaceState({}, '', address)
 
     expect(returnHere()).toEqual({ returnTo })
+  })
+})
+
+describe('dropUsedAnswer', () => {
+  const requests = new WebStorageStateStore({ store: window.localStorage })
+  afterEach(() => {
+    window.localStorage.clear()
+    window.history.replaceState({}, '', '/')
+  })
+
+  it.each([
+    ['an answer that a sign-in waits for', '/?code=1&state=waiting', '/?code=1&state=waiting'],
+    ['an answer that was used before', '/?code=2&state=used', '/'],
+    ['a refusal that was used before', '/?error=access_denied&state=used', '/'],
+    ['an address without an answer', '/?query=mug&state=used', '/?query=mug&state=used'],
+  ])('handles %s', async (_, address, expected) => {
+    await requests.set('waiting', '{}')
+    window.history.replaceState({}, '', address)
+
+    await dropUsedAnswer(requests)
+
+    expect(window.location.pathname + window.location.search).toBe(expected)
   })
 })
 

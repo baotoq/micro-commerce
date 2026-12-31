@@ -1,5 +1,7 @@
+import { useEffect } from 'react'
 import { ErrorResponse } from 'oidc-client-ts'
 import { useAuth } from 'react-oidc-context'
+import { renewTokenWith } from './api'
 
 export type Me = { accountId: string; displayName: string; isAdmin: boolean }
 
@@ -36,4 +38,10 @@ export function useSession(): Session {
   const ended = reason instanceof ErrorResponse && reason.error === 'invalid_grant'
   const token = auth.isAuthenticated && !ended ? auth.user?.access_token : undefined
   return { token, me: token ? readMe(token) : null, ended }
+}
+
+/** Lets the API calls renew an access token that a service refused. If that fails, the page learns why from useAuth. */
+export function useTokenRenewal() {
+  const { signinSilent } = useAuth()
+  useEffect(() => renewTokenWith(async () => (await signinSilent())?.access_token), [signinSilent])
 }
