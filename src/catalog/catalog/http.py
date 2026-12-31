@@ -6,7 +6,7 @@ from typing import Annotated
 from unicodedata import normalize
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, FastAPI, Query, Request, Response
+from fastapi import APIRouter, Depends, FastAPI, Header, Query, Request, Response
 from fastapi.security import HTTPBearer
 from opentelemetry.instrumentation.utils import suppress_instrumentation
 from pydantic import AfterValidator, BaseModel, ConfigDict, StrictInt
@@ -19,6 +19,7 @@ from catalog import categories, products, storefront
 from catalog.auth import admin_only
 from catalog.database import Sessions
 from catalog.domain import Category, CategoryId, ImageId, Product, ProductDetails, ProductId, ProductStatus
+from catalog.flags import SEARCH_BY_MEANING, Flags
 from catalog.meaning import Embeddings, Indexer
 from catalog.problems import not_found, refusals
 
@@ -30,14 +31,23 @@ async def _open_session(request: Request) -> AsyncIterator[AsyncSession]:
 
 
 async def _wanted(
-    request: Request, query: Annotated[str | None, Query(max_length=200)] = None
+    request: Request,
+    query: Annotated[str | None, Query(max_length=200)] = None,
+    visitor_id: Annotated[
+        str | None,
+        Header(max_length=64, description="Any text that stays the same for one browser. Feature flags go by it."),
+    ] = None,
 ) -> storefront.Wanted | None:
     # Some keyboards type a letter and its accent apart. NFC makes one character of them.
     text = normalize("NFC", _without_nul(query)).strip() if query else ""
     if not text:
         return None
     embeddings: Embeddings | None = request.app.state.embeddings
-    return storefront.Wanted(text, await embeddings.of_search(text) if embeddings else None)
+    flags: Flags = request.app.state.flags
+    # The flag only counts for searching. Products are always indexed, so turning it on works at once.
+    if embeddings is None or not flags.is_on(SEARCH_BY_MEANING, visitor_id):
+        return storefront.Wanted(text, None)
+    return storefront.Wanted(text, await embeddings.of_search(text))
 
 
 async def _index_afterwards(request: Request) -> AsyncIterator[None]:

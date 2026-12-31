@@ -36,8 +36,8 @@ async function send<T>(path: string, init: RequestInit): Promise<T> {
 }
 
 /** GET a JSON resource; signed in when a token is given. */
-export function getJson<T>(path: string, token?: string): Promise<T> {
-  return send<T>(path, { headers: authHeaders(token) })
+export function getJson<T>(path: string, token?: string, headers: Record<string, string> = {}): Promise<T> {
+  return send<T>(path, { headers: { ...headers, ...authHeaders(token) } })
 }
 
 /** POST, PUT or DELETE with an optional JSON body. */

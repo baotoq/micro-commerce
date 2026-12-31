@@ -20,6 +20,8 @@ class Config:
     embeddings_url: str | None = None
     """Where a model that makes embeddings answers as OpenAI's API does. Without it, search only looks at words."""
     embeddings_model: str = ""
+    flags_address: str | None = None
+    """Where flagd gives out the feature flags, as host:port. Without it, everything is on."""
 
 
 def read_config(env: Mapping[str, str]) -> Config:
@@ -41,4 +43,5 @@ def read_config(env: Mapping[str, str]) -> Config:
         seed_categories=env.get("SEED_CATEGORIES") == "true",
         embeddings_url=embeddings_url,
         embeddings_model=text("EMBEDDINGS_MODEL") if embeddings_url else "",
+        flags_address=env.get("FLAGS_ADDRESS") or None,
     )

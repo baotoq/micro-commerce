@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from catalog.auth import Auth
 from catalog.config import Config
 from catalog.database import Sessions, connect, migrate
+from catalog.flags import Flags
 from catalog.grpc_api import CatalogService, serve
 from catalog.http import add_routes
 from catalog.meaning import Embeddings, Indexer
@@ -48,6 +49,7 @@ def create_service(config: Config) -> FastAPI:
         app.state.auth = Auth(config.oidc_authority, config.oidc_audience)
         embeddings = Embeddings(config.embeddings_url, config.embeddings_model) if config.embeddings_url else None
         app.state.embeddings = embeddings
+        app.state.flags = Flags(config.flags_address)
         grpc_server = serve(config.host, config.grpc_port, CatalogService(sessions, config.grpc_token))
         await grpc_server.start()
         log.info("Listening on %d, and for gRPC on %d", config.port, config.grpc_port)
@@ -57,6 +59,7 @@ def create_service(config: Config) -> FastAPI:
         finally:
             # Finishes what is under way.
             await grpc_server.stop(grace=5)
+            app.state.flags.close()
             await engine.dispose()
 
     # The interactive pages load scripts from elsewhere, so only the document itself is served.

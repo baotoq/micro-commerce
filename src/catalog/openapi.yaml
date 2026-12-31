@@ -67,6 +67,17 @@ paths:
             maxLength: 200
           - type: 'null'
           title: Query
+      - name: visitor-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          description: Any text that stays the same for one browser. Feature flags go by it.
+          title: Visitor-Id
+        description: Any text that stays the same for one browser. Feature flags go by it.
       responses:
         '200':
           description: Successful Response

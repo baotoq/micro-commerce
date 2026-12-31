@@ -73,6 +73,8 @@ passkeys, **OpenTelemetry** for traces, and **Aspire** to start it all with one 
 - **Money that comes late, twice or not at all.** The simulated provider can do all three; what isn't owed goes back as a Refund.
 - **Search by meaning, on your machine.** Type "winter clothes" and find a wool overcoat, in English or Vietnamese. A small model and pgvector do it,
   [without an AI API or a key](specs/038-catalog/spec.md#how-search-by-meaning-works).
+- **Turn a feature off while the shop runs.** Save [one file](src/flags/flags.json), and search by meaning is on for everyone, for 10% of the
+  browsers or for nobody. [Try it](docs/running.md#turn-a-feature-flag), with OpenFeature and flagd.
 - **One click, one trace.** Follow a click from the browser through the gateway, the services and their databases.
 - **Specs first.** [Each service has a spec](specs/README.md) that says what it owns and what it must not know.
 

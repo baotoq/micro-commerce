@@ -8,6 +8,8 @@ dependencies = [
     "fastapi==0.169.1",
     "grpcio==1.86.1",
     "httpx==0.29.0",
+    "openfeature-provider-flagd==0.6.2",
+    "openfeature-sdk==0.11.0",
     "opentelemetry-exporter-otlp-proto-http==1.46.2",
     "opentelemetry-instrumentation-fastapi==0.67b2",
     "opentelemetry-instrumentation-grpc==0.67b2",

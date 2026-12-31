@@ -16,7 +16,7 @@ Directory.Packages.props             # every package version, pinned centrally
 
 src/                                     # each service also has an openapi.yaml, generated from its code
 ├── aspire/                              # starts everything locally; belongs to no service
-│   ├── MicroCommerce.AppHost/           # postgres, redis, temporal, keycloak, azurite, embeddings, dapr pubsub, checkout, notifications and payment + sidecars, cart, inventory, catalog, media, mailpit, gateway, web
+│   ├── MicroCommerce.AppHost/           # postgres, redis, temporal, keycloak, azurite, embeddings, flags, dapr pubsub, checkout, notifications and payment + sidecars, cart, inventory, catalog, media, mailpit, gateway, web
 │   ├── MicroCommerce.ServiceDefaults/   # what every C# service needs: sign-in, HTTP, gRPC between services, telemetry, health, migrations
 │   ├── MicroCommerce.IntegrationTests/  # whole AppHost, Aspire.Hosting.Testing
 │   ├── MicroCommerce.E2ETests/          # whole AppHost in a real browser, Playwright; also starts the shop for e2e/
@@ -35,6 +35,7 @@ src/                                     # each service also has an openapi.yaml
 ├── checkout/                            # Checkout, in Go with Kratos v3: Orders, and the saga that sees each through (own database)
 │   ├── cmd/server/                      # starts it; the tests of the whole service
 │   └── internal/                        # biz (rules), saga (Temporal), data (PostgreSQL, the other services, Dapr), service, server, contracts (generated)
+├── flags/                               # the feature flags, which are turned while the shop runs
 ├── gateway/                             # the API gateway: Envoy's configuration, and the script that fills in the addresses
 ├── inventory/                           # Inventory, in C# with FastEndpoints: stock, Availability and Reservations (own database)
 │   ├── MicroCommerce.Inventory/         # laid out as Cart
@@ -92,6 +93,15 @@ The files are generated from the code, so don't edit them. After changing an end
 
 CI fails when a file no longer matches its service. Cart, Inventory and Media need a refusal's status and description next to the
 endpoint, Checkout in `internal/service/openapi_test.go`, and Payment in `src/schemas.ts`.
+
+## Feature flags
+
+A flag is for giving something new to a few visitors first, or for turning something off without a deployment. A setting that
+doesn't change while the shop runs is an environment variable instead.
+
+Services ask through [OpenFeature](https://openfeature.dev), which has the same few calls in every language, and only the line that names the provider
+knows of flagd. To add a flag, put it in `src/flags/flags.json`, and ask for it as `src/catalog/catalog/flags.py` does. Test both of its
+sides. Take it out again once everyone has the feature and nobody needs to turn it off.
 
 ## Notification service API
 
