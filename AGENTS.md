@@ -1,7 +1,8 @@
 # Agent instructions
 
 The engineering rules are in [the constitution](.specify/memory/constitution.md), the domain vocabulary
-is in [CONTEXT.md](CONTEXT.md), and how to run and test the app is in [README.md](README.md).
+is in [CONTEXT.md](CONTEXT.md), how to run the app is in [docs/running.md](docs/running.md), and how to change and test it
+is in [docs/development.md](docs/development.md).
 
 In a cloud session, run `.claude/hooks/session-start.sh` before the first build or test: it installs what is missing and starts Docker.
 Run it again when a lockfile changed or Docker stopped. Don't install tools by hand; add a missing one to `.devcontainer/install.sh`, which the dev container shares.
@@ -10,7 +11,7 @@ Run it again when a lockfile changed or Docker stopped. Don't install tools by h
 
 A pull request stays a draft until it needs nothing but a review.
 
-- Before pushing, run the static analysis for what you changed ([README](README.md#static-analysis)) and the tests.
+- Before pushing, run the static analysis for what you changed ([Development](docs/development.md#static-analysis)) and the tests.
   Fix what it finds. Don't add to the lists of old findings, and don't silence a rule without a comment that says why.
 - Open the pull request as a draft. Wait until every check on its last commit has finished, SonarCloud included.
 - Read SonarCloud's findings, also when its quality gate passed: a passed gate can still leave issues. Fix the new ones

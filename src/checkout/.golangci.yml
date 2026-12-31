@@ -1,4 +1,4 @@
-# Stands in for SonarCloud's Go rules, which can't run in a build. README.md has the version to install.
+# Stands in for SonarCloud's Go rules, which can't run in a build. docs/running.md has the version to install.
 version: "2"
 
 linters:

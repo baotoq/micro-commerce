@@ -1,4 +1,4 @@
-// A container with every tool of README.md, for VS Code and other editors that support https://containers.dev.
+// A container with every tool of docs/running.md, for VS Code and other editors that support https://containers.dev.
 {
   "name": "MicroCommerce",
   "image": "mcr.microsoft.com/devcontainers/base:3-ubuntu24.04",

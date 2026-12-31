@@ -163,10 +163,10 @@ public class ShopFixture : IAsyncLifetime
             throw new InvalidOperationException("Dapr CLI not installed: run `dapr init --slim`.");
 
         if (!await SucceedsAsync("cargo", "--version"))
-            throw new InvalidOperationException("Rust not installed: see README.md.");
+            throw new InvalidOperationException("Rust not installed: see docs/running.md.");
 
         if (!await SucceedsAsync("uv", "--version"))
-            throw new InvalidOperationException("uv not installed: see README.md.");
+            throw new InvalidOperationException("uv not installed: see docs/running.md.");
 
         if (PortInUse(WebPort))
             throw new InvalidOperationException($"Port {WebPort} is in use: the e2e suite serves the shop there. Free the port and run again.");
