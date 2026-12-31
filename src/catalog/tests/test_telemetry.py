@@ -47,7 +47,8 @@ def test_an_error_of_the_database_does_not_say_what_was_searched_for(database_ur
         finally:
             await engine.dispose()
 
+    failing = fail()
     with pytest.raises(DBAPIError) as error:
-        asyncio.run(fail())
+        asyncio.run(failing)
     assert "missing" in str(error.value)
     assert "secret" not in str(error.value)
