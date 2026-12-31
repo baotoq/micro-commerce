@@ -12,10 +12,9 @@ purchase, and the Order still ends up paid or cancelled, never in between.
 
 [Quick start](#quick-start) · [How it works](#how-it-works) · [What to look at](#what-to-look-at) · [Docs](#docs)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/readme/home-dark.png">
-  <img alt="The shop's home page: a search bar and a grid of home goods with prices" src="docs/screenshots/readme/home-light.png" width="860">
-</picture>
+<img alt="A recording of the shop: someone orders a wall clock and pays, Checkout is killed before the money arrives, and once it is back the Order becomes Paid and one clock has left the stock" src="docs/screenshots/readme/demo.gif" width="860">
+
+<sub>One take, at real speed: a real purchase, a real <code>kill -9</code>.</sub>
 
 </div>
 
