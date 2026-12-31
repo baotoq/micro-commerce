@@ -204,7 +204,7 @@ static_resources:
         endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${KEYCLOAK_HOST}", port_value: 8080 } } } }] }]
     - name: catalog
       type: STRICT_DNS
-      # A service closes a connection that nobody uses: Catalog after 5 seconds, Payment and Vite after 5 to 6. A request that
+      # A service closes a connection that nobody uses: Catalog after 5 seconds, the web app's Vite after 5 to 6. A request that
       # Envoy sends just then is lost, and the browser gets a 503. So Envoy closes it first.
       typed_extension_protocol_options: &close_idle_first
         envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
