@@ -107,6 +107,10 @@ without the container.
 | [Specs](specs/README.md) | What each service does and why |
 | [Vocabulary](CONTEXT.md) | What the words mean, such as Order and Reservation |
 
+## License
+
+[MIT](LICENSE): use it, change it and learn from it as you like.
+
 ---
 
 <div align="center">
