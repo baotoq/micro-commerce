@@ -75,6 +75,7 @@ export class Shop {
     await this.halt()
     const [identity, sidecar] = this.#servers.map((s) => `http://127.0.0.1:${(s.address() as AddressInfo).port}`)
     this.config = {
+      host: '127.0.0.1',
       port: await freePort(),
       grpcPort: await freePort(),
       databaseUrl: this.#database.getConnectionUri(),

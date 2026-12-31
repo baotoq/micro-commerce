@@ -1,7 +1,5 @@
 using System.Globalization;
 using System.Net;
-using System.Net.NetworkInformation;
-using System.Net.Sockets;
 
 namespace MicroCommerce.IntegrationTests;
 
@@ -15,20 +13,8 @@ public class DaprTests(AppHostFixture fixture)
     public async Task Another_machine_cannot_reach_the_sidecar(string service)
     {
         var ct = TestContext.Current.CancellationToken;
-        var address = NetworkInterface.GetAllNetworkInterfaces()
-            .Where(n => n.OperationalStatus == OperationalStatus.Up)
-            .SelectMany(n => n.GetIPProperties().UnicastAddresses)
-            .Select(a => a.Address)
-            .FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(a));
-        Assert.SkipWhen(address is null, "This machine has no address in a network.");
-
         foreach (var name in new[] { "http", "grpc" })
-        {
-            using var here = new TcpClient();
-            await here.ConnectAsync(IPAddress.Loopback, Port(service, name), ct);
-            using var fromOutside = new TcpClient();
-            await Should.ThrowAsync<SocketException>(async () => await fromOutside.ConnectAsync(address, Port(service, name), ct));
-        }
+            await Network.ShouldBeClosedToOthersAsync(Port(service, name), ct);
     }
 
     /// <summary>The port between sidecars stays open to the network, so who calls it has to be refused.</summary>

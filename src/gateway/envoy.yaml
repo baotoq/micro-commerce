@@ -204,41 +204,55 @@ static_resources:
         endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${KEYCLOAK_HOST}", port_value: 8080 } } } }] }]
     - name: catalog
       type: STRICT_DNS
+      # A service closes a connection that nobody uses: Catalog after 5 seconds, the web app's Vite after 5 to 6. A request that
+      # Envoy sends just then is lost, and the browser gets a 503. So Envoy closes it first.
+      typed_extension_protocol_options: &close_idle_first
+        envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
+          "@type": type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
+          common_http_protocol_options: { idle_timeout: 4s }
+          explicit_http_config: { http_protocol_options: {} } # HTTP/1.1, as without these options
       load_assignment:
         cluster_name: catalog
         endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${CATALOG_HOST}", port_value: ${CATALOG_PORT} } } } }] }]
     - name: media
       type: STRICT_DNS
+      typed_extension_protocol_options: *close_idle_first
       load_assignment:
         cluster_name: media
         endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${MEDIA_HOST}", port_value: ${MEDIA_PORT} } } } }] }]
     - name: cart
       type: STRICT_DNS
+      typed_extension_protocol_options: *close_idle_first
       load_assignment:
         cluster_name: cart
         endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${CART_HOST}", port_value: ${CART_PORT} } } } }] }]
     - name: inventory
       type: STRICT_DNS
+      typed_extension_protocol_options: *close_idle_first
       load_assignment:
         cluster_name: inventory
         endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${INVENTORY_HOST}", port_value: ${INVENTORY_PORT} } } } }] }]
     - name: checkout
       type: STRICT_DNS
+      typed_extension_protocol_options: *close_idle_first
       load_assignment:
         cluster_name: checkout
         endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${CHECKOUT_HOST}", port_value: ${CHECKOUT_PORT} } } } }] }]
     - name: payment
       type: STRICT_DNS
+      typed_extension_protocol_options: *close_idle_first
       load_assignment:
         cluster_name: payment
         endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${PAYMENT_HOST}", port_value: ${PAYMENT_PORT} } } } }] }]
     - name: notifications
       type: STRICT_DNS
+      typed_extension_protocol_options: *close_idle_first
       load_assignment:
         cluster_name: notifications
         endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${NOTIFICATIONS_HOST}", port_value: ${NOTIFICATIONS_PORT} } } } }] }]
     - name: web
       type: STRICT_DNS
+      typed_extension_protocol_options: *close_idle_first
       load_assignment:
         cluster_name: web
         endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${WEB_HOST}", port_value: ${WEB_PORT} } } } }] }]

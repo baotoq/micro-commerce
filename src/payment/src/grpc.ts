@@ -22,7 +22,7 @@ class Refused extends Error {
 }
 
 /** Serves what Checkout asks of Payment (see the contract in proto/). */
-export async function serveGrpc(port: number, token: string, payments: Payments, log: FastifyBaseLogger): Promise<grpc.Server> {
+export async function serveGrpc(address: string, token: string, payments: Payments, log: FastifyBaseLogger): Promise<grpc.Server> {
   // The options are those that the types in generated/ were made with.
   const definition = grpc.loadPackageDefinition(loadSync(contract, { longs: Number, defaults: true, oneofs: true })) as unknown as ProtoGrpcType
 
@@ -69,7 +69,7 @@ export async function serveGrpc(port: number, token: string, payments: Payments,
   const server = new grpc.Server()
   server.addService(definition.microcommerce.payment.v1.PaymentService.service, handlers)
   await new Promise<void>((resolve, reject) => {
-    server.bindAsync(`0.0.0.0:${port}`, grpc.ServerCredentials.createInsecure(), (error) => (error ? reject(error) : resolve()))
+    server.bindAsync(address, grpc.ServerCredentials.createInsecure(), (error) => (error ? reject(error) : resolve()))
   })
   return server
 }

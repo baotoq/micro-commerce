@@ -1,7 +1,7 @@
-# ${NAME} comes from the environment, which Aspire fills in. No secrets here.
+# ${NAME} comes from the environment, which Aspire fills in; what follows a colon is the default. No secrets here.
 server:
   http:
-    addr: ":${PORT}"
+    addr: "${HOST:127.0.0.1}:${PORT}"
     timeout: 10s
   auth:
     authority: ${OIDC_AUTHORITY}

@@ -1,4 +1,4 @@
-use std::net::Ipv4Addr;
+use std::net::{IpAddr, Ipv4Addr};
 
 use anyhow::Context;
 use media::auth::Auth;
@@ -23,7 +23,11 @@ async fn serve() -> anyhow::Result<()> {
     let storage = Storage::connect(&setting("STORAGE_CONNECTION_STRING")?).await?;
     let port = setting("PORT")?.parse().context("PORT")?;
 
-    let listener = TcpListener::bind((Ipv4Addr::UNSPECIFIED, port)).await?;
+    // Only this machine, unless a container says that others may reach it.
+    let host =
+        std::env::var("HOST").map_or(Ok(IpAddr::V4(Ipv4Addr::LOCALHOST)), |host| host.parse()).context("HOST")?;
+
+    let listener = TcpListener::bind((host, port)).await?;
     tracing::info!(port, "Media is ready");
     axum::serve(listener, http::router(auth, storage)).with_graceful_shutdown(stopped()?).await?;
     Ok(())
