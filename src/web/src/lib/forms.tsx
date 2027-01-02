@@ -3,7 +3,17 @@ import { Field as FieldBox, FieldError } from '@/components/ui/field'
 import { ApiError } from '../api'
 
 /** A labelled input with the API's validation messages for `field` underneath. */
-export function Field({ label, field, errors, children }: { label: string; field: string; errors: Record<string, string[]>; children: ReactNode }) {
+export function Field({
+  label,
+  field,
+  errors,
+  children,
+}: {
+  label: string
+  field: string
+  errors: Record<string, string[]>
+  children: ReactNode
+}) {
   const messages = errors[field] ?? []
   return (
     <FieldBox data-invalid={messages.length > 0} className="data-[invalid=true]:[&_:is(input,select,textarea)]:border-destructive">

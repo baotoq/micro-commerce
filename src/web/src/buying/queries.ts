@@ -33,8 +33,7 @@ export const orderQuery = (id: string, token: string | undefined) =>
     queryKey: ['order', id],
     queryFn: () => getJson<Order>(`/api/checkout/orders/${id}`, token),
     enabled: token !== undefined,
-    refetchInterval: ({ state: { data } }) =>
-      data?.status === 'AwaitingPayment' && Math.max(Date.parse(data.expiresAt) - Date.now(), 2000),
+    refetchInterval: ({ state: { data } }) => data?.status === 'AwaitingPayment' && Math.max(Date.parse(data.expiresAt) - Date.now(), 2000),
   })
 
 /** How soon the payment of an Order in this status can have changed by itself, or false when it can't. */

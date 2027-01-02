@@ -69,21 +69,40 @@ export class Payment {
   }
 
   static open(orderId: OrderId, accountId: AccountId, amount: number, deadline: Date, now: Date): Payment {
-    if (!Number.isInteger(amount) || amount <= 0 || amount > maxAmount) throw new PaymentRuleViolation(`An amount is a whole number from 1 to ${maxAmount}`)
+    if (!Number.isInteger(amount) || amount <= 0 || amount > maxAmount)
+      throw new PaymentRuleViolation(`An amount is a whole number from 1 to ${maxAmount}`)
     return new Payment({ orderId, accountId, amount, deadline, openedAt: now, closedAt: null, attempts: [], refunds: [] })
   }
 
-  get orderId() { return this.#state.orderId }
-  get accountId() { return this.#state.accountId }
-  get amount() { return this.#state.amount }
-  get deadline() { return this.#state.deadline }
-  get openedAt() { return this.#state.openedAt }
-  get closedAt() { return this.#state.closedAt }
+  get orderId() {
+    return this.#state.orderId
+  }
+  get accountId() {
+    return this.#state.accountId
+  }
+  get amount() {
+    return this.#state.amount
+  }
+  get deadline() {
+    return this.#state.deadline
+  }
+  get openedAt() {
+    return this.#state.openedAt
+  }
+  get closedAt() {
+    return this.#state.closedAt
+  }
   /** Oldest first. */
-  get attempts(): readonly PaymentAttempt[] { return this.#state.attempts }
+  get attempts(): readonly PaymentAttempt[] {
+    return this.#state.attempts
+  }
   /** Oldest first; at most one per attempt. */
-  get refunds(): readonly Refund[] { return this.#state.refunds }
-  get events(): readonly PaymentEvent[] { return this.#events }
+  get refunds(): readonly Refund[] {
+    return this.#state.refunds
+  }
+  get events(): readonly PaymentEvent[] {
+    return this.#events
+  }
 
   /** When the money that counts arrived. */
   get paidAt(): Date | null {
@@ -140,7 +159,10 @@ export class Payment {
   refundPaid(refundId: RefundId, now: Date): Refund {
     const attempt = this.#succeeded
     if (!attempt?.received) throw new PaymentRuleViolation('Nobody paid it')
-    return this.refunds.find((r) => r.attemptId === attempt.id) ?? this.#refund(refundId, attempt, attempt.received.amount, 'OrderCancelled', now)
+    return (
+      this.refunds.find((r) => r.attemptId === attempt.id) ??
+      this.#refund(refundId, attempt, attempt.received.amount, 'OrderCancelled', now)
+    )
   }
 
   /** The provider accepted a Refund. Repeating it changes nothing. */

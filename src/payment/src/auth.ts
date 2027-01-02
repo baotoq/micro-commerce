@@ -46,7 +46,9 @@ export class Auth {
   }
 
   async #configuration() {
-    const response = await fetch(`${this.#authority}/.well-known/openid-configuration`, { signal: AbortSignal.timeout(10_000) }).catch(() => null)
+    const response = await fetch(`${this.#authority}/.well-known/openid-configuration`, { signal: AbortSignal.timeout(10_000) }).catch(
+      () => null,
+    )
     if (!response?.ok) throw problems.signInUnsure()
     // The issuer is the address that browsers use, which in a cluster isn't the one that is asked here.
     const { issuer, jwks_uri: keys } = (await response.json()) as { issuer: string; jwks_uri: string }

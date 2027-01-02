@@ -43,7 +43,11 @@ export class Shop {
       listen(async (request) => {
         if (shop.brokerIsAway) return { status: 500 }
         const { traceparent } = request.headers
-        shop.published.push({ topic: request.url!.split('/').at(-1)!, data: await readJson(request), traceparent: traceparent as string | undefined })
+        shop.published.push({
+          topic: request.url!.split('/').at(-1)!,
+          data: await readJson(request),
+          traceparent: traceparent as string | undefined,
+        })
         return { status: 204 }
       }),
     ])
@@ -88,8 +92,12 @@ export class Shop {
     }
     this.#stop = await startPaymentService(this.config, { logger: false, clock: () => new Date(Date.now() + this.aheadBy) })
     const contract = grpc.loadPackageDefinition(
-      loadSync(new URL('../proto/payment/v1/payment.proto', import.meta.url).pathname, { longs: Number, defaults: true, oneofs: true })) as unknown as ProtoGrpcType
-    this.#client = new contract.microcommerce.payment.v1.PaymentService(`127.0.0.1:${this.config.grpcPort}`, grpc.credentials.createInsecure())
+      loadSync(new URL('../proto/payment/v1/payment.proto', import.meta.url).pathname, { longs: Number, defaults: true, oneofs: true }),
+    ) as unknown as ProtoGrpcType
+    this.#client = new contract.microcommerce.payment.v1.PaymentService(
+      `127.0.0.1:${this.config.grpcPort}`,
+      grpc.credentials.createInsecure(),
+    )
   }
 
   async halt(): Promise<void> {
@@ -107,7 +115,11 @@ export class Shop {
   }
 
   /** What Checkout calls. */
-  call<Request, Response>(method: 'OpenPayment' | 'ClosePayment' | 'RefundPayment', request: Request, token = this.config.grpcToken): Promise<Response> {
+  call<Request, Response>(
+    method: 'OpenPayment' | 'ClosePayment' | 'RefundPayment',
+    request: Request,
+    token = this.config.grpcToken,
+  ): Promise<Response> {
     const metadata = new grpc.Metadata()
     metadata.set('authorization', `Bearer ${token}`)
     return new Promise((resolve, reject) => {
@@ -126,11 +138,24 @@ export class Shop {
   }
 
   token(accountId: string, { roles = [] as string[], expires = '5m', audience: forWhom = audience } = {}): Promise<string> {
-    return new SignJWT({ roles }).setProtectedHeader({ alg: 'RS256', kid: 'test' })
-      .setIssuer(issuer).setAudience(forWhom).setSubject(accountId).setExpirationTime(expires).sign(this.#key)
+    return new SignJWT({ roles })
+      .setProtectedHeader({ alg: 'RS256', kid: 'test' })
+      .setIssuer(issuer)
+      .setAudience(forWhom)
+      .setSubject(accountId)
+      .setExpirationTime(expires)
+      .sign(this.#key)
   }
 
-  request(path: string, { token, body, method = 'GET', headers = {} }: { token?: string; body?: unknown; method?: string; headers?: Record<string, string> } = {}) {
+  request(
+    path: string,
+    {
+      token,
+      body,
+      method = 'GET',
+      headers = {},
+    }: { token?: string; body?: unknown; method?: string; headers?: Record<string, string> } = {},
+  ) {
     return fetch(`http://127.0.0.1:${this.config.port}${path}`, {
       method,
       headers: {
@@ -146,7 +171,9 @@ export class Shop {
   confirm(confirmation: Confirmation | Record<string, unknown> | string, key = this.config.confirmationKey) {
     const body = typeof confirmation === 'string' ? confirmation : JSON.stringify(confirmation)
     return fetch(`http://127.0.0.1:${this.config.port}/api/payments/confirmations`, {
-      method: 'POST', headers: { 'Content-Type': 'text/plain', 'Payment-Signature': sign(body, key) }, body,
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain', 'Payment-Signature': sign(body, key) },
+      body,
     })
   }
 
@@ -204,9 +231,12 @@ type Answer = { status: number; body?: unknown }
 function listen(answer: (request: IncomingMessage) => Answer | Promise<Answer>): Promise<Server> {
   const server = createServer((request, response) => {
     void Promise.resolve(answer(request)).then(({ status, body }) =>
-      response.writeHead(status, { 'Content-Type': 'application/json' }).end(body === undefined ? undefined : JSON.stringify(body)))
+      response.writeHead(status, { 'Content-Type': 'application/json' }).end(body === undefined ? undefined : JSON.stringify(body)),
+    )
   })
-  return new Promise((resolve) => { server.listen(0, '127.0.0.1', () => resolve(server)) })
+  return new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => resolve(server))
+  })
 }
 
 async function readJson(request: IncomingMessage): Promise<Record<string, unknown>> {
@@ -218,6 +248,8 @@ async function readJson(request: IncomingMessage): Promise<Record<string, unknow
 async function freePort(): Promise<number> {
   const server = await listen(() => ({ status: 404 }))
   const { port } = server.address() as AddressInfo
-  await new Promise((resolve) => { server.close(resolve) })
+  await new Promise((resolve) => {
+    server.close(resolve)
+  })
   return port
 }

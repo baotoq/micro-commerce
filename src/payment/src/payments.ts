@@ -61,11 +61,13 @@ export class Payments {
     refuseUnpayable(payment, this.#clock())
 
     const attemptId = newId<PaymentAttemptId>()
-    const redirectUrl = await this.#provider.start({ id: attemptId, amount: payment.amount, returnPath: `/orders/${orderId}` }).catch((error: unknown) => {
-      if (!(error instanceof ProviderUnavailable)) throw error
-      this.#log.warn({ err: error, orderId }, "A Payment Attempt couldn't be started")
-      throw problems.unavailable()
-    })
+    const redirectUrl = await this.#provider
+      .start({ id: attemptId, amount: payment.amount, returnPath: `/orders/${orderId}` })
+      .catch((error: unknown) => {
+        if (!(error instanceof ProviderUnavailable)) throw error
+        this.#log.warn({ err: error, orderId }, "A Payment Attempt couldn't be started")
+        throw problems.unavailable()
+      })
 
     // Asking the provider took time, so it may have been paid or closed meanwhile.
     await this.#store.change(orderId, (p) => {
@@ -112,4 +114,3 @@ function refuseUnpayable(payment: Payment, now: Date): void {
   const reason = payment.whyNotPayable(now)
   if (reason) throw reason === 'paid' ? problems.paid() : problems.closed()
 }
-

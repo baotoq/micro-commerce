@@ -9,7 +9,8 @@ const timeOrNull = { type: ['string', 'null'], format: 'date-time' } as const
 const money = { type: 'integer', format: 'int64', description: 'In whole đồng.' } as const
 
 /** An object that always has all of its fields. */
-const all = <T extends Record<string, object>>(properties: T) => ({ type: 'object', required: Object.keys(properties), properties }) as const
+const all = <T extends Record<string, object>>(properties: T) =>
+  ({ type: 'object', required: Object.keys(properties), properties }) as const
 
 /** Every refusal. The service registers it once, and the others refer to it by its name. */
 export const problem = {
@@ -20,13 +21,21 @@ export const problem = {
     type: { type: 'string', description: 'Tells conflicts apart. It is left out when the status says enough.' },
     title: { type: 'string' },
     status: { type: 'integer' },
-    errors: { type: 'object', description: 'What is wrong with each field.', additionalProperties: { type: 'array', items: { type: 'string' } } },
+    errors: {
+      type: 'object',
+      description: 'What is wrong with each field.',
+      additionalProperties: { type: 'array', items: { type: 'string' } },
+    },
   },
 } as const
 
 const refusals = (described: Record<number, string>) =>
-  Object.fromEntries(Object.entries({ ...described, default: 'Something went wrong.' }).map(
-    ([status, description]) => [status, { description, content: { 'application/problem+json': { schema: { $ref: 'ProblemDetails#' } } } }]))
+  Object.fromEntries(
+    Object.entries({ ...described, default: 'Something went wrong.' }).map(([status, description]) => [
+      status,
+      { description, content: { 'application/problem+json': { schema: { $ref: 'ProblemDetails#' } } } },
+    ]),
+  )
 
 const answer = (description: string, schema: object) => ({ description, content: { 'application/json': { schema } } })
 const done = (description: string) => ({ description, type: 'null' }) as const
@@ -35,7 +44,13 @@ const signedIn = [{ bearer: [] }]
 const notSignedIn = { 401: 'Not signed in.', 503: "sign-in-unavailable: the token can't be checked now." }
 const params = all({ id: uuid })
 
-const refund = { id: uuid, amount: money, cause: { type: 'string', enum: ['TooLate', 'AlreadyPaid', 'WrongAmount', 'OrderCancelled'] }, requestedAt: time, completedAt: timeOrNull } as const
+const refund = {
+  id: uuid,
+  amount: money,
+  cause: { type: 'string', enum: ['TooLate', 'AlreadyPaid', 'WrongAmount', 'OrderCancelled'] },
+  requestedAt: time,
+  completedAt: timeOrNull,
+} as const
 
 export const schemas = {
   payment: {
@@ -44,14 +59,20 @@ export const schemas = {
     security: signedIn,
     params,
     response: {
-      200: answer('The payment.', all({
-        orderId: uuid,
-        amount: money,
-        deadline: time,
-        paidAt: timeOrNull,
-        attempts: { type: 'array', items: all({ id: uuid, status: { type: 'string', enum: ['InProgress', 'Succeeded', 'Failed', 'Abandoned'] }, startedAt: time }) },
-        refunds: { type: 'array', items: all(refund) },
-      })),
+      200: answer(
+        'The payment.',
+        all({
+          orderId: uuid,
+          amount: money,
+          deadline: time,
+          paidAt: timeOrNull,
+          attempts: {
+            type: 'array',
+            items: all({ id: uuid, status: { type: 'string', enum: ['InProgress', 'Succeeded', 'Failed', 'Abandoned'] }, startedAt: time }),
+          },
+          refunds: { type: 'array', items: all(refund) },
+        }),
+      ),
       ...refusals({ 400: "The ID isn't valid.", 404: 'The Buyer has no such payment.', ...notSignedIn }),
     },
   },
@@ -93,12 +114,15 @@ export const schemas = {
       },
     },
     response: {
-      200: answer('A page of Refunds.', all({
-        items: { type: 'array', items: all({ ...refund, orderId: uuid, attemptId: uuid, orderTotal: money }) },
-        page: { type: 'integer' },
-        pageSize: { type: 'integer' },
-        totalCount: { type: 'integer' },
-      })),
+      200: answer(
+        'A page of Refunds.',
+        all({
+          items: { type: 'array', items: all({ ...refund, orderId: uuid, attemptId: uuid, orderTotal: money }) },
+          page: { type: 'integer' },
+          pageSize: { type: 'integer' },
+          totalCount: { type: 'integer' },
+        }),
+      ),
       ...refusals({ 400: 'page or pageSize is invalid.', 403: 'Not an Admin.', ...notSignedIn }),
     },
   },
@@ -107,9 +131,15 @@ export const schemas = {
     summary: "What the simulated provider's page shows",
     params,
     response: {
-      200: answer('The payment at the provider.', all({
-        attemptId: uuid, amount: money, returnPath: { type: 'string' }, status: { type: 'string', enum: ['Open', 'Approved', 'Declined', 'Closed'] },
-      })),
+      200: answer(
+        'The payment at the provider.',
+        all({
+          attemptId: uuid,
+          amount: money,
+          returnPath: { type: 'string' },
+          status: { type: 'string', enum: ['Open', 'Approved', 'Declined', 'Closed'] },
+        }),
+      ),
       ...refusals({ 400: "The ID isn't valid.", 404: 'No such payment.' }),
     },
   },

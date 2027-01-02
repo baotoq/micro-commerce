@@ -1,6 +1,9 @@
 /** Base64url of UTF-8, without padding. */
 const encode = (value: unknown) =>
-  btoa(String.fromCodePoint(...new TextEncoder().encode(JSON.stringify(value)))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
+  btoa(String.fromCodePoint(...new TextEncoder().encode(JSON.stringify(value))))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replaceAll('=', '')
 
 /** An access token as Keycloak makes them, but unsigned: the page only reads it. */
 export const tokenOf = (claims: Record<string, unknown> = {}) =>

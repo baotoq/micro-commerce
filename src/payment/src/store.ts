@@ -7,8 +7,21 @@ import { Payment, type AttemptStatus, type PaymentAttempt, type PaymentEvent, ty
 import { currentTrace, type Trace } from './trace.ts'
 
 type PaymentRow = { order_id: OrderId; account_id: AccountId; amount: number; deadline: Date; opened_at: Date; closed_at: Date | null }
-type AttemptRow = { id: PaymentAttemptId; status: AttemptStatus; started_at: Date; received_amount: number | null; received_at: Date | null }
-type RefundRow = { id: RefundId; attempt_id: PaymentAttemptId; amount: number; cause: RefundCause; requested_at: Date; completed_at: Date | null }
+type AttemptRow = {
+  id: PaymentAttemptId
+  status: AttemptStatus
+  started_at: Date
+  received_amount: number | null
+  received_at: Date | null
+}
+type RefundRow = {
+  id: RefundId
+  attempt_id: PaymentAttemptId
+  amount: number
+  cause: RefundCause
+  requested_at: Date
+  completed_at: Date | null
+}
 
 export type ListedRefund = Refund & { readonly orderId: OrderId; readonly orderTotal: number }
 export type OpenRefund = { id: RefundId; orderId: OrderId; attemptId: PaymentAttemptId; amount: number; trace: Trace }
@@ -33,7 +46,8 @@ export class PaymentStore {
     const { rowCount } = await this.#db.query(
       `INSERT INTO payments (order_id, account_id, amount, deadline, opened_at) VALUES ($1, $2, $3, $4, $5)
        ON CONFLICT (order_id) DO NOTHING`,
-      [payment.orderId, payment.accountId, payment.amount, payment.deadline, payment.openedAt])
+      [payment.orderId, payment.accountId, payment.amount, payment.deadline, payment.openedAt],
+    )
     return rowCount === 1
   }
 
@@ -63,15 +77,21 @@ export class PaymentStore {
     const { rows } = await this.#db.query<RefundRow & { order_id: OrderId; order_total: number }>(
       `SELECT r.*, p.amount AS order_total FROM refunds r JOIN payments p USING (order_id)
        ORDER BY r.requested_at DESC, r.id DESC LIMIT $1 OFFSET $2`,
-      [pageSize, (page - 1) * pageSize])
+      [pageSize, (page - 1) * pageSize],
+    )
     const total = await this.#db.query<{ count: number }>('SELECT count(*) AS count FROM refunds')
-    return { items: rows.map((r) => ({ ...toRefund(r), orderId: r.order_id, orderTotal: r.order_total })), totalCount: total.rows[0]!.count }
+    return {
+      items: rows.map((r) => ({ ...toRefund(r), orderId: r.order_id, orderTotal: r.order_total })),
+      totalCount: total.rows[0]!.count,
+    }
   }
 
   /** The Refund that has waited longest for the provider, if one is due. */
   async nextOpenRefund(now: Date): Promise<OpenRefund | null> {
     const { rows } = await this.#db.query<RefundRow & { order_id: OrderId; trace: Trace }>(
-      'SELECT * FROM refunds WHERE completed_at IS NULL AND next_try_at <= $1 ORDER BY next_try_at LIMIT 1', [now])
+      'SELECT * FROM refunds WHERE completed_at IS NULL AND next_try_at <= $1 ORDER BY next_try_at LIMIT 1',
+      [now],
+    )
     const row = rows[0]
     return row ? { id: row.id, orderId: row.order_id, attemptId: row.attempt_id, amount: row.amount, trace: row.trace } : null
   }
@@ -79,11 +99,16 @@ export class PaymentStore {
   /** The provider didn't take it: asks again after a pause that grows to a minute. */
   async postponeRefund(id: RefundId, now: Date): Promise<void> {
     await this.#db.query(
-      `UPDATE refunds SET tries = tries + 1, next_try_at = $2::timestamptz + least(60, 2 ^ least(tries, 6)) * interval '1 second' WHERE id = $1`, [id, now])
+      `UPDATE refunds SET tries = tries + 1, next_try_at = $2::timestamptz + least(60, 2 ^ least(tries, 6)) * interval '1 second' WHERE id = $1`,
+      [id, now],
+    )
   }
 
   isReachable(): Promise<boolean> {
-    return this.#db.query('SELECT 1').then(() => true, () => false)
+    return this.#db.query('SELECT 1').then(
+      () => true,
+      () => false,
+    )
   }
 }
 
@@ -111,14 +136,16 @@ async function save(tx: Transaction, payment: Payment): Promise<void> {
     await tx.query(
       `INSERT INTO payment_attempts (id, order_id, status, started_at, received_amount, received_at) VALUES ($1, $2, $3, $4, $5, $6)
        ON CONFLICT (id) DO UPDATE SET status = excluded.status, received_amount = excluded.received_amount, received_at = excluded.received_at`,
-      [a.id, payment.orderId, a.status, a.startedAt, a.received?.amount, a.received?.at])
+      [a.id, payment.orderId, a.status, a.startedAt, a.received?.amount, a.received?.at],
+    )
   }
   for (const r of payment.refunds) {
     await tx.query(
       `INSERT INTO refunds (id, order_id, attempt_id, amount, cause, requested_at, completed_at, next_try_at, trace)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $6, $8)
        ON CONFLICT (id) DO UPDATE SET completed_at = excluded.completed_at`,
-      [r.id, payment.orderId, r.attemptId, r.amount, r.cause, r.requestedAt, r.completedAt, currentTrace()])
+      [r.id, payment.orderId, r.attemptId, r.amount, r.cause, r.requestedAt, r.completedAt, currentTrace()],
+    )
   }
   for (const event of payment.events) {
     const outgoing = toOutgoing(payment, event)

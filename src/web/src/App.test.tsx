@@ -11,7 +11,14 @@ vi.mock('react-oidc-context', async (original) => ({ ...(await original<object>(
 
 type Auth = ReturnType<typeof useAuth>
 
-const signedOut = { isLoading: false, isAuthenticated: false, error: undefined, user: null, signinRedirect: vi.fn(), signoutRedirect: vi.fn() }
+const signedOut = {
+  isLoading: false,
+  isAuthenticated: false,
+  error: undefined,
+  user: null,
+  signinRedirect: vi.fn(),
+  signoutRedirect: vi.fn(),
+}
 const signedIn = { ...signedOut, isAuthenticated: true, user: { access_token: tokenOf() } }
 /** The library keeps the Account signed in when its token can't be renewed. */
 const notRenewed = (innerError: Error) => ({ ...signedIn, error: { source: 'renewSilent', innerError } })
@@ -80,7 +87,10 @@ describe('App', () => {
   })
 
   it('links to the Admin area for an Admin', async () => {
-    vi.mocked(useAuth).mockReturnValue({ ...signedIn, user: { access_token: tokenOf({ name: 'Đỗ Ánh Dương', roles: ['admin'] }) } } as unknown as Auth)
+    vi.mocked(useAuth).mockReturnValue({
+      ...signedIn,
+      user: { access_token: tokenOf({ name: 'Đỗ Ánh Dương', roles: ['admin'] }) },
+    } as unknown as Auth)
     respond({})
 
     renderWithQueries(
@@ -102,7 +112,10 @@ describe('App', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Bea Buyer' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Add a passkey' }))
 
-    expect(signinRedirect).toHaveBeenCalledWith({ state: { returnTo: '/orders' }, extraQueryParams: { kc_action: 'webauthn-register-passwordless' } })
+    expect(signinRedirect).toHaveBeenCalledWith({
+      state: { returnTo: '/orders' },
+      extraQueryParams: { kc_action: 'webauthn-register-passwordless' },
+    })
   })
 
   it('comes back to the page that a visitor signed in from', async () => {

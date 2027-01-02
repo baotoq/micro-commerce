@@ -24,20 +24,28 @@ class Refused extends Error {
 /** Serves what Checkout asks of Payment (see the contract in proto/). */
 export async function serveGrpc(address: string, token: string, payments: Payments, log: FastifyBaseLogger): Promise<grpc.Server> {
   // The options are those that the types in generated/ were made with.
-  const definition = grpc.loadPackageDefinition(loadSync(contract, { longs: Number, defaults: true, oneofs: true })) as unknown as ProtoGrpcType
+  const definition = grpc.loadPackageDefinition(
+    loadSync(contract, { longs: Number, defaults: true, oneofs: true }),
+  ) as unknown as ProtoGrpcType
 
   /** Checks who calls, and turns an answer or an error into the callback that gRPC wants. */
-  const unary = <Request, Response>(handle: (request: Request) => Promise<Response>): grpc.handleUnaryCall<Request, Response> => (call, reply) => {
-    const answer = async () => {
-      if (!isSame(String(call.metadata.get('authorization')[0] ?? ''), `Bearer ${token}`)) throw new Refused(grpc.status.UNAUTHENTICATED, 'Not a known caller')
-      return handle(call.request)
+  const unary =
+    <Request, Response>(handle: (request: Request) => Promise<Response>): grpc.handleUnaryCall<Request, Response> =>
+    (call, reply) => {
+      const answer = async () => {
+        if (!isSame(String(call.metadata.get('authorization')[0] ?? ''), `Bearer ${token}`))
+          throw new Refused(grpc.status.UNAUTHENTICATED, 'Not a known caller')
+        return handle(call.request)
+      }
+      answer().then(
+        (response) => reply(null, response),
+        (error: unknown) => {
+          if (error instanceof Refused) return reply({ code: error.code, details: error.message })
+          log.error({ err: error, method: call.getPath() }, 'The call failed')
+          return reply({ code: grpc.status.INTERNAL, details: 'Something went wrong' })
+        },
+      )
     }
-    answer().then((response) => reply(null, response), (error: unknown) => {
-      if (error instanceof Refused) return reply({ code: error.code, details: error.message })
-      log.error({ err: error, method: call.getPath() }, 'The call failed')
-      return reply({ code: grpc.status.INTERNAL, details: 'Something went wrong' })
-    })
-  }
 
   const handlers: PaymentServiceHandlers = {
     OpenPayment: unary(async ({ orderId, accountId, amount, deadline }) => {
