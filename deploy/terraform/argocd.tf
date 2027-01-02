@@ -144,6 +144,6 @@ resource "helm_release" "applications" {
     }
   })]
 
-  # Argo CD brings the Application type, Image Updater its own, and the pods need their Secrets.
-  depends_on = [helm_release.argocd, helm_release.image_updater, kubernetes_secret_v1.generated]
+  # Argo CD brings the Application type, Image Updater and KEDA their own, and the pods need their Secrets.
+  depends_on = [helm_release.argocd, helm_release.image_updater, helm_release.keda, kubernetes_secret_v1.generated]
 }

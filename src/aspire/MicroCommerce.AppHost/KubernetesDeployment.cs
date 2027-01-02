@@ -134,7 +134,7 @@ internal static class KubernetesDeployment
         ConfigureService(services.Payment, memoryLimit: "512Mi", hasAlive: false, dapr);
         ConfigureService(services.Checkout, dapr: dapr);
         // Where the links in the emails go.
-        ConfigureService(services.Notifications.WithEnvironment("WEB_URL", WebPublicUrl), dapr: dapr);
+        ConfigureService(services.Notifications.WithEnvironment("WEB_URL", WebPublicUrl), dapr: dapr, configure: ScaleOnWaitingWork);
     }
 
     /// <summary>A service that is published from a Dockerfile.</summary>
@@ -142,8 +142,10 @@ internal static class KubernetesDeployment
     /// <param name="memoryLimit">How much it may use before it is restarted.</param>
     /// <param name="hasAlive">Whether it says that it runs, also while its database is away. Otherwise an open port has to do.</param>
     /// <param name="dapr">Dapr's configuration, if the service sends or receives events.</param>
+    /// <param name="configure">What else it needs.</param>
     private static void ConfigureService<T>(
-        IResourceBuilder<T> service, string memoryLimit = "256Mi", bool hasAlive = true, string? dapr = null)
+        IResourceBuilder<T> service, string memoryLimit = "256Mi", bool hasAlive = true, string? dapr = null,
+        Action<KubernetesResource>? configure = null)
         where T : IComputeResource => service
         .PublishAsKubernetesService(k =>
         {
@@ -153,7 +155,39 @@ internal static class KubernetesDeployment
 
             if (dapr is not null) AddDaprSidecar(k, service.Resource.Name, dapr);
             RunSeveralCopies(k);
+            configure?.Invoke(k);
         });
+
+    /// <summary>KEDA adds copies when work waits in Temporal. The same as autoscaler.yaml in deploy/k8s, which says why.</summary>
+    private static void ScaleOnWaitingWork(KubernetesResource k)
+    {
+        ((Deployment)k.Workload!).Spec.Replicas = null;
+        k.AdditionalResources.Add(new Manifest("keda.sh/v1alpha1", "ScaledObject", Container(k).Name)
+        {
+            Spec =
+            {
+                ["scaleTargetRef"] = new { name = k.Workload!.Metadata.Name },
+                ["minReplicaCount"] = 2,
+                ["maxReplicaCount"] = 4,
+                ["advanced"] = new { horizontalPodAutoscalerConfig = new { behavior = new { scaleDown = new { stabilizationWindowSeconds = 60 } } } },
+                ["triggers"] = new[]
+                {
+                    new
+                    {
+                        type = "temporal",
+                        metadata = new Dictionary<string, string>
+                        {
+                            ["endpoint"] = "temporal-service:7233",
+                            ["namespace"] = "default",
+                            ["taskQueue"] = "notifications",
+                            ["queueTypes"] = "workflow,activity",
+                            ["targetQueueSize"] = "50",
+                        },
+                    },
+                },
+            },
+        });
+    }
 
     private static void ConfigureKeycloak(IResourceBuilder<KeycloakResource> keycloak, string deploy) => keycloak
         // Tokens always carry the browser's address as issuer; a service fetches the keys over the cluster address.
@@ -358,7 +392,7 @@ internal static class KubernetesDeployment
 }
 
 /// <summary>
-/// A manifest Aspire has no working type for: PodDisruptionBudget has none, and the typed
+/// A manifest Aspire has no working type for: PodDisruptionBudget and KEDA's ScaledObject have none, and the typed
 /// HorizontalPodAutoscaler writes empty fields that the API server rejects (031 research R4).
 /// </summary>
 internal sealed class Manifest : BaseKubernetesResource

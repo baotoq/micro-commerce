@@ -161,7 +161,7 @@ An iPhone can't do this over its cable. It needs the shop on an HTTPS address, w
 ## Run on Kubernetes
 
 The shop also runs on a local [kind](https://kind.sigs.k8s.io/) cluster, where Inventory scales from 2 to 6 copies
-with load. Its own services are in the namespace `dev`, and what they need, such as PostgreSQL and Keycloak, in `infra`.
+with load, and Notifications from 2 to 4 with the work that waits for it. Its own services are in the namespace `dev`, and what they need, such as PostgreSQL and Keycloak, in `infra`.
 
 Git decides what runs there. [deploy/k8s](../deploy/k8s) describes it with [Kustomize](https://kustomize.io/). After a merge
 to `master`, the Deliver workflow pushes the images to GHCR.

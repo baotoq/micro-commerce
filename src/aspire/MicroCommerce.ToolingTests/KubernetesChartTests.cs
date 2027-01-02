@@ -56,6 +56,25 @@ public class KubernetesChartTests : IAsyncLifetime
         deployment.ShouldContain("maxUnavailable: 0");
     }
 
+    [Fact]
+    public void Notifications_scales_on_waiting_work()
+    {
+        var deployed = ReadDeployed("marketplace/base/notifications/autoscaler.yaml");
+        var published = Read("templates/notifications/notifications.yaml", "templates/notifications/notifications-scaledobject.yaml");
+        published.ShouldContain("kind: \"ScaledObject\"");
+
+        // The two are written by hand, each in its own way.
+        foreach (var setting in (string[])["minReplicaCount", "maxReplicaCount", "stabilizationWindowSeconds", "taskQueue", "queueTypes", "targetQueueSize"])
+        {
+            Value(published, setting).ShouldBe(Value(deployed, setting), setting);
+        }
+
+        Read("templates/notifications/deployment.yaml").ShouldNotContain("replicas:");
+        ReadDeployed("marketplace/base/notifications/deployment.yaml").ShouldNotContain("\n  replicas:");
+
+        static string Value(string yaml, string key) => Keys(yaml, $@"{key}: ""?([\w,]+)").Single();
+    }
+
     // 035 FR-006
     [Fact]
     public void The_browsers_telemetry_reaches_the_dashboard()

@@ -83,6 +83,18 @@ node deploy/load.mjs --rps 0 --seconds 75          # in another
 
 Expected: the replicas rise from 2 towards 6, no request fails, and they are back at 2 within a few minutes.
 
+Inventory scales by its use of the CPU. Notifications scales by the work that waits for it in Temporal, with [KEDA](https://keda.sh):
+
+```bash
+kubectl -n dev get hpa keda-hpa-notifications --watch    # in one terminal
+kubectl -n dev port-forward deployment/checkout 3500     # in another
+node deploy/events.mjs                             # in a third
+```
+
+Expected: the replicas rise from 2 to 4, and are back at 2 some minutes after the work is done. It isn't done sooner for it: all copies wait
+for the same Temporal, which is its development server here. So this shows how KEDA works, and that more copies only help where the
+copies are the slowest part.
+
 ## Kill copies
 
 Start `node deploy/load.mjs`, which sends 100 requests per second for a minute, and in another terminal run
