@@ -1,0 +1,17 @@
+# What Trivy finds in the images and we can't fix (ci.yml, "Container images"). Each has a reason and a date: from then on
+# the check fails again, so that someone looks whether there is a fix by now.
+vulnerabilities:
+  # The web app's base image, dotnet/nightly/yarp:2.3-preview. Azure Linux has the fixes, but Microsoft hasn't built the image
+  # again yet, and it has no package manager to update it with.
+  - id: CVE-2026-102010
+    purls: [pkg:rpm/azurelinux/libgcc, pkg:rpm/azurelinux/libstdc%2B%2B]
+    statement: Waits for a new base image
+    expired_at: 2027-03-01
+  - id: CVE-2026-95619
+    purls: [pkg:rpm/azurelinux/libgcc, pkg:rpm/azurelinux/libstdc%2B%2B]
+    statement: Waits for a new base image
+    expired_at: 2027-03-01
+  - id: CVE-2026-107493
+    purls: [pkg:rpm/azurelinux/openssl, pkg:rpm/azurelinux/openssl-libs]
+    statement: Waits for a new base image
+    expired_at: 2027-03-01

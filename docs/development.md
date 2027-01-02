@@ -224,7 +224,12 @@ The [CI workflow](../.github/workflows/ci.yml) runs all of these on GitHub for e
 | `Media service` | `cargo fmt`, `clippy` and the Rust tests |
 | `Payment service` | Payment's `generate`, `lint` and tests |
 | `Catalog service` | Catalog's `generate.sh`, `ruff`, `mypy` and tests |
+| `Container images` | Builds the images of Inventory, Notifications and the web app, and [Trivy](https://trivy.dev) looks for known vulnerabilities in them |
 | `CI passed` | Nothing: it passes when none of the others failed |
+
+`Container images` fails on a high or critical vulnerability that has a fix, so it can turn red without a change of yours: update the
+library or the base image that it names. If that isn't possible yet, add it to [`.trivyignore.yaml`](../.trivyignore.yaml) with the reason
+and a date.
 
 The run's **Summary** names each failed .NET test with its error, and keeps the report of a failed suite for 14 days; for the
 browser tests that includes the screenshots and traces. A change to documentation only (`*.md`, `specs/`, `docs/`) skips the suites.

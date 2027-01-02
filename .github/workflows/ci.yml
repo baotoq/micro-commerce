@@ -292,10 +292,46 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # Builds the images that deliver.yml pushes, for this machine only, and looks for known vulnerabilities in them: in the
+  # base image, and in the libraries that the service was built with.
+  images:
+    name: Container images
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Build Inventory
+        run: >
+          dotnet publish src/inventory/MicroCommerce.Inventory --configuration Release -t:PublishContainer
+          -p:ContainerRepository=inventory -p:ContainerImageTag=scan
+      - name: Build the notification service
+        run: docker build --tag notifications:scan --file src/notifications/Dockerfile src
+      - name: Build the web app
+        run: docker build --tag web:scan --file deploy/web.Dockerfile src/web
+      - name: Scan them with Trivy
+        env:
+          TRIVY: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+        # Only what has a fix. What can't be fixed here is in .trivyignore.yaml.
+        run: |
+          failed=0
+          for image in inventory notifications web; do
+            docker run --rm --volume /var/run/docker.sock:/var/run/docker.sock --volume "$PWD/.trivyignore.yaml:/.trivyignore.yaml:ro" \
+              --volume trivy-cache:/root/.cache "$TRIVY" image --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+              --ignorefile /.trivyignore.yaml --exit-code 1 "$image:scan" || failed=1
+          done
+          exit "$failed"
+
   # Skipped checks (documentation only) count as passed. Cancelled ones don't.
   passed:
     name: CI passed
-    needs: [changes, build, web, go, media, payment, catalog, test]
+    needs: [changes, build, web, go, media, payment, catalog, test, images]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
