@@ -2,7 +2,7 @@
 #   docker build -f deploy/web.Dockerfile src/web
 
 # The files are the same for every platform, so they are built on the builder's own.
-FROM --platform=$BUILDPLATFORM node:22-slim AS build
+FROM --platform=$BUILDPLATFORM node:26-slim AS build
 WORKDIR /app
 RUN npm install --global --ignore-scripts pnpm@10.30.1
 COPY package.json pnpm-lock.yaml ./

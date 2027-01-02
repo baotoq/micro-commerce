@@ -8,7 +8,7 @@
     // Go gets the exact version from go.mod, and pnpm from package.json. install.sh installs the rest, with the
     // versions that the repository already pins.
     "ghcr.io/devcontainers/features/go:1": { "version": "1.27", "installGoTools": false },
-    "ghcr.io/devcontainers/features/node:2": { "version": "24" }
+    "ghcr.io/devcontainers/features/node:2": { "version": "26" }
   },
   "remoteUser": "vscode",
   "containerEnv": {

@@ -10,7 +10,7 @@ Either open the [dev container](#dev-container), which has everything below, or 
 |------|---------|-------|
 | .NET SDK | 11.0.101 (pinned in `global.json`) | `dotnet --version` |
 | Aspire CLI | 17.0 | `aspire --version` |
-| Node.js and pnpm | Node 24 or later, pnpm 10.30.1 (pinned in each `package.json`) | `node -v && pnpm -v` |
+| Node.js and pnpm | Node 26 or later, pnpm 10.30.1 (pinned in each `package.json`) | `node -v && pnpm -v` |
 | Go | 1.27.5 or later (`brew install go`) | `go version` |
 | Rust | 1.100.1 through [rustup](https://rustup.rs), which installs the version that `src/media` names | `rustup --version` |
 | uv | 0.11.32 ([install](https://docs.astral.sh/uv/getting-started/installation/)), which downloads the Python that `src/catalog` names | `uv --version` |

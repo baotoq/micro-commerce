@@ -3,7 +3,7 @@
 # only does what is missing, in a few seconds.
 #
 # The dev container (post-create.sh) and Claude Code's cloud sessions (.claude/hooks/session-start.sh) both run it, so
-# that they have the same versions. It expects Docker, Go, Node.js and pnpm, which both already have.
+# that they have the same versions. It expects Docker, Go and pnpm, which both already have.
 #
 # Its arguments go to `playwright install`.
 set -euo pipefail
@@ -66,6 +66,19 @@ install_dotnet() {
 }
 
 install_node() {
+  local node release archive sha256 tool
+  node=$(pinned 'node-version: ([0-9]+)' .github/workflows/ci.yml)
+  if [[ $(node --version 2>/dev/null) != "v$node."* ]]; then
+    release=https://nodejs.org/dist/latest-v$node.x
+    read -r sha256 archive < <(download "$release/SHASUMS256.txt" | grep -- "-linux-$node_arch.tar.gz$")
+    download "$release/$archive" >"$logs/node.tar.gz"
+    echo "$sha256  $logs/node.tar.gz" | sha256sum --check --quiet
+    rm -rf "$HOME/.local/share/node"
+    mkdir -p "$HOME/.local/share/node"
+    tar -xzf "$logs/node.tar.gz" -C "$HOME/.local/share/node" --strip-components=1
+    for tool in node npm npx; do ln -sf "$HOME/.local/share/node/bin/$tool" "$bin/$tool"; done
+  fi
+
   # Run in the folder, so that pnpm switches to the version that package.json names. The web app's install also turns
   # on the Git hooks.
   for app in web payment aspire/e2e; do (cd "src/$app" && pnpm install --frozen-lockfile); done
