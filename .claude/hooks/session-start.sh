@@ -14,12 +14,9 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
-bin=$HOME/.local/bin # comes before the image's Node 22 on the PATH
-mkdir -p "$bin"
+# install.sh puts its tools in ~/.local/bin, Node.js too: the image has older versions, and its pnpm is next to Node 22.
 # A setup script may start with a shorter PATH than a session.
-export PATH="$bin:$HOME/.cargo/bin:/usr/local/go/bin:/opt/node22/bin:$PATH"
-# The image has Node 24 too, but Node 22 comes first on its PATH.
-for tool in node npm npx; do ln -sf "/opt/node24/bin/$tool" "$bin/$tool"; done
+export PATH="$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/go/bin:/opt/node22/bin:$PATH"
 
 # The image has Docker, but nothing starts it. Testcontainers and Aspire need it.
 start_docker() {
