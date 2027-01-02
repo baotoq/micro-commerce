@@ -29,9 +29,8 @@ internal static class Gateway
     /// </summary>
     public static IResourceBuilder<ContainerResource> ChecksTokensOf(
         this IResourceBuilder<ContainerResource> gateway, IResourceBuilder<KeycloakResource> keycloak, string realm) => gateway
-        .WithEnvironment("OIDC_ISSUER", gateway.ApplicationBuilder.ExecutionContext.IsPublishMode
-            ? ReferenceExpression.Create($"{KubernetesDeployment.KeycloakPublicUrl}/realms/{realm}")
-            : ReferenceExpression.Create($"{keycloak.Resource.GetEndpoint("http", KnownNetworkIdentifiers.LocalhostNetwork)}/realms/{realm}"))
+        .WithEnvironment("OIDC_ISSUER", ReferenceExpression.Create(
+            $"{keycloak.Resource.GetEndpoint("http", KnownNetworkIdentifiers.LocalhostNetwork)}/realms/{realm}"))
         .WithEnvironment("KEYCLOAK_HOST", keycloak.GetEndpoint("http").Property(EndpointProperty.Host));
 
     /// <summary>Tells the configuration where a service is, as ${NAME_HOST} and ${NAME_PORT}.</summary>

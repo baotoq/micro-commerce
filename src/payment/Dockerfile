@@ -5,7 +5,8 @@ FROM --platform=$BUILDPLATFORM node:26-slim AS build
 WORKDIR /app
 RUN npm install --global --ignore-scripts pnpm@10.30.1
 COPY package.json pnpm-lock.yaml ./
-RUN --mount=type=cache,target=/pnpm/store pnpm install --prod --frozen-lockfile --ignore-scripts --store-dir /pnpm/store --package-import-method copy
+RUN --mount=type=cache,target=/pnpm/store \
+  pnpm install --prod --frozen-lockfile --ignore-scripts --store-dir /pnpm/store --package-import-method copy
 
 # Only Node.js. It has no shell and doesn't run as root.
 FROM gcr.io/distroless/nodejs26-debian13:nonroot

@@ -5,7 +5,7 @@ FROM --platform=$BUILDPLATFORM ghcr.io/astral-sh/uv:0.11.32-python3.14-trixie-sl
 WORKDIR /src
 COPY pyproject.toml uv.lock ./
 ARG TARGETARCH
-RUN case $TARGETARCH in amd64) platform=x86_64 ;; arm64) platform=aarch64 ;; esac \
+RUN case "$TARGETARCH" in amd64) platform=x86_64 ;; arm64) platform=aarch64 ;; *) exit 1 ;; esac \
   && uv export --quiet --locked --no-dev --no-emit-project --output-file requirements.txt \
   && uv pip install --require-hashes --no-build --compile-bytecode --python-platform "$platform-manylinux_2_28" \
     --target /out --requirements requirements.txt

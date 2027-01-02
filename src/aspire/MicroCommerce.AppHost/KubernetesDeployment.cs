@@ -30,7 +30,7 @@ internal static class KubernetesDeployment
     // Keycloak realm and the web app's .env.production expect.
     private const int WebNodePort = 30173;
     private const int KeycloakNodePort = 30080;
-    public const string KeycloakPublicUrl = "http://localhost:8080";
+    private const string KeycloakPublicUrl = "http://localhost:8080";
     private const string WebPublicUrl = "http://localhost:5173";
 
     private const string DaprImage = "daprio/daprd:1.19.3";
@@ -125,7 +125,7 @@ internal static class KubernetesDeployment
 
         ConfigureKeycloak(keycloak.WithPersistentVolume(k8s.AddPersistentVolume("keycloak-data").WithCapacity("1Gi")), deploy);
         var dapr = File.ReadAllText(Path.Combine(deploy, "marketplace/base/dapr.yaml"));
-        ConfigureGateway(services.Gateway, telemetry!, Path.Combine(builder.AppHostDirectory, "../../gateway"));
+        ConfigureGateway(services.Gateway, telemetry ?? throw new InvalidOperationException("The dashboard has no endpoint."), Path.Combine(builder.AppHostDirectory, "../../gateway"));
         ConfigureWeb(services.Web);
         ConfigureInventory(services.Inventory);
         ConfigureCSharpService(services.Cart, _ => { });
@@ -203,6 +203,8 @@ internal static class KubernetesDeployment
         });
 
     private static void ConfigureGateway(IResourceBuilder<ContainerResource> gateway, EndpointReference telemetry, string configuration) => gateway
+        // A token names the address at which the browser opened Keycloak.
+        .WithEnvironment("OIDC_ISSUER", $"{KeycloakPublicUrl}/realms/micro-commerce")
         // The browser's telemetry (035) and its own. The dashboard takes it over plain HTTP inside the cluster.
         .WithEnvironment("OTEL_EXPORTER_OTLP_ENDPOINT", telemetry)
         .PublishAsKubernetesService(k =>
