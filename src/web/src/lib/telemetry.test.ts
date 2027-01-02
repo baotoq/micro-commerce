@@ -22,8 +22,14 @@ async function exported() {
   const parsed = received.map((b) => JSON.parse(b) as Exported)
   return {
     text: received.join(),
-    spans: parsed.flatMap((p) => p.resourceSpans ?? []).flatMap((r) => r.scopeSpans).flatMap((s) => s.spans),
-    events: parsed.flatMap((p) => p.resourceLogs ?? []).flatMap((r) => r.scopeLogs).flatMap((s) => s.logRecords),
+    spans: parsed
+      .flatMap((p) => p.resourceSpans ?? [])
+      .flatMap((r) => r.scopeSpans)
+      .flatMap((s) => s.spans),
+    events: parsed
+      .flatMap((p) => p.resourceLogs ?? [])
+      .flatMap((r) => r.scopeLogs)
+      .flatMap((s) => s.logRecords),
   }
 }
 
@@ -43,7 +49,14 @@ beforeEach(async () => {
   network.mockReset().mockImplementation(async () => new Response('{}', { status: 200 }))
   vi.stubGlobal('fetch', network)
   // jsdom has none; Web Vitals then reports nothing.
-  vi.stubGlobal('PerformanceObserver', class { static supportedEntryTypes = []; observe() {} disconnect() {} })
+  vi.stubGlobal(
+    'PerformanceObserver',
+    class {
+      static supportedEntryTypes = []
+      observe() {}
+      disconnect() {}
+    },
+  )
   sdk = startTelemetry(`http://127.0.0.1:${(collector.address() as AddressInfo).port}`)
 })
 

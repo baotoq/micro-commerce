@@ -13,8 +13,14 @@ vi.mock('react-oidc-context', async (original) => ({ ...(await original<object>(
 vi.mock('../lib/leave', () => ({ leaveTo: vi.fn() }))
 
 const line: CartLine = {
-  productId: 'p1', quantity: 2, productName: 'Mug',
-  unitPrice: 120_000, lineTotal: 240_000, coverImageId: 'i1', availability: null, reason: null,
+  productId: 'p1',
+  quantity: 2,
+  productName: 'Mug',
+  unitPrice: 120_000,
+  lineTotal: 240_000,
+  coverImageId: 'i1',
+  availability: null,
+  reason: null,
 }
 const cart: Cart = { lines: [line], itemsTotal: 240_000, shippingFee: 30_000, total: 270_000 }
 
@@ -29,7 +35,9 @@ function serve(routes: Record<string, () => Reply>) {
       const key = `${init?.method ?? 'GET'} ${String(input)}`
       calls.push({ key, body: init?.body ? JSON.parse(String(init.body)) : undefined })
       const reply = routes[key]?.()
-      return reply ? Promise.resolve(new Response(JSON.stringify(reply.body), { status: reply.status ?? 200 })) : Promise.reject(new TypeError(`No route ${key}`))
+      return reply
+        ? Promise.resolve(new Response(JSON.stringify(reply.body), { status: reply.status ?? 200 }))
+        : Promise.reject(new TypeError(`No route ${key}`))
     }),
   )
   return calls
@@ -45,7 +53,9 @@ function open(path: string) {
 
 describe('buying pages', () => {
   beforeEach(() =>
-    vi.mocked(useAuth).mockReturnValue({ isAuthenticated: true, user: { access_token: tokenOf() } } as unknown as ReturnType<typeof useAuth>),
+    vi
+      .mocked(useAuth)
+      .mockReturnValue({ isAuthenticated: true, user: { access_token: tokenOf() } } as unknown as ReturnType<typeof useAuth>),
   )
   afterEach(() => {
     vi.useRealTimers()
@@ -75,7 +85,12 @@ describe('buying pages', () => {
     serve({
       'GET /api/catalog/shop/products/p1': () => ({
         body: {
-          id: 'p1', name: 'Mug', description: null, category: { id: 'c', name: 'Kitchen' }, price: 1, imageIds: [],
+          id: 'p1',
+          name: 'Mug',
+          description: null,
+          category: { id: 'c', name: 'Kitchen' },
+          price: 1,
+          imageIds: [],
         },
       }),
     })
@@ -96,9 +111,17 @@ describe('buying pages', () => {
 
   it('places an Order for the total shown, then opens it', async () => {
     const order: Order = {
-      id: 'o1', status: 'AwaitingPayment', placedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+      id: 'o1',
+      status: 'AwaitingPayment',
+      placedAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
       deliveryAddress: { recipientName: 'Bea', phone: '0901234567', street: '12 Lê Lợi', ward: 'Bến Thành', province: 'Hà Nội' },
-      itemsTotal: 240_000, shippingFee: 30_000, total: 270_000, lines: [], paidAt: null, deliveredAt: null,
+      itemsTotal: 240_000,
+      shippingFee: 30_000,
+      total: 270_000,
+      lines: [],
+      paidAt: null,
+      deliveredAt: null,
     }
     const calls = serve({
       'GET /api/cart': () => ({ body: cart }),
@@ -107,7 +130,13 @@ describe('buying pages', () => {
     })
     open('/checkout')
 
-    for (const [label, value] of [['Recipient name', 'Bea'], ['Phone', '0901234567'], ['Street', '12 Lê Lợi'], ['Ward', 'Bến Thành'], ['Province', 'Hà Nội']]) {
+    for (const [label, value] of [
+      ['Recipient name', 'Bea'],
+      ['Phone', '0901234567'],
+      ['Street', '12 Lê Lợi'],
+      ['Ward', 'Bến Thành'],
+      ['Province', 'Hà Nội'],
+    ]) {
       fireEvent.change(await screen.findByLabelText(label!), { target: { value } })
     }
     fireEvent.click(screen.getByRole('button', { name: 'Place Order' }))
@@ -166,7 +195,9 @@ describe('buying pages', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     let status = 'AwaitingPayment'
     const expiresAt = new Date(Date.now() + 60_000).toISOString()
-    const calls = serve({ 'GET /api/checkout/orders/o1': () => ({ body: { id: 'o1', status, expiresAt, lines: [], deliveryAddress: {} } }) })
+    const calls = serve({
+      'GET /api/checkout/orders/o1': () => ({ body: { id: 'o1', status, expiresAt, lines: [], deliveryAddress: {} } }),
+    })
     const reads = () => calls.filter((c) => c.key === 'GET /api/checkout/orders/o1').length
     open('/orders/o1')
     await screen.findByText('Awaiting Payment')
@@ -184,14 +215,19 @@ describe('buying pages', () => {
 
   describe('paying', () => {
     const awaiting = {
-      id: 'o1', status: 'AwaitingPayment', expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(), paidAt: null, total: 270_000,
-      lines: [], deliveryAddress: {},
+      id: 'o1',
+      status: 'AwaitingPayment',
+      expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+      paidAt: null,
+      total: 270_000,
+      lines: [],
+      deliveryAddress: {},
     }
     const unpaid = { paidAt: null, attempts: [] as unknown[], refunds: [] as unknown[] }
 
     it('sends the Buyer to the payment provider', async () => {
       const calls = serve({
-          'GET /api/checkout/orders/o1': () => ({ body: awaiting }),
+        'GET /api/checkout/orders/o1': () => ({ body: awaiting }),
         'GET /api/payment/payments/o1': () => ({ body: unpaid }),
         'POST /api/payment/payments/o1/attempts': () => ({ status: 201, body: { attemptId: 'a1', redirectUrl: '/simulated-provider/a1' } }),
       })
@@ -205,7 +241,7 @@ describe('buying pages', () => {
 
     it('says that the last payment failed and offers another try', async () => {
       serve({
-          'GET /api/checkout/orders/o1': () => ({ body: awaiting }),
+        'GET /api/checkout/orders/o1': () => ({ body: awaiting }),
         'GET /api/payment/payments/o1': () => ({ body: { ...unpaid, attempts: [{ id: 'a1', status: 'Failed' }] } }),
       })
       open('/orders/o1')
@@ -216,9 +252,12 @@ describe('buying pages', () => {
 
     it('says when the provider cannot be reached', async () => {
       serve({
-          'GET /api/checkout/orders/o1': () => ({ body: awaiting }),
+        'GET /api/checkout/orders/o1': () => ({ body: awaiting }),
         'GET /api/payment/payments/o1': () => ({ body: unpaid }),
-        'POST /api/payment/payments/o1/attempts': () => ({ status: 503, body: { type: 'payment-unavailable', title: "Payment isn't available right now." } }),
+        'POST /api/payment/payments/o1/attempts': () => ({
+          status: 503,
+          body: { type: 'payment-unavailable', title: "Payment isn't available right now." },
+        }),
       })
       open('/orders/o1')
 
@@ -269,7 +308,7 @@ describe('buying pages', () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
       const refund = { id: 'r1', amount: 270_000, cause: 'TooLate', completedAt: null as string | null }
       serve({
-          'GET /api/checkout/orders/o1': () => ({ body: { ...awaiting, status: 'Cancelled' } }),
+        'GET /api/checkout/orders/o1': () => ({ body: { ...awaiting, status: 'Cancelled' } }),
         'GET /api/payment/payments/o1': () => ({ body: { ...unpaid, attempts: [{ id: 'a1', status: 'Abandoned' }], refunds: [refund] } }),
       })
       open('/orders/o1')
@@ -284,7 +323,9 @@ describe('buying pages', () => {
 
     it('decides at the simulated provider and returns', async () => {
       const calls = serve({
-          'GET /api/payment/simulated-provider/payments/a1': () => ({ body: { attemptId: 'a1', amount: 270_000, returnPath: '/orders/o1', status: 'Open' } }),
+        'GET /api/payment/simulated-provider/payments/a1': () => ({
+          body: { attemptId: 'a1', amount: 270_000, returnPath: '/orders/o1', status: 'Open' },
+        }),
         'POST /api/payment/simulated-provider/payments/a1/decision': () => ({ body: {} }),
         'GET /api/checkout/orders/o1': () => ({ body: awaiting }),
         'GET /api/payment/payments/o1': () => ({ body: { ...unpaid, attempts: [{ id: 'a1', status: 'InProgress' }] } }),

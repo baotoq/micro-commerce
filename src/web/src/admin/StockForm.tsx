@@ -27,7 +27,11 @@ function StockEditor({ stock }: Readonly<{ stock: Stock }>) {
   const [units, setUnits] = useState(String(stock.stock))
   const save = useMutation({
     mutationFn: () =>
-      sendJson<Stock>(`/api/inventory/admin/stock/${stock.productId}`, { token, method: 'PUT', body: { stock: Number(units), version: stock.version } }),
+      sendJson<Stock>(`/api/inventory/admin/stock/${stock.productId}`, {
+        token,
+        method: 'PUT',
+        body: { stock: Number(units), version: stock.version },
+      }),
     onSuccess: (saved) => {
       queryClient.setQueryData(stockFormQuery(saved.productId, token).queryKey, saved)
       toast.success('Stock updated.')

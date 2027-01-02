@@ -20,12 +20,20 @@ function nameAfterRoute(span: Span) {
   span.updateName(`${attributes['http.request.method']} ${template(new URL(String(attributes['url.full'])).pathname)}`)
 }
 
-type LogProcessor = NonNullable<NonNullable<Parameters<typeof startBrowserSdk>[0]>['logs']>['processors'] extends (infer P)[] | undefined ? P : never
+type LogProcessor = NonNullable<NonNullable<Parameters<typeof startBrowserSdk>[0]>['logs']>['processors'] extends (infer P)[] | undefined
+  ? P
+  : never
 
 /** Events carry attributes only, so a list of them would show empty lines. */
 const summaries: LogProcessor = {
   onEmit(event) {
-    const { 'exception.message': error, 'url.path': page, 'browser.web_vital.name': vital, 'browser.web_vital.value': value, 'browser.web_vital.rating': rating } = event.attributes
+    const {
+      'exception.message': error,
+      'url.path': page,
+      'browser.web_vital.name': vital,
+      'browser.web_vital.value': value,
+      'browser.web_vital.rating': rating,
+    } = event.attributes
     if (error) event.setBody(`${String(error)} on ${String(page)}`)
     else if (vital) event.setBody(`${String(vital).toUpperCase()} ${Math.round(Number(value) * 1000) / 1000} (${String(rating)})`)
   },

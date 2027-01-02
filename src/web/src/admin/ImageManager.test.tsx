@@ -7,7 +7,15 @@ import type { AdminProduct } from './types'
 vi.mock('../session', () => ({ useSession: () => ({ token: 'token-1' }) }))
 
 const product: AdminProduct = {
-  id: 'p1', name: 'Mug', description: null, categoryId: 'c1', status: 'Draft', price: 1000, imageIds: ['old'], createdAt: '2026-12-28T00:00:00Z', version: 1,
+  id: 'p1',
+  name: 'Mug',
+  description: null,
+  categoryId: 'c1',
+  status: 'Draft',
+  price: 1000,
+  imageIds: ['old'],
+  createdAt: '2026-12-28T00:00:00Z',
+  version: 1,
 }
 
 const file = new File(['pixels'], 'mug.png', { type: 'image/png' })
@@ -63,7 +71,9 @@ describe('ImageManager', () => {
   })
 
   it('takes an image off the Product before it deletes the file, whatever becomes of the file', async () => {
-    const { requests } = serve((request) => (request.includes('/api/images/') ? problem(503, '', 'Down') : new Response(JSON.stringify(product))))
+    const { requests } = serve((request) =>
+      request.includes('/api/images/') ? problem(503, '', 'Down') : new Response(JSON.stringify(product)),
+    )
     renderWithQueries(<ImageManager product={product} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))

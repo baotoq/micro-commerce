@@ -20,7 +20,10 @@ type Options = {
 }
 
 /** Starts everything. Returns how to stop it, which finishes what is under way. */
-export async function startPaymentService(config: Config, { clock = () => new Date(), logger = true }: Options = {}): Promise<() => Promise<void>> {
+export async function startPaymentService(
+  config: Config,
+  { clock = () => new Date(), logger = true }: Options = {},
+): Promise<() => Promise<void>> {
   const app: FastifyInstance = Fastify({
     // No addresses of people in the logs.
     logger: logger && { serializers: { req: ({ method, url }: { method: string; url: string }) => ({ method, url }) } },
@@ -36,12 +39,19 @@ export async function startPaymentService(config: Config, { clock = () => new Da
   const wake = () => workers.forEach((w) => w.wake())
   const store = new PaymentStore(db, wake)
   const simulated = config.simulatedProvider
-    ? new SimulatedProvider(db, clock, { confirmationUrl: `http://127.0.0.1:${config.port}/api/payments/confirmations`, key: config.confirmationKey }, wake)
+    ? new SimulatedProvider(
+        db,
+        clock,
+        { confirmationUrl: `http://127.0.0.1:${config.port}/api/payments/confirmations`, key: config.confirmationKey },
+        wake,
+      )
     : null
   const payments = new Payments(store, simulated ?? noProvider, clock, log)
 
   app.setErrorHandler(answerErrors)
-  app.setNotFoundHandler(() => { throw problems.notFound() })
+  app.setNotFoundHandler(() => {
+    throw problems.notFound()
+  })
   paymentRoutes(app, { payments, store, auth: new Auth(config.oidc), confirmationKey: config.confirmationKey })
   if (simulated) simulatedProviderRoutes(app, simulated)
 
@@ -49,13 +59,19 @@ export async function startPaymentService(config: Config, { clock = () => new Da
   await app.listen({ host: config.host, port: config.port })
   workers.push(
     new Worker('Sending an event', log, relayEvent(db, daprPublisher(config.daprUrl))),
-    new Worker('Paying a Refund', log, () => payments.payOneRefund()))
+    new Worker('Paying a Refund', log, () => payments.payOneRefund()),
+  )
   if (simulated) workers.push(new Worker('Confirming a simulated payment', log, () => simulated.sendOneConfirmation()))
   workers.forEach((w) => w.start())
 
   return async () => {
     await Promise.all(workers.map((w) => w.stop()))
-    await Promise.all([app.close(), new Promise<void>((resolve) => { grpc.tryShutdown(() => resolve()) })])
+    await Promise.all([
+      app.close(),
+      new Promise<void>((resolve) => {
+        grpc.tryShutdown(() => resolve())
+      }),
+    ])
     await db.end()
   }
 }

@@ -36,7 +36,14 @@ export function AddToCart({ productId, availability }: Readonly<{ productId: str
       <div className="flex items-end gap-3">
         <label className="flex flex-col gap-2 text-sm font-medium">
           Quantity
-          <Input type="number" min={1} max={99} className="h-11 w-20" value={quantity} onChange={(e) => setQuantity(e.target.valueAsNumber || 1)} />
+          <Input
+            type="number"
+            min={1}
+            max={99}
+            className="h-11 w-20"
+            value={quantity}
+            onChange={(e) => setQuantity(e.target.valueAsNumber || 1)}
+          />
         </label>
         <Button className="h-11 flex-1 text-base" onClick={() => add.mutate()} disabled={add.isPending || availability === 0}>
           <ShoppingCartIcon /> Add to Cart

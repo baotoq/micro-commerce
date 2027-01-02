@@ -17,7 +17,8 @@ export function ProductPage() {
   const id = useParams().id!
   const { data: product, error } = useQuery(productQuery(id))
 
-  if (error instanceof ApiError && error.status === 404) return <EmptyState icon={<PackageXIcon />}>This Product is not available.</EmptyState>
+  if (error instanceof ApiError && error.status === 404)
+    return <EmptyState icon={<PackageXIcon />}>This Product is not available.</EmptyState>
   if (!product) return error ? <ErrorAlert>{errorMessage(error)}</ErrorAlert> : <Loading />
   return (
     <div className="flex flex-col gap-16">
@@ -35,9 +36,7 @@ function Product({ product }: Readonly<{ product: ProductDetail }>) {
       <Gallery imageIds={product.imageIds} name={product.name} />
       <div className="flex flex-col gap-6">
         <header className="flex flex-col gap-2">
-          <p className="text-sm text-muted-foreground">
-            {product.category.name}
-          </p>
+          <p className="text-sm text-muted-foreground">{product.category.name}</p>
           <h2 className="text-3xl font-semibold tracking-tight">{product.name}</h2>
         </header>
         <p className="text-muted-foreground">

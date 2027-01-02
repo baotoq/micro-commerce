@@ -63,7 +63,10 @@ export function ImageManager({ product }: Readonly<{ product: AdminProduct }>) {
 
   const remove = (imageId: string) =>
     change.mutate(async () => {
-      const updated = await sendJson<AdminProduct>(`/api/catalog/admin/products/${product.id}/images/${imageId}?version=${product.version}`, { token, method: 'DELETE' })
+      const updated = await sendJson<AdminProduct>(
+        `/api/catalog/admin/products/${product.id}/images/${imageId}?version=${product.version}`,
+        { token, method: 'DELETE' },
+      )
       await discardImage(imageId, token)
       return updated
     })
@@ -83,7 +86,14 @@ export function ImageManager({ product }: Readonly<{ product: AdminProduct }>) {
                 {i === 0 && <Badge className="absolute top-1.5 left-1.5">Cover</Badge>}
               </div>
               <div className="flex items-center">
-                <Button type="button" variant="ghost" size="icon-sm" disabled={busy || i === 0} onClick={() => move(i, i - 1)} aria-label="Move left">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  disabled={busy || i === 0}
+                  onClick={() => move(i, i - 1)}
+                  aria-label="Move left"
+                >
                   <ArrowLeftIcon />
                 </Button>
                 <Button
@@ -96,7 +106,15 @@ export function ImageManager({ product }: Readonly<{ product: AdminProduct }>) {
                 >
                   <ArrowRightIcon />
                 </Button>
-                <Button type="button" variant="ghost" size="icon-sm" className="ml-auto" disabled={busy} onClick={() => remove(imageId)} aria-label="Delete">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="ml-auto"
+                  disabled={busy}
+                  onClick={() => remove(imageId)}
+                  aria-label="Delete"
+                >
                   <Trash2Icon />
                 </Button>
               </div>

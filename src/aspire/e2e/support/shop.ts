@@ -15,12 +15,16 @@ export function unique(prefix: string): string {
 }
 
 /** Calls an API and returns its JSON answer. An error names the request, never the token or the body that was sent. */
-export async function call<T>(method: string, url: string, { token, json, form }: { token?: string; json?: unknown; form?: Record<string, string> } = {}): Promise<T> {
+export async function call<T>(
+  method: string,
+  url: string,
+  { token, json, form }: { token?: string; json?: unknown; form?: Record<string, string> } = {},
+): Promise<T> {
   const headers = new Headers()
   if (token) headers.set('Authorization', `Bearer ${token}`)
   if (json !== undefined) headers.set('Content-Type', 'application/json')
 
-  const response = await fetch(url, { method, headers, body: form ? new URLSearchParams(form) : JSON.stringify(json) ?? null })
+  const response = await fetch(url, { method, headers, body: form ? new URLSearchParams(form) : (JSON.stringify(json) ?? null) })
   const text = await response.text()
   if (!response.ok) throw new Error(`${method} ${url} answered ${response.status}: ${text}`)
   return (text ? JSON.parse(text) : undefined) as T

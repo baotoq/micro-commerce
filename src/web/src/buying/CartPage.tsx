@@ -32,7 +32,10 @@ export function CartPage() {
   const change = useMutation({
     /** A null quantity removes the line. */
     mutationFn: ({ line, quantity }: { line: CartLine; quantity: number | null }) =>
-      sendJson<Cart>(`/api/cart/lines/${line.productId}`, quantity === null ? { token, method: 'DELETE' } : { token, method: 'PUT', body: { quantity } }),
+      sendJson<Cart>(
+        `/api/cart/lines/${line.productId}`,
+        quantity === null ? { token, method: 'DELETE' } : { token, method: 'PUT', body: { quantity } },
+      ),
     ...useCartUpdates(),
   })
 

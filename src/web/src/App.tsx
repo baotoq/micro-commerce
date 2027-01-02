@@ -1,7 +1,16 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from 'react-oidc-context'
-import { CircleUserRoundIcon, FingerprintIcon, LogOutIcon, ReceiptTextIcon, ShieldIcon, ShoppingBagIcon, ShoppingCartIcon, StoreIcon } from 'lucide-react'
+import {
+  CircleUserRoundIcon,
+  FingerprintIcon,
+  LogOutIcon,
+  ReceiptTextIcon,
+  ShieldIcon,
+  ShoppingBagIcon,
+  ShoppingCartIcon,
+  StoreIcon,
+} from 'lucide-react'
 import { cn } from 'cn'
 import { Link, NavLink, type NavLinkProps } from 'react-router'
 import { ErrorAlert } from '@/components/page'
@@ -58,7 +67,9 @@ function Account() {
         <DropdownMenuSeparator />
         {/* Keycloak registers the passkey on its own page, then returns here. The web app never sees it. */}
         <DropdownMenuItem
-          onClick={() => void auth.signinRedirect({ state: returnHere(), extraQueryParams: { kc_action: 'webauthn-register-passwordless' } })}
+          onClick={() =>
+            void auth.signinRedirect({ state: returnHere(), extraQueryParams: { kc_action: 'webauthn-register-passwordless' } })
+          }
         >
           <FingerprintIcon /> Add a passkey
         </DropdownMenuItem>
@@ -127,7 +138,9 @@ function Notices() {
     <div className="flex flex-col gap-4 not-empty:mb-6">
       {auth.error && (
         <ErrorAlert>
-          {ended ? 'Your session has ended. Sign in again to continue.' : "Sign-in isn't available yet. The identity provider may still be starting."}
+          {ended
+            ? 'Your session has ended. Sign in again to continue.'
+            : "Sign-in isn't available yet. The identity provider may still be starting."}
         </ErrorAlert>
       )}
       {auth.isAuthenticated && passkeyAdded && (

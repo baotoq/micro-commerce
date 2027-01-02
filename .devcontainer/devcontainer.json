@@ -45,6 +45,7 @@
         "bradlc.vscode-tailwindcss",
         "charliermarsh.ruff",
         "editorconfig.editorconfig",
+        "esbenp.prettier-vscode",
         "microsoft-aspire.aspire-vscode",
         "ms-dotnettools.csdevkit",
         "ms-python.python",

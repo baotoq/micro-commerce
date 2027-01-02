@@ -100,14 +100,19 @@ export function OrderPage() {
         </p>
         {order.deliveredAt && <p className="text-sm text-muted-foreground">Delivered on {new Date(order.deliveredAt).toLocaleString()}.</p>}
         {waiting && <p className="text-sm text-muted-foreground">Your stock is held until then.</p>}
-        {order.paidAt && <p className="text-sm text-muted-foreground">Thank you. Your payment arrived on {new Date(order.paidAt).toLocaleString()}.</p>}
+        {order.paidAt && (
+          <p className="text-sm text-muted-foreground">Thank you. Your payment arrived on {new Date(order.paidAt).toLocaleString()}.</p>
+        )}
         {order.status === 'Cancelled' && (
           <p className="text-sm text-muted-foreground">
             It wasn't paid in time, so its stock was released.{' '}
             <Link to="/" className="underline underline-offset-4">
               Browse Products
             </Link>
-            {payment && payment.attempts.length > 0 && payment.refunds.length === 0 && ' If a payment still arrives, it is refunded in full.'}
+            {payment &&
+              payment.attempts.length > 0 &&
+              payment.refunds.length === 0 &&
+              ' If a payment still arrives, it is refunded in full.'}
           </p>
         )}
       </header>

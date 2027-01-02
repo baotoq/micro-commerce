@@ -10,9 +10,17 @@ import { tokenOf } from '../test/token'
 vi.mock('react-oidc-context', () => ({ useAuth: vi.fn() }))
 
 const paid: Order = {
-  id: 'o1', status: 'Paid', placedAt: '2026-12-27T09:00:00Z', expiresAt: '2026-12-27T09:15:00Z', paidAt: '2026-12-27T09:02:00Z', deliveredAt: null,
+  id: 'o1',
+  status: 'Paid',
+  placedAt: '2026-12-27T09:00:00Z',
+  expiresAt: '2026-12-27T09:15:00Z',
+  paidAt: '2026-12-27T09:02:00Z',
+  deliveredAt: null,
   deliveryAddress: { recipientName: 'Bea', phone: '0901234567', street: '12 Lê Lợi', ward: 'Bến Thành', province: 'Hà Nội' },
-  itemsTotal: 240_000, shippingFee: 30_000, total: 270_000, lines: [{ productId: 'p1', productName: 'Mug', unitPrice: 120_000, quantity: 2 }],
+  itemsTotal: 240_000,
+  shippingFee: 30_000,
+  total: 270_000,
+  lines: [{ productId: 'p1', productName: 'Mug', unitPrice: 120_000, quantity: 2 }],
 }
 
 const calls: string[] = []
@@ -69,7 +77,9 @@ describe('AdminArea', () => {
 
   it('says why an Order can’t be marked as delivered', async () => {
     open('/admin/orders', true, (method) =>
-      method === 'GET' ? page([paid]) : Response.json({ type: 'order-not-paid', title: 'Only a Paid Order can be delivered.' }, { status: 409 }),
+      method === 'GET'
+        ? page([paid])
+        : Response.json({ type: 'order-not-paid', title: 'Only a Paid Order can be delivered.' }, { status: 409 }),
     )
 
     fireEvent.click(await screen.findByRole('button', { name: 'Mark as delivered' }))

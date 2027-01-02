@@ -5,7 +5,9 @@ import type { Notification } from './queries'
 export function NotificationText({ notification: { title, text, createdAt, readAt } }: { notification: Notification }) {
   return (
     <>
-      <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', readAt ? 'bg-transparent' : 'bg-brand')}>{!readAt && <span className="sr-only">Unread:</span>}</span>
+      <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', readAt ? 'bg-transparent' : 'bg-brand')}>
+        {!readAt && <span className="sr-only">Unread:</span>}
+      </span>
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className={readAt ? 'font-normal' : 'font-medium'}>{title}</span>
         <span className="text-sm font-normal text-pretty wrap-anywhere text-muted-foreground">{text}</span>
