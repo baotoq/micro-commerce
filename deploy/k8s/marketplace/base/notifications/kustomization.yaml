@@ -6,6 +6,7 @@ labels:
     includeSelectors: true
 
 resources:
+  - autoscaler.yaml
   - deployment.yaml
   - disruption-budget.yaml
   - service.yaml

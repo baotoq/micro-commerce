@@ -1,0 +1,23 @@
+# KEDA adds copies when emails and other work wait in Temporal, which the use of the CPU doesn't show. It makes a
+# HorizontalPodAutoscaler from this. Few copies, because they all need the one Temporal, which is soon the slowest part.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: notifications
+spec:
+  scaleTargetRef: { name: notifications }
+  minReplicaCount: 2
+  maxReplicaCount: 4
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        # The default of 5 minutes makes scaling down hard to watch.
+        scaleDown: { stabilizationWindowSeconds: 60 }
+  triggers:
+    - type: temporal
+      metadata:
+        endpoint: temporal.infra:7233
+        namespace: default
+        taskQueue: notifications
+        queueTypes: workflow,activity
+        targetQueueSize: "50" # waiting for each copy
