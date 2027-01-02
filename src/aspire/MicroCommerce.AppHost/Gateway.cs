@@ -11,7 +11,6 @@ internal static class Gateway
     /// <param name="pinned">Aspire's testing builder gives other ports to all endpoints but those that aren't proxied.</param>
     public static IResourceBuilder<ContainerResource> AddGateway(this IDistributedApplicationBuilder builder, int? port, bool pinned) => builder
         .AddContainer("gateway", "envoyproxy/envoy", "v1.40.2")
-        .WithContainerFiles("/etc/envoy", "../../gateway")
         .WithEntrypoint("/bin/sh")
         .WithArgs("/etc/envoy/start.sh")
         .WithHttpEndpoint(port, targetPort: 8080, name: "http", isProxied: !pinned)

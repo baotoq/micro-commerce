@@ -1,10 +1,11 @@
 # Run on Kubernetes
 
-The shop on a local [kind](https://kind.sigs.k8s.io/) cluster. Only Inventory, Notifications and the web app are deployed so far. What is deployed is in [deploy/k8s](../deploy/k8s).
+The shop on a local [kind](https://kind.sigs.k8s.io/) cluster: all of it, except that search only looks at words, because the cluster doesn't run the model for
+[search by meaning](../specs/038-catalog/spec.md#how-search-by-meaning-works). What is deployed is in [deploy/k8s](../deploy/k8s).
 
 ## Prerequisites
 
-Docker, Terraform 1.11 or later and `kubectl`. Stop `aspire run` first: both use ports 5173 and 8080.
+Docker with 8 GB of memory or more, Terraform 1.11 or later and `kubectl`. Stop `aspire run` first: both use ports 5173 and 8080.
 
 **Once per repository**: if the Deliver workflow's check says that an image is private, open the
 package on GitHub, choose **Package settings › Change visibility › Public**, and run the workflow again.
@@ -20,6 +21,11 @@ terraform output account_passwords      # buyer and admin
 
 Open the shop at <http://localhost:5173> and Argo CD at <http://localhost:8081>. Sign in to Argo CD as `admin`; the
 `argocd_password_command` output prints the password.
+
+To buy something, sign in as `admin`, and under **Admin › Products** add a Product, set its stock and publish it. Then buy it as `buyer`.
+
+**Coming from a cluster without Catalog?** PostgreSQL makes the services' databases and logins only when its volume is empty, so create the
+cluster again: `terraform destroy`, then `terraform apply`.
 
 ## Let new versions deploy themselves
 

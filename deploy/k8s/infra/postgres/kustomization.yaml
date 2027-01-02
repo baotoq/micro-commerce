@@ -9,3 +9,7 @@ resources:
   - pvc.yaml
   - service.yaml
   - statefulset.yaml
+
+configMapGenerator:
+  - name: postgres-databases
+    files: [databases.sh]

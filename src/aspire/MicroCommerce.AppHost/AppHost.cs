@@ -26,6 +26,9 @@ const string healthPath = "/health";
 // What tells a service where its database is, and how to sign in there. The C# services take .NET's own form of it.
 const string databaseUrl = "DATABASE_URL";
 const string databaseConnection = "ConnectionStrings__database";
+// In the cluster every service has an address of its own, so they all use the same two ports. Here Aspire finds free ones.
+int? httpPort = publishing ? 8080 : null;
+int? grpcPort = publishing ? 8081 : null;
 
 // Generated once and kept in user secrets; shown in the dashboard's Parameters view. Never committed.
 var buyerPassword = AddSecret("dev-buyer-password");
@@ -67,9 +70,9 @@ if (!ephemeral)
         .WithVolume("temporal-data", "/home/temporal").WithLifetime(ContainerLifetime.Persistent);
 }
 
-// The official image with pgvector added, for Catalog's search by meaning. The cluster has no Catalog yet. It comes after the
-// data volume: Aspire looks at the image's tag to decide where the volume goes, and takes this one for PostgreSQL 1.
-if (!publishing) postgres.WithImage("pgvector/pgvector", "1.0.0-pg18");
+// The official image with pgvector added, for Catalog's search by meaning. It comes after the data volume: Aspire looks at
+// the image's tag to decide where the volume goes, and takes this one for PostgreSQL 1.
+postgres.WithImage("pgvector/pgvector", "1.0.0-pg18");
 
 // Media's images: Azure Blob Storage, run locally as the Azurite emulator.
 // Persistent like the other resources, unless this is an ephemeral (test) run.
@@ -116,9 +119,6 @@ if (ephemeral)
     web.WithArgs("--bypass-lock");
 }
 
-// In the cluster the web app's own server also routes to the services. Here the API gateway below has this port.
-if (publishing) web.WithEndpoint("http", e => e.Port = 5173);
-
 // The notification service (019), written in Go with Kratos. Nobody calls it: it listens to the other services' events and
 // keeps its Notifications in a database of its own. Mailpit catches its emails and shows them on its own page, so none
 // reaches a real mailbox.
@@ -133,7 +133,7 @@ const string notificationsName = "notifications";
 var notificationsDb = postgres.AddServiceDatabase(notificationsName);
 // Published from the Dockerfile in its folder, which also needs the folder next to it: the chassis that the Go services share.
 var notifications = builder.AddGoApp(notificationsName, "../../notifications", packagePath: "./cmd/server")
-    .WithHttpEndpoint(env: "PORT", targetPort: publishing ? 8080 : null)
+    .WithHttpEndpoint(env: "PORT", targetPort: httpPort)
     .WithOtlpExporterIfEndpointAvailable(OtlpProtocol.Grpc)
     .WithHttpHealthCheck(healthPath)
     .WithEnvironment("APP_API_TOKEN", daprAppApiToken)
@@ -152,25 +152,168 @@ var notifications = builder.AddGoApp(notificationsName, "../../notifications", p
     .WaitFor(keycloak)
     .PublishAsDockerFile(container => container.WithDockerfile("../..", "notifications/Dockerfile"));
 
-if (publishing)
+// The API gateway: the one address that the browser opens. It passes each path on to the service that answers it, and all
+// others to the web app. The realm registers http://localhost:5173 (development and the cluster) and http://localhost:5174
+// (e2e suite) as the shop's addresses.
+// No WaitFor: while a service is away, only its own part of the shop is missing.
+var gateway = builder.AddGateway(webPort ?? (fixedPorts && !publishing ? 5173 : null), pinned: webPort is not null)
+    .ChecksTokensOf(keycloak, "micro-commerce")
+    .KnowsWhere("WEB", web.GetEndpoint("http"))
+    .KnowsWhere("INVENTORY", inventory.GetEndpoint("http"))
+    .KnowsWhere("NOTIFICATIONS", notifications.GetEndpoint("http"));
+if (!publishing)
 {
-    builder.AddMarketplaceKubernetes(inventory, notifications, web, postgres, redis, temporal, keycloak, notificationsDb.Database.Resource.DatabaseName);
-}
-else
-{
-    // The API gateway: the one address that the browser opens. It passes each path on to the service that answers it, and all
-    // others to the web app. The realm registers http://localhost:5173 (development) and http://localhost:5174 (e2e suite) as
-    // the shop's addresses.
-    // No WaitFor: while a service is away, only its own part of the shop is missing.
-    var gateway = builder.AddGateway(webPort ?? (fixedPorts ? 5173 : null), pinned: webPort is not null)
-        .ChecksTokensOf(keycloak, "micro-commerce")
-        .KnowsWhere("WEB", web.GetEndpoint("http"))
-        .KnowsWhere("INVENTORY", inventory.GetEndpoint("http"))
-        .KnowsWhere("NOTIFICATIONS", notifications.GetEndpoint("http"));
+    gateway.WithContainerFiles("/etc/envoy", "../../gateway"); // The cluster gets a ConfigMap.
     // Signing in only works at the gateway's address, so the dashboard shows that one.
     web.WithUrlForEndpoint("http", url => url.DisplayLocation = UrlDisplayLocation.DetailsOnly);
     notifications.WithEnvironment("WEB_URL", gateway.GetEndpoint("http"));
+}
 
+// Media (039), written in Rust with axum: takes image files in and gives them out in the sizes that a page needs.
+// Aspire's own Rust integration is still a preview.
+var media = builder.AddExecutable("media", "cargo", "../../media", "run", "--quiet")
+    .WithHttpEndpoint(env: "PORT", targetPort: httpPort)
+    .WithOtlpExporterIfEndpointAvailable(OtlpProtocol.HttpProtobuf)
+    .WithHttpHealthCheck(healthPath)
+    .WithEnvironment("STORAGE_CONNECTION_STRING", blobs)
+    // On Linux, memory goes back to the system after each image. Otherwise every thread keeps some of it.
+    .WithEnvironment("MALLOC_ARENA_MAX", "1")
+    .WithAccessTokensOf(keycloakIssuer)
+    .WaitFor(blobs)
+    .WaitFor(keycloak)
+    .PublishAsDockerFile();
+gateway.KnowsWhere("MEDIA", media.GetEndpoint("http"));
+
+// Catalog (038), written in Python with FastAPI. Every service has a database and a login of its own, so it
+// can't read another one's tables.
+const string catalogName = "catalog";
+var catalogToken = AddSecret("catalog-grpc-token");
+var catalogDb = postgres.AddServiceDatabase(catalogName, extension: "vector");
+var catalog = builder.AddPythonModule(catalogName, "../../catalog", catalogName)
+    .WithUv(args: ["sync", "--locked"])
+    .WithHttpEndpoint(env: "PORT", targetPort: httpPort)
+    .WithEndpoint(name: "grpc", scheme: "http", env: "GRPC_PORT", targetPort: grpcPort)
+    .WithOtlpExporterIfEndpointAvailable(OtlpProtocol.HttpProtobuf)
+    .WithHttpHealthCheck(healthPath, endpointName: "http")
+    .WithEnvironment(databaseUrl, catalogDb.Uri)
+    .WithAccessTokensOf(keycloakIssuer)
+    .WithEnvironment("GRPC_TOKEN", catalogToken)
+    .WithEnvironment("SEED_CATEGORIES", "true")
+    .WaitFor(catalogDb.Database)
+    .WaitFor(keycloak);
+// Search by meaning takes about 400 MB of memory while someone searches, and a download of several hundred MB the first
+// time. --SearchByMeaning=false turns it off, as test runs do; then search only looks at words.
+// The cluster doesn't have the model yet.
+if (!publishing && builder.Configuration.GetValue("SearchByMeaning", !ephemeral))
+{
+    catalog.WithEmbeddings(ephemeral);
+    // Decides for whom it is on, while the shop runs. No other part of the shop has a flag yet.
+    catalog.WithEnvironment("FLAGS_ADDRESS", builder.AddFlags().GetEndpoint("sync").Property(EndpointProperty.HostAndPort));
+}
+gateway.KnowsWhere("CATALOG", catalog.GetEndpoint("http"));
+
+// Payment (043), written in TypeScript with Fastify. The payment provider is simulated: no real money moves.
+const string paymentName = "payment";
+var paymentToken = AddSecret("payment-grpc-token");
+var paymentDb = postgres.AddServiceDatabase(paymentName);
+var payment = builder.AddJavaScriptApp(paymentName, "../../payment", runScriptName: "start")
+    .WithPnpm()
+    .WithHttpEndpoint(env: "PORT", targetPort: httpPort)
+    .WithEndpoint(name: "grpc", scheme: "http", env: "GRPC_PORT", targetPort: grpcPort)
+    .WithOtlpExporterIfEndpointAvailable(OtlpProtocol.HttpProtobuf)
+    .WithHttpHealthCheck(healthPath, endpointName: "http")
+    .WithEnvironment(databaseUrl, paymentDb.Uri)
+    .WithAccessTokensOf(keycloakIssuer)
+    .WithEnvironment("GRPC_TOKEN", paymentToken)
+    // Signs the provider's confirmations.
+    .WithEnvironment("CONFIRMATION_KEY", AddSecret("payment-confirmation-key"))
+    .WithEnvironment("SIMULATED_PROVIDER", "true")
+    .WaitFor(paymentDb.Database)
+    .WaitFor(redis)
+    .WaitFor(keycloak)
+    // Aspire insists on hearing how it starts, although the Dockerfile already says it.
+    .PublishAsDockerFile(container => container.WithEntrypoint("/nodejs/bin/node").WithArgs("--import", "./src/telemetry.ts", "./src/main.ts"));
+gateway.KnowsWhere("PAYMENT", payment.GetEndpoint("http"));
+
+// Cart (040), written in C#: what each Account is about to buy. It asks Catalog what a Product costs and Inventory
+// whether there is enough of it.
+const string cartName = "cart";
+// Whole units of the currency. The Cart shows it and Checkout charges it.
+const string shippingFee = "30000";
+var cartToken = AddSecret("cart-grpc-token");
+var inventoryToken = AddSecret("inventory-grpc-token");
+var cart = AddCSharpService(cartName, "../../cart/MicroCommerce.Cart/MicroCommerce.Cart.csproj", postgres.AddServiceDatabase(cartName));
+TakesCalls(cart, cartToken);
+TakesCalls(inventory, inventoryToken);
+cart.WithEnvironment("Catalog__Address", catalog.GetEndpoint("grpc"))
+    .WithEnvironment("Catalog__Token", catalogToken)
+    .WithEnvironment("Inventory__Address", inventory.GetEndpoint("grpc"))
+    .WithEnvironment("Inventory__Token", inventoryToken)
+    .WithEnvironment("Cart__ShippingFee", shippingFee);
+gateway.KnowsWhere("CART", cart.GetEndpoint("http"));
+
+// Checkout (042), written in Go with Kratos: Orders, and the saga that takes each from placed to paid or cancelled. It
+// is the only one that knows all the others. It asks them with gRPC and tells the rest of the shop with events.
+const string checkoutName = "checkout";
+var checkoutDb = postgres.AddServiceDatabase(checkoutName);
+var checkout = builder.AddGoApp(checkoutName, "../../checkout", packagePath: "./cmd/server")
+    .WithHttpEndpoint(env: "PORT", targetPort: httpPort)
+    .WithOtlpExporterIfEndpointAvailable(OtlpProtocol.Grpc)
+    .WithHttpHealthCheck(healthPath)
+    .WithEnvironment("APP_API_TOKEN", daprAppApiToken)
+    .WithEnvironment(databaseUrl, checkoutDb.Uri)
+    .WithEnvironment("TEMPORAL_ADDRESS", temporal.GetEndpoint("grpc").Property(EndpointProperty.HostAndPort))
+    .WithEnvironment("TEMPORAL_NAMESPACE", "default")
+    .WithAccessTokensOf(keycloakIssuer)
+    .WithEnvironment("SHIPPING_FEE", shippingFee)
+    .WaitFor(checkoutDb.Database)
+    .WaitFor(redis)
+    .WaitFor(temporal)
+    .WaitFor(keycloak)
+    .PublishAsDockerFile(container => container.WithDockerfile("../..", "checkout/Dockerfile"));
+// No WaitFor: while one of these is away, Orders can still be read, and the saga goes on once it is back.
+Calls("CART", cart.GetEndpoint("grpc"), cartToken);
+Calls("INVENTORY", inventory.GetEndpoint("grpc"), inventoryToken);
+Calls("CATALOG", catalog.GetEndpoint("grpc"), catalogToken);
+Calls("PAYMENT", payment.GetEndpoint("grpc"), paymentToken);
+gateway.KnowsWhere("CHECKOUT", checkout.GetEndpoint("http"));
+
+if (publishing)
+{
+    builder.AddMarketplaceKubernetes(new(gateway, web, cart, catalog, checkout, inventory, media, notifications, payment), postgres, redis, temporal, keycloak);
+}
+else
+{
+    AddDaprSidecars();
+}
+
+// Without TLS a port can't tell HTTP/1.1 from HTTP/2, which gRPC needs. So gRPC has a port of its own.
+void TakesCalls(IResourceBuilder<DotnetProjectResource> service, IResourceBuilder<ParameterResource> token) => service
+    .WithHttpEndpoint(name: "grpc", targetPort: grpcPort)
+    .WithEnvironment("Grpc__Port", service.GetEndpoint("grpc").Property(EndpointProperty.TargetPort))
+    .WithEnvironment("Grpc__Token", token);
+
+void Calls(string service, EndpointReference endpoint, IResourceBuilder<ParameterResource> token) => checkout
+    .WithEnvironment($"{service}_ADDRESS", endpoint.Property(EndpointProperty.HostAndPort))
+    .WithEnvironment($"{service}_TOKEN", token);
+
+builder.Build().Run();
+
+IResourceBuilder<ParameterResource> AddSecret(string name) => builder.AddGeneratedSecret(name);
+
+IResourceBuilder<DotnetProjectResource> AddCSharpService(string name, string project, ServiceDatabase database) =>
+    builder.AddDotnetProject(name, project)
+        .WithExternalHttpEndpoints()
+        // Over plain HTTP, so the check doesn't depend on the machine trusting the ASP.NET dev certificate.
+        .WithHttpHealthCheck(healthPath, endpointName: "http")
+        .WithEnvironment(databaseConnection, database.ConnectionString)
+        .WithEnvironment("Authentication__Schemes__Bearer__Authority", keycloakIssuer)
+        .WaitFor(database.Database)
+        .WaitFor(keycloak);
+
+// Payment only sends events, Notifications only receives them, and Checkout does both.
+void AddDaprSidecars()
+{
     // Registers the lifecycle hook that starts each sidecar with the Dapr CLI (`dapr init --slim`).
     builder.AddDapr();
 
@@ -184,122 +327,8 @@ else
         .WithMetadata("redisPassword", redis.Resource.PasswordParameter!);
 
     notifications.WithDaprSidecar(sidecar => ReceiveEvents(AddPubSub(sidecar, notificationsName)));
-
-    // Media (039), written in Rust with axum: takes image files in and gives them out in the sizes that a page needs.
-    // Aspire's own Rust integration is still a preview. The cluster gets it with its manifests.
-    var media = builder.AddExecutable("media", "cargo", "../../media", "run", "--quiet")
-        .WithHttpEndpoint(env: "PORT")
-        .WithOtlpExporterIfEndpointAvailable(OtlpProtocol.HttpProtobuf)
-        .WithHttpHealthCheck(healthPath)
-        .WithEnvironment("STORAGE_CONNECTION_STRING", blobs)
-        // On Linux, memory goes back to the system after each image. Otherwise every thread keeps some of it.
-        .WithEnvironment("MALLOC_ARENA_MAX", "1")
-        .WithAccessTokensOf(keycloakIssuer)
-        .WaitFor(blobs)
-        .WaitFor(keycloak);
-    gateway.KnowsWhere("MEDIA", media.GetEndpoint("http"));
-
-    // Catalog (038), written in Python with FastAPI. Every service has a database and a login of its own, so it
-    // can't read another one's tables.
-    const string catalogName = "catalog";
-    var catalogToken = AddSecret("catalog-grpc-token");
-    var catalogDb = postgres.AddServiceDatabase(catalogName, extension: "vector");
-    var catalog = builder.AddPythonModule(catalogName, "../../catalog", catalogName)
-        .WithUv(args: ["sync", "--locked"])
-        .WithHttpEndpoint(env: "PORT")
-        .WithEndpoint(name: "grpc", scheme: "http", env: "GRPC_PORT")
-        .WithOtlpExporterIfEndpointAvailable(OtlpProtocol.HttpProtobuf)
-        .WithHttpHealthCheck(healthPath, endpointName: "http")
-        .WithEnvironment(databaseUrl, catalogDb.Uri)
-        .WithAccessTokensOf(keycloakIssuer)
-        .WithEnvironment("GRPC_TOKEN", catalogToken)
-        .WithEnvironment("SEED_CATEGORIES", "true")
-        .WaitFor(catalogDb.Database)
-        .WaitFor(keycloak);
-    // Search by meaning takes about 400 MB of memory while someone searches, and a download of several hundred MB the first
-    // time. --SearchByMeaning=false turns it off, as test runs do; then search only looks at words.
-    if (builder.Configuration.GetValue("SearchByMeaning", !ephemeral))
-    {
-        catalog.WithEmbeddings(ephemeral);
-        // Decides for whom it is on, while the shop runs. No other part of the shop has a flag yet.
-        catalog.WithEnvironment("FLAGS_ADDRESS", builder.AddFlags().GetEndpoint("sync").Property(EndpointProperty.HostAndPort));
-    }
-    gateway.KnowsWhere("CATALOG", catalog.GetEndpoint("http"));
-
-    // Payment (043), written in TypeScript with Fastify. The payment provider is simulated: no real money moves.
-    const string paymentName = "payment";
-    var paymentToken = AddSecret("payment-grpc-token");
-    var paymentDb = postgres.AddServiceDatabase(paymentName);
-    var payment = builder.AddJavaScriptApp(paymentName, "../../payment", runScriptName: "start")
-        .WithPnpm()
-        .WithHttpEndpoint(env: "PORT")
-        .WithEndpoint(name: "grpc", scheme: "http", env: "GRPC_PORT")
-        .WithOtlpExporterIfEndpointAvailable(OtlpProtocol.HttpProtobuf)
-        .WithHttpHealthCheck(healthPath, endpointName: "http")
-        .WithEnvironment(databaseUrl, paymentDb.Uri)
-        .WithAccessTokensOf(keycloakIssuer)
-        .WithEnvironment("GRPC_TOKEN", paymentToken)
-        // Signs the provider's confirmations.
-        .WithEnvironment("CONFIRMATION_KEY", AddSecret("payment-confirmation-key"))
-        .WithEnvironment("SIMULATED_PROVIDER", "true")
-        .WithDaprSidecar(sidecar => AddPubSub(sidecar, paymentName))
-        .WaitFor(paymentDb.Database)
-        .WaitFor(redis)
-        .WaitFor(keycloak);
-    gateway.KnowsWhere("PAYMENT", payment.GetEndpoint("http"));
-
-    // Cart (040), written in C#: what each Account is about to buy. It asks Catalog what a Product costs and Inventory
-    // whether there is enough of it.
-    const string cartName = "cart";
-    // Whole units of the currency. The Cart shows it and Checkout charges it.
-    const string shippingFee = "30000";
-    var cartToken = AddSecret("cart-grpc-token");
-    var inventoryToken = AddSecret("inventory-grpc-token");
-    var cart = AddCSharpService(cartName, "../../cart/MicroCommerce.Cart/MicroCommerce.Cart.csproj", postgres.AddServiceDatabase(cartName));
-    TakesCalls(cart, cartToken);
-    TakesCalls(inventory, inventoryToken);
-    cart.WithEnvironment("Catalog__Address", catalog.GetEndpoint("grpc"))
-        .WithEnvironment("Catalog__Token", catalogToken)
-        .WithEnvironment("Inventory__Address", inventory.GetEndpoint("grpc"))
-        .WithEnvironment("Inventory__Token", inventoryToken)
-        .WithEnvironment("Cart__ShippingFee", shippingFee);
-    gateway.KnowsWhere("CART", cart.GetEndpoint("http"));
-
-    // Checkout (042), written in Go with Kratos: Orders, and the saga that takes each from placed to paid or cancelled. It
-    // is the only one that knows all the others. It asks them with gRPC and tells the rest of the shop with events.
-    const string checkoutName = "checkout";
-    var checkoutDb = postgres.AddServiceDatabase(checkoutName);
-    var checkout = builder.AddGoApp(checkoutName, "../../checkout", packagePath: "./cmd/server")
-        .WithHttpEndpoint(env: "PORT")
-        .WithOtlpExporterIfEndpointAvailable(OtlpProtocol.Grpc)
-        .WithHttpHealthCheck(healthPath)
-        .WithEnvironment("APP_API_TOKEN", daprAppApiToken)
-        .WithEnvironment(databaseUrl, checkoutDb.Uri)
-        .WithEnvironment("TEMPORAL_ADDRESS", temporal.GetEndpoint("grpc").Property(EndpointProperty.HostAndPort))
-        .WithEnvironment("TEMPORAL_NAMESPACE", "default")
-        .WithAccessTokensOf(keycloakIssuer)
-        .WithEnvironment("SHIPPING_FEE", shippingFee)
-        .WithDaprSidecar(sidecar => ReceiveEvents(AddPubSub(sidecar, checkoutName)))
-        .WaitFor(checkoutDb.Database)
-        .WaitFor(redis)
-        .WaitFor(temporal)
-        .WaitFor(keycloak);
-    // No WaitFor: while one of these is away, Orders can still be read, and the saga goes on once it is back.
-    Calls("CART", cart.GetEndpoint("grpc"), cartToken);
-    Calls("INVENTORY", inventory.GetEndpoint("grpc"), inventoryToken);
-    Calls("CATALOG", catalog.GetEndpoint("grpc"), catalogToken);
-    Calls("PAYMENT", payment.GetEndpoint("grpc"), paymentToken);
-    gateway.KnowsWhere("CHECKOUT", checkout.GetEndpoint("http"));
-
-    // Without TLS a port can't tell HTTP/1.1 from HTTP/2, which gRPC needs. So gRPC has a port of its own.
-    static void TakesCalls(IResourceBuilder<DotnetProjectResource> service, IResourceBuilder<ParameterResource> token) => service
-        .WithHttpEndpoint(name: "grpc")
-        .WithEnvironment("Grpc__Port", service.GetEndpoint("grpc").Property(EndpointProperty.TargetPort))
-        .WithEnvironment("Grpc__Token", token);
-
-    void Calls(string service, EndpointReference endpoint, IResourceBuilder<ParameterResource> token) => checkout
-        .WithEnvironment($"{service}_ADDRESS", endpoint.Property(EndpointProperty.HostAndPort))
-        .WithEnvironment($"{service}_TOKEN", token);
+    payment.WithDaprSidecar(sidecar => AddPubSub(sidecar, paymentName));
+    checkout.WithDaprSidecar(sidecar => ReceiveEvents(AddPubSub(sidecar, checkoutName)));
 
     // The sidecar resource has no WithEnvironment; the toolkit copies environment callbacks from it onto the
     // daprd process. daprd then sends the token as the dapr-api-token header.
@@ -316,21 +345,7 @@ else
             SchedulerHostAddress = "",
             // Only this machine may use Dapr. That doesn't cover every port, so dapr.yaml closes the rest.
             DaprListenAddresses = "127.0.0.1",
-            Config = Path.Combine(builder.AppHostDirectory, "dapr.yaml"),
+            Config = Path.Combine(builder.AppHostDirectory, "../../../deploy/k8s/marketplace/base/dapr.yaml"),
         })
         .WithReference(pubsub);
 }
-
-builder.Build().Run();
-
-IResourceBuilder<ParameterResource> AddSecret(string name) => builder.AddGeneratedSecret(name);
-
-IResourceBuilder<DotnetProjectResource> AddCSharpService(string name, string project, ServiceDatabase database) =>
-    builder.AddDotnetProject(name, project)
-        .WithExternalHttpEndpoints()
-        // Over plain HTTP, so the check doesn't depend on the machine trusting the ASP.NET dev certificate.
-        .WithHttpHealthCheck(healthPath, endpointName: "http")
-        .WithEnvironment(databaseConnection, database.ConnectionString)
-        .WithEnvironment("Authentication__Schemes__Bearer__Authority", keycloakIssuer)
-        .WaitFor(database.Database)
-        .WaitFor(keycloak);

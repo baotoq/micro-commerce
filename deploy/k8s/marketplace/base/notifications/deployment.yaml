@@ -29,6 +29,9 @@ spec:
             - --resources-path=/components
             - --placement-host-address=
             - --scheduler-host-address=
+            - --config=/components/dapr.yaml
+            # Only the service next to it may use Dapr. That doesn't cover every port, so dapr.yaml closes the rest.
+            - --dapr-listen-addresses=127.0.0.1
           env:
             - name: APP_API_TOKEN
               valueFrom: { secretKeyRef: { name: notifications-secrets, key: APP_API_TOKEN } }

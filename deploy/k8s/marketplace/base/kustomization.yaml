@@ -7,11 +7,17 @@ labels:
   - pairs: { app.kubernetes.io/part-of: marketplace }
 
 resources:
+  - cart
+  - catalog
+  - checkout
+  - gateway
   - inventory
+  - media
   - notifications
+  - payment
   - web
 
-# The services tell each other what happened through it.
+# The services tell each other what happened through it. The AppHost uses dapr.yaml too.
 configMapGenerator:
   - name: dapr-components
-    files: [pubsub.yaml]
+    files: [pubsub.yaml, dapr.yaml]

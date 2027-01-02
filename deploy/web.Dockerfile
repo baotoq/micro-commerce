@@ -1,4 +1,4 @@
-# The web app for the cluster (036): static files, served by YARP, which also proxies /api.
+# The web app for the cluster (036): static files, served by YARP.
 #   docker build -f deploy/web.Dockerfile src/web
 
 # The files are the same for every platform, so they are built on the builder's own.

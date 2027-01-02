@@ -57,7 +57,7 @@ src/                                     # each service also has an openapi.yaml
 deploy/
 ├── k8s/                             # what Argo CD deploys, with Kustomize
 │   ├── infra/                       # namespace infra: PostgreSQL, Redis, Temporal, Keycloak and its realm, storage, Mailpit, dashboard
-│   └── marketplace/                 # base/ with Inventory, the notification service and the web app; overlays/dev/ for namespace dev
+│   └── marketplace/                 # base/ with the gateway, the services and the web app; overlays/dev/ for namespace dev
 ├── terraform/                       # the local cluster (kind), Argo CD and the Secrets
 ├── web.Dockerfile
 └── load.mjs                         # load generator
@@ -224,7 +224,7 @@ The [CI workflow](../.github/workflows/ci.yml) runs all of these on GitHub for e
 | `Media service` | `cargo fmt`, `clippy` and the Rust tests |
 | `Payment service` | Payment's `generate`, `lint` and tests |
 | `Catalog service` | Catalog's `generate.sh`, `ruff`, `mypy` and tests |
-| `Container images` | Builds the images of Inventory, Notifications and the web app, and [Trivy](https://trivy.dev) looks for known vulnerabilities in them |
+| `Container images` | Builds the images of the services and the web app, and [Trivy](https://trivy.dev) looks for known vulnerabilities in them |
 | `CI passed` | Nothing: it passes when none of the others failed |
 
 `Container images` fails on a high or critical vulnerability that has a fix, so it can turn red without a change of yours: update the

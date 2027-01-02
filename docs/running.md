@@ -101,7 +101,7 @@ workflow, `order-{id}`, then cancels it and releases the stock, unless the Buyer
 confirm late or several times, to see what the shop makes of it. Approve after the 15 minutes, or pay
 twice, and the money comes back as a Refund, which Admins see under **Admin ›
 Refunds**. An Admin marks a Paid Order as Delivered under **Admin › Orders**. The provider's page
-exists in development only. Only Inventory, Notifications and the web app run on the local cluster so far: there are no Products there, and nothing can be bought.
+exists in development and on the local cluster only.
 
 These settings change it. The AppHost sets those without a default:
 

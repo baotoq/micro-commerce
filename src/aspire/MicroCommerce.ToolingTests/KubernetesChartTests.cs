@@ -93,8 +93,14 @@ public class KubernetesChartTests : IAsyncLifetime
     // 036 FR-002: Argo CD deploys deploy/k8s, which is written by hand. These compare it with the chart, so a
     // change to the AppHost that is missing there fails.
     [Theory]
+    [InlineData("cart", "marketplace/base/cart/config.env")]
+    [InlineData("catalog", "marketplace/base/catalog/config.env")]
+    [InlineData("checkout", "marketplace/base/checkout/config.env")]
+    [InlineData("gateway", "marketplace/base/gateway/config.env")]
     [InlineData("inventory", "marketplace/base/inventory/config.env")]
+    [InlineData("media", "marketplace/base/media/config.env")]
     [InlineData("notifications", "marketplace/base/notifications/config.env", "marketplace/overlays/dev/notifications.env")]
+    [InlineData("payment", "marketplace/base/payment/config.env")]
     [InlineData("web", "marketplace/base/web/config.env")]
     [InlineData("keycloak", "infra/keycloak/config.env")]
     public void Kustomize_sets_what_the_AppHost_sets(string component, params string[] files)

@@ -87,9 +87,9 @@ updates:
       - dependency-name: "@types/node"
         update-types: [version-update:semver-major]
 
-  # The Dockerfiles of the web app and Notifications
+  # The Dockerfiles
   - package-ecosystem: docker
-    directories: [/deploy, /src/notifications]
+    directories: [/deploy, /src/catalog, /src/checkout, /src/media, /src/notifications, /src/payment]
     schedule: { interval: weekly, day: monday, time: "07:00", timezone: Asia/Ho_Chi_Minh }
     cooldown: { default-days: 7 }
     groups:
