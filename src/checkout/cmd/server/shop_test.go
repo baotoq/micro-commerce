@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"testing"
 	"time"
 
 	"google.golang.org/grpc"
@@ -64,7 +65,16 @@ type money struct {
 
 type event struct {
 	topic string
+	id    string // of the CloudEvent, as is the type
+	kind  string
 	data  map[string]any
+}
+
+func (e event) isCloudEvent(t *testing.T, id, kind string) {
+	t.Helper()
+	if e.id != id || e.kind != kind {
+		t.Errorf("the CloudEvent is %q of type %q", e.id, e.kind)
+	}
 }
 
 const servicesToken = "services"
@@ -94,7 +104,10 @@ func newFakeShop() (*fakeShop, error) {
 		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		s.events = append(s.events, event{topic: path.Base(r.URL.Path), data: data})
+		attributes := r.URL.Query()
+		s.events = append(s.events, event{
+			topic: path.Base(r.URL.Path), id: attributes.Get("metadata.cloudevent.id"), kind: attributes.Get("metadata.cloudevent.type"), data: data,
+		})
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	return s, nil
@@ -239,11 +252,11 @@ func (s *fakeShop) paymentOf(order string) money {
 }
 
 // told returns the events of a topic about an Order.
-func (s *fakeShop) told(topic, order string) []map[string]any {
-	return look(s, func() (found []map[string]any) {
+func (s *fakeShop) told(topic, order string) []event {
+	return look(s, func() (found []event) {
 		for _, e := range s.events {
 			if e.topic == topic && e.data["orderId"] == order {
-				found = append(found, e.data)
+				found = append(found, e)
 			}
 		}
 		return found

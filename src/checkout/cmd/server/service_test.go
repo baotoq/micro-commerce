@@ -50,9 +50,11 @@ func TestAPurchaseFromTheCartToTheDoor(t *testing.T) {
 	}
 	testkit.Eventually(t, "the Buyer is told that it is paid", func() bool { return len(shop.told("order-paid", o.ID)) > 0 })
 	event := shop.told("order-paid", o.ID)[0]
-	if event["eventId"] != "order-paid:"+o.ID || event["accountId"] != b.id || event["total"] != float64(o.Total) || event["paidAt"] == nil {
-		t.Errorf("got %v", event)
+	data := event.data
+	if data["eventId"] != "order-paid:"+o.ID || data["accountId"] != b.id || data["total"] != float64(o.Total) || data["paidAt"] == nil {
+		t.Errorf("got %v", data)
 	}
+	event.isCloudEvent(t, "order-paid:"+o.ID, "microcommerce.checkout.v1.order-paid")
 	if shop.holdOf(o.ID) != "consumed" {
 		t.Errorf("the stock is %q", shop.holdOf(o.ID))
 	}

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"time"
 
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
@@ -17,7 +18,11 @@ import (
 // PubSub is the name of the Dapr component that every service shares.
 const PubSub = "pubsub"
 
-// Events publishes through the Dapr sidecar, which wraps each one in a CloudEvent.
+// eventType begins the type of each CloudEvent, like the packages of the protobuf files. The topic follows.
+const eventType = "microcommerce.checkout.v1."
+
+// Events publishes through the Dapr sidecar, which wraps each one in a CloudEvent. Without an ID from here, Dapr makes up
+// another one each time that the same event is sent.
 type Events struct {
 	address string
 	client  *http.Client
@@ -33,7 +38,9 @@ func (e *Events) Publish(ctx context.Context, topic biz.Topic, event biz.Event) 
 	if err != nil {
 		return err
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, e.address+"/v1.0/publish/"+PubSub+"/"+string(topic), bytes.NewReader(body))
+	attributes := url.Values{"metadata.cloudevent.id": {event.ID}, "metadata.cloudevent.type": {eventType + string(topic)}}
+	address := e.address + "/v1.0/publish/" + PubSub + "/" + string(topic) + "?" + attributes.Encode()
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, address, bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
