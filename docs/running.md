@@ -168,13 +168,13 @@ to `master`, the Deliver workflow pushes the images to GHCR.
 [Argo CD Image Updater](https://argocd-image-updater.readthedocs.io/) in the cluster commits their tags to that folder, and
 [Argo CD](https://argo-cd.readthedocs.io/) deploys it.
 
-It needs Docker, Terraform 1.11 or later and `kubectl`, and the ports `aspire run` uses (5173 and 8080), so stop
+It needs Docker, [OpenTofu](https://opentofu.org/docs/intro/install/) 1.11 or later and `kubectl`, and the ports `aspire run` uses (5173 and 8080), so stop
 that first.
 
 ```bash
-terraform -chdir=deploy/terraform init
-terraform -chdir=deploy/terraform apply                      # the cluster, Argo CD and the shop
-terraform -chdir=deploy/terraform output account_passwords   # to sign in
+tofu -chdir=deploy/terraform init
+tofu -chdir=deploy/terraform apply                      # the cluster, Argo CD and the shop
+tofu -chdir=deploy/terraform output account_passwords   # to sign in
 ```
 
 Image Updater needs a GitHub token and a signing key:
@@ -184,7 +184,7 @@ cluster stays on the image tags that are in Git.
 Then open <http://localhost:5173>, or Argo CD at <http://localhost:8081>. [The guide](kubernetes.md)
 shows how to roll back, how to try work that isn't merged with `aspire deploy`, and how to put load on it, kill copies and
 see what survives.
-`terraform -chdir=deploy/terraform destroy` removes everything.
+`tofu -chdir=deploy/terraform destroy` removes everything.
 
 A setting, image or Secret added to the AppHost also goes in `deploy/k8s` or `deploy/terraform/secrets.tf`; a test fails
 until it does.

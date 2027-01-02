@@ -12,7 +12,7 @@ output "argocd_password_command" {
 }
 
 output "account_passwords" {
-  description = "The seeded Accounts. Show them with: terraform output account_passwords"
+  description = "The seeded Accounts. Show them with: tofu output account_passwords"
   value       = var.gitops ? { for name in ["buyer", "admin"] : name => local.password[name] } : null
   sensitive   = true
 }

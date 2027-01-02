@@ -1,3 +1,4 @@
+# For OpenTofu, which kept this name for its settings.
 terraform {
   required_version = ">= 1.11"
 

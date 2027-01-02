@@ -121,15 +121,15 @@ public class KubernetesChartTests : IAsyncLifetime
     }
 
     [Fact]
-    public void Terraform_creates_every_secret_the_pods_need()
+    public void OpenTofu_creates_every_secret_the_pods_need()
     {
-        var terraform = File.ReadAllText(Path.Combine(Deploy, "terraform/secrets.tf"));
+        var secrets = File.ReadAllText(Path.Combine(Deploy, "terraform/secrets.tf"));
         var keys = Directory.GetFiles(Path.Combine(_output, "templates"), "secrets.yaml", SearchOption.AllDirectories)
             .SelectMany(f => Keys(File.ReadAllText(f).Split("stringData:")[1], @"^  (\w+):")).Except(Unused);
         var names = DeployedYaml().SelectMany(y => Keys(y, @"secret(?:Key)?Ref: \{ name: ([\w-]+)"));
 
-        keys.Except(Keys(terraform, @"^ +(\w+)\s+= ")).ShouldBeEmpty();
-        names.Except(Keys(terraform, @"^      ([\w-]+) = \{")).ShouldBeEmpty();
+        keys.Except(Keys(secrets, @"^ +(\w+)\s+= ")).ShouldBeEmpty();
+        names.Except(Keys(secrets, @"^      ([\w-]+) = \{")).ShouldBeEmpty();
     }
 
     public ValueTask DisposeAsync()
