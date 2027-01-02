@@ -1,7 +1,7 @@
 <!--
 Sync Impact Report
-- Version: 1.24.0 → 1.25.0 (MINOR: feature flags)
-- Why: search by meaning can be turned off, or given to a share of the visitors, while the shop runs (specs/038-catalog, FR-015).
+- Version: 1.25.0 → 1.26.0 (MINOR: OpenTofu in place of Terraform)
+- Why: it is open source and a CNCF project, and reads the same files.
 - Templates: none affected.
 -->
 # MicroCommerce Constitution
@@ -121,7 +121,7 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Local orchestration**: .NET Aspire. One AppHost command starts every component.
 - **Cluster deployment**: Kubernetes with Kustomize, in `deploy/k8s`: infrastructure in the namespace `infra`, the
   shop's own services in one namespace per environment. Local clusters (kind) only, until a spec justifies
-  more. Terraform creates the cluster, and Argo CD deploys to it what `master` says. GitHub Actions pushes the images
+  more. OpenTofu creates the cluster, and Argo CD deploys to it what `master` says. GitHub Actions pushes the images
   to GHCR; it can't write to the repository or reach a cluster. Argo CD Image Updater commits the new image tags. For
   work that isn't merged, `aspire deploy` installs a Helm chart generated from the AppHost; a test keeps the two in
   step.
@@ -195,4 +195,4 @@ The approved stack. Changing an item here is a constitution amendment.
 - **Compliance**: `/speckit-plan` runs the Constitution Check gate. `/speckit-analyze` flags
   violations in spec, plan and tasks. Code review confirms them before merge.
 
-**Version**: 1.25.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-12-31
+**Version**: 1.26.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2027-01-02

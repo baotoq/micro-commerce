@@ -5,7 +5,7 @@ The shop on a local [kind](https://kind.sigs.k8s.io/) cluster: all of it, except
 
 ## Prerequisites
 
-Docker with 8 GB of memory or more, Terraform 1.11 or later and `kubectl`. Stop `aspire run` first: both use ports 5173 and 8080.
+Docker with 8 GB of memory or more, [OpenTofu](https://opentofu.org/docs/intro/install/) 1.11 or later (`brew install opentofu`) and `kubectl`. Stop `aspire run` first: both use ports 5173 and 8080.
 
 **Once per repository**: if the Deliver workflow's check says that an image is private, open the
 package on GitHub, choose **Package settings › Change visibility › Public**, and run the workflow again.
@@ -14,9 +14,9 @@ package on GitHub, choose **Package settings › Change visibility › Public**,
 
 ```bash
 cd deploy/terraform
-terraform init
-terraform apply
-terraform output account_passwords      # buyer and admin
+tofu init
+tofu apply
+tofu output account_passwords      # buyer and admin
 ```
 
 Open the shop at <http://localhost:5173> and Argo CD at <http://localhost:8081>. Sign in to Argo CD as `admin`; the
@@ -25,7 +25,10 @@ Open the shop at <http://localhost:5173> and Argo CD at <http://localhost:8081>.
 To buy something, sign in as `admin`, and under **Admin › Products** add a Product, set its stock and publish it. Then buy it as `buyer`.
 
 **Coming from a cluster without Catalog?** PostgreSQL makes the services' databases and logins only when its volume is empty, so create the
-cluster again: `terraform destroy`, then `terraform apply`.
+cluster again: `tofu destroy`, then `tofu apply`.
+
+**Coming from Terraform?** Remove the old cluster with `terraform destroy` before you pull this change. Then run `tofu init` and `tofu apply`. The
+files are the same, and stay in `deploy/terraform`, where your `terraform.tfvars` is.
 
 ## Let new versions deploy themselves
 
@@ -39,14 +42,14 @@ Argo CD Image Updater commits new image tags to `master`, so it needs write acce
    github_token = "github_pat_..."
    ```
 
-3. `master` only accepts signed commits. Print the public key that Terraform made, and
+3. `master` only accepts signed commits. Print the public key that OpenTofu made, and
    [add it to your GitHub account](https://github.com/settings/ssh/new) with the key type **Signing Key**:
 
    ```bash
-   terraform -chdir=deploy/terraform output -raw image_updater_signing_key
+   tofu -chdir=deploy/terraform output -raw image_updater_signing_key
    ```
 
-   A cluster created again after `terraform destroy` has a new key.
+   A cluster created again after `tofu destroy` has a new key.
 
    For another account than the repository owner's, also set `git_email` to an address of that account.
 
@@ -101,7 +104,7 @@ kubectl -n infra delete pod postgres-0
 Use a cluster without Argo CD, and deploy from your machine. This needs Helm 4 and the Aspire CLI:
 
 ```bash
-terraform -chdir=deploy/terraform apply -var gitops=false
+tofu -chdir=deploy/terraform apply -var gitops=false
 aspire deploy                           # everything in one namespace, marketplace
 ```
 
@@ -116,5 +119,5 @@ Switching an existing cluster either way removes the shop and its data.
 ## Remove everything
 
 ```bash
-terraform -chdir=deploy/terraform destroy
+tofu -chdir=deploy/terraform destroy
 ```

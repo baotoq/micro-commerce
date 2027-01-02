@@ -58,7 +58,7 @@ deploy/
 ├── k8s/                             # what Argo CD deploys, with Kustomize
 │   ├── infra/                       # namespace infra: PostgreSQL, Redis, Temporal, Keycloak and its realm, storage, Mailpit, dashboard
 │   └── marketplace/                 # base/ with the gateway, the services and the web app; overlays/dev/ for namespace dev
-├── terraform/                       # the local cluster (kind), Argo CD and the Secrets
+├── terraform/                       # OpenTofu: the local cluster (kind), Argo CD and the Secrets
 ├── web.Dockerfile
 └── load.mjs                         # load generator
 ```
