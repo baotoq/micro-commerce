@@ -224,7 +224,7 @@ The [CI workflow](../.github/workflows/ci.yml) runs all of these on GitHub for e
 | `Media service` | `cargo fmt`, `clippy` and the Rust tests |
 | `Payment service` | Payment's `generate`, `lint` and tests |
 | `Catalog service` | Catalog's `generate.sh`, `ruff`, `mypy` and tests |
-| `Container images` | Builds the images of Inventory, Notifications and the web app, and [Trivy](https://trivy.dev) looks for known vulnerabilities in them |
+| `Container images` | Builds the images of the services and the web app, and [Trivy](https://trivy.dev) looks for known vulnerabilities in them |
 | `CI passed` | Nothing: it passes when none of the others failed |
 
 `Container images` fails on a high or critical vulnerability that has a fix, so it can turn red without a change of yours: update the
