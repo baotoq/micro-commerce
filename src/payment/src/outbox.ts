@@ -18,12 +18,12 @@ export async function announce(tx: Transaction, event: OutgoingEvent): Promise<v
   await tx.query('INSERT INTO outbox (topic, payload, trace) VALUES ($1, $2, $3)', [event.topic, event.data, currentTrace()])
 }
 
-export type Publish = (topic: string, data: unknown) => Promise<void>
+export type Publish = (topic: string, data: { eventId: string }) => Promise<void>
 
 /** Hands the oldest event to the message broker, then forgets it. Between the two it can stop, and then sends it again. */
 export const relayEvent = (db: Database, publish: Publish) => (): Promise<boolean> =>
   transact(db, async (tx) => {
-    const { rows } = await tx.query<{ id: number; topic: string; payload: unknown; trace: Trace }>(
+    const { rows } = await tx.query<{ id: number; topic: string; payload: { eventId: string }; trace: Trace }>(
       'SELECT id, topic, payload, trace FROM outbox ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED')
     const event = rows[0]
     if (!event) return false
@@ -32,9 +32,16 @@ export const relayEvent = (db: Database, publish: Publish) => (): Promise<boolea
     return true
   })
 
-/** Publishes through the Dapr sidecar, which wraps the data in a CloudEvent. */
+/**
+ * Publishes through the Dapr sidecar, which wraps the data in a CloudEvent. Without an ID from here, Dapr makes up another one
+ * each time that the same event is sent. The type begins like the package of the protobuf file.
+ */
 export const daprPublisher = (daprUrl: string): Publish => async (topic, data) => {
-  const response = await fetch(`${daprUrl}/v1.0/publish/pubsub/${topic}`, {
+  const attributes = new URLSearchParams({
+    'metadata.cloudevent.id': data.eventId,
+    'metadata.cloudevent.type': `microcommerce.payment.v1.${topic}`,
+  })
+  const response = await fetch(`${daprUrl}/v1.0/publish/pubsub/${topic}?${attributes}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),

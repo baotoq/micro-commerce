@@ -24,7 +24,7 @@ export type PaymentBody = {
   attempts: { id: string; status: string; startedAt: string }[]
   refunds: { id: string; amount: number; cause: string; completedAt: string | null }[]
 }
-export type Published = { topic: string; data: Record<string, unknown>; traceparent: string | undefined }
+export type Published = { topic: string; id: string | null; type: string | null; data: Record<string, unknown>; traceparent: string | undefined }
 
 /**
  * The whole service as it runs, on a real PostgreSQL. Around it stand an identity provider that signs with a key of its own
@@ -43,7 +43,15 @@ export class Shop {
       listen(async (request) => {
         if (shop.brokerIsAway) return { status: 500 }
         const { traceparent } = request.headers
-        shop.published.push({ topic: request.url!.split('/').at(-1)!, data: await readJson(request), traceparent: traceparent as string | undefined })
+        const [path, query] = request.url!.split('?')
+        const attributes = new URLSearchParams(query)
+        shop.published.push({
+          topic: path!.split('/').at(-1)!,
+          id: attributes.get('metadata.cloudevent.id'),
+          type: attributes.get('metadata.cloudevent.type'),
+          data: await readJson(request),
+          traceparent: traceparent as string | undefined,
+        })
         return { status: 204 }
       }),
     ])

@@ -35,6 +35,7 @@ describe('paying', () => {
     const events = await until(() => shop.about(buyer.orderId, 'payment-succeeded'), (e) => e.length > 0)
     expect(events.map((e) => e.data)).toEqual(
       [{ eventId: `payment-succeeded:${buyer.orderId}`, orderId: buyer.orderId, amount, paidAt: paid.paidAt }])
+    expect(events[0]).toMatchObject({ id: `payment-succeeded:${buyer.orderId}`, type: 'microcommerce.payment.v1.payment-succeeded' })
 
     const again = await buyer.startAttempt()
     expect([again.status, (await problem(again)).type]).toEqual([409, 'payment-paid'])
