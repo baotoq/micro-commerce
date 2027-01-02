@@ -12,7 +12,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",
-    "@types/node": "24.19.5",
+    "@types/node": "26.6.12",
     "eslint": "10.17.0",
     "eslint-plugin-sonarjs": "4.2.3",
     "prettier": "3.10.3",
