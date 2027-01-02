@@ -16,7 +16,9 @@ describe('CategoryTree', () => {
     const tree = [{ id: 'c1', name: 'Home', children: [] }]
     vi.stubGlobal(
       'fetch',
-      vi.fn((_url: string, init?: RequestInit) => Promise.resolve(init?.method ? new Response(null, { status: 204 }) : new Response(JSON.stringify(tree)))),
+      vi.fn((_url: string, init?: RequestInit) =>
+        Promise.resolve(init?.method ? new Response(null, { status: 204 }) : new Response(JSON.stringify(tree))),
+      ),
     )
     renderWithQueries(<CategoryTree />)
   })

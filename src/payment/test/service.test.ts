@@ -4,12 +4,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Shop, until, type PaymentBody } from './shop.ts'
 
 let shop: Shop
-beforeAll(async () => { shop = await Shop.start() })
+beforeAll(async () => {
+  shop = await Shop.start()
+})
 afterAll(() => shop?.end())
 
 const amount = 130_000
 const refunded = (payment: PaymentBody) => payment.refunds.length > 0 && payment.refunds.every((r) => r.completedAt)
-const problem = async (response: Response) => (await response.json()) as { type?: string; title: string; status: number; errors?: Record<string, string[]> }
+const problem = async (response: Response) =>
+  (await response.json()) as { type?: string; title: string; status: number; errors?: Record<string, string[]> }
 
 /** What the provider's own books say about a Refund. */
 async function returnedByProvider(refundId: string): Promise<number> {
@@ -24,17 +27,25 @@ describe('paying', () => {
     expect(started.status).toBe(201)
     const { attemptId, redirectUrl } = (await started.json()) as { attemptId: string; redirectUrl: string }
     expect(redirectUrl).toBe(`/simulated-provider/${attemptId}`)
-    expect(await (await shop.request(`/api${redirectUrl.replace('/simulated-provider/', '/simulated-provider/payments/')}`)).json())
-      .toEqual({ attemptId, amount, returnPath: `/orders/${buyer.orderId}`, status: 'Open' })
+    expect(
+      await (await shop.request(`/api${redirectUrl.replace('/simulated-provider/', '/simulated-provider/payments/')}`)).json(),
+    ).toEqual({ attemptId, amount, returnPath: `/orders/${buyer.orderId}`, status: 'Open' })
 
     expect((await shop.decide(attemptId, { approve: true, times: 3 })).status).toBe(204)
 
-    const paid = await until(() => buyer.payment(), (p) => p.paidAt !== null)
+    const paid = await until(
+      () => buyer.payment(),
+      (p) => p.paidAt !== null,
+    )
     expect(paid).toMatchObject({ orderId: buyer.orderId, amount, attempts: [{ id: attemptId, status: 'Succeeded' }], refunds: [] })
     await until(confirmationsLeft, (left) => left === 0)
-    const events = await until(() => shop.about(buyer.orderId, 'payment-succeeded'), (e) => e.length > 0)
-    expect(events.map((e) => e.data)).toEqual(
-      [{ eventId: `payment-succeeded:${buyer.orderId}`, orderId: buyer.orderId, amount, paidAt: paid.paidAt }])
+    const events = await until(
+      () => shop.about(buyer.orderId, 'payment-succeeded'),
+      (e) => e.length > 0,
+    )
+    expect(events.map((e) => e.data)).toEqual([
+      { eventId: `payment-succeeded:${buyer.orderId}`, orderId: buyer.orderId, amount, paidAt: paid.paidAt },
+    ])
 
     const again = await buyer.startAttempt()
     expect([again.status, (await problem(again)).type]).toEqual([409, 'payment-paid'])
@@ -46,11 +57,17 @@ describe('paying', () => {
     const buyer = await shop.opened()
     for (let declined = 1; declined <= 2; declined++) {
       await shop.decide(await buyer.started(), { approve: false })
-      await until(() => buyer.payment(), (p) => p.attempts.filter((a) => a.status === 'Failed').length === declined)
+      await until(
+        () => buyer.payment(),
+        (p) => p.attempts.filter((a) => a.status === 'Failed').length === declined,
+      )
     }
     await shop.decide(await buyer.started(), { approve: true })
 
-    const paid = await until(() => buyer.payment(), (p) => p.paidAt !== null)
+    const paid = await until(
+      () => buyer.payment(),
+      (p) => p.paidAt !== null,
+    )
     expect(paid.attempts.map((a) => a.status)).toEqual(['Failed', 'Failed', 'Succeeded'])
   })
 
@@ -60,16 +77,23 @@ describe('paying', () => {
     expect((await buyer.payment()).attempts.map((a) => a.status)).toEqual(['Abandoned', 'InProgress'])
 
     await shop.decide(first, { approve: true })
-    await until(() => buyer.payment(), (p) => p.paidAt !== null)
+    await until(
+      () => buyer.payment(),
+      (p) => p.paidAt !== null,
+    )
     await shop.decide(second, { approve: true })
 
     const payment = await until(() => buyer.payment(), refunded)
     expect(payment.refunds).toMatchObject([{ amount, cause: 'AlreadyPaid' }])
     const refundId = payment.refunds[0]!.id
     expect(await returnedByProvider(refundId)).toBe(amount)
-    const events = await until(() => shop.about(buyer.orderId, 'refund-completed'), (e) => e.length > 0)
-    expect(events.map((e) => e.data)).toEqual(
-      [{ eventId: `refund-completed:${refundId}`, accountId: buyer.accountId, orderId: buyer.orderId, refundId, amount }])
+    const events = await until(
+      () => shop.about(buyer.orderId, 'refund-completed'),
+      (e) => e.length > 0,
+    )
+    expect(events.map((e) => e.data)).toEqual([
+      { eventId: `refund-completed:${refundId}`, accountId: buyer.accountId, orderId: buyer.orderId, refundId, amount },
+    ])
   })
 
   it('returns money that arrives after the deadline', async () => {
@@ -106,7 +130,14 @@ describe('paying', () => {
 
     expect((await shop.confirm(approved, 'guessed')).status).toBe(401)
     expect((await shop.request('/api/payments/confirmations', { method: 'POST', body: approved })).status).toBe(401)
-    for (const body of ['not json', 'null', '{}', { ...approved, amount: 0 }, { ...approved, amount: 1.5 }, { ...approved, result: 'Maybe' }]) {
+    for (const body of [
+      'not json',
+      'null',
+      '{}',
+      { ...approved, amount: 0 },
+      { ...approved, amount: 1.5 },
+      { ...approved, result: 'Maybe' },
+    ]) {
       expect((await shop.confirm(body)).status).toBe(400)
     }
     expect((await shop.confirm({ ...approved, attemptId: randomUUID() })).status).toBe(404)
@@ -119,7 +150,10 @@ describe('paying', () => {
     const path = `/api/payments/${buyer.orderId}`
     const stranger = await shop.token(randomUUID(), { roles: ['admin'] })
 
-    for (const [request, method] of [[path, 'GET'], [`${path}/attempts`, 'POST']] as const) {
+    for (const [request, method] of [
+      [path, 'GET'],
+      [`${path}/attempts`, 'POST'],
+    ] as const) {
       expect((await shop.request(request, { method, token: stranger })).status).toBe(404)
       expect((await shop.request(request, { method })).status).toBe(401)
       expect((await shop.request(request, { method, token: 'made-up' })).status).toBe(401)
@@ -130,8 +164,10 @@ describe('paying', () => {
 
   it('names the fields of a decision that are out of range', async () => {
     const attemptId = await (await shop.opened()).started()
-    const response = await shop.request(`/api/simulated-provider/payments/${attemptId}/decision`,
-      { method: 'POST', body: { approve: true, delaySeconds: 3601, times: 0 } })
+    const response = await shop.request(`/api/simulated-provider/payments/${attemptId}/decision`, {
+      method: 'POST',
+      body: { approve: true, delaySeconds: 3601, times: 0 },
+    })
 
     expect(response.status).toBe(400)
     expect(response.headers.get('content-type')).toContain('application/problem+json')
@@ -151,17 +187,31 @@ describe('Refunds', () => {
 
     const page = (await response.json()) as { items: { orderId: string }[]; page: number; pageSize: number; totalCount: number }
     expect([page.page, page.pageSize, page.totalCount]).toEqual([1, 100, page.items.length])
-    expect(page.items.find((r) => r.orderId === buyer.orderId)).toMatchObject({ attemptId, amount: 5, orderTotal: amount, cause: 'WrongAmount' })
+    expect(page.items.find((r) => r.orderId === buyer.orderId)).toMatchObject({
+      attemptId,
+      amount: 5,
+      orderTotal: amount,
+      cause: 'WrongAmount',
+    })
     expect((await shop.request('/api/refunds', { token: buyer.token })).status).toBe(403)
     expect((await shop.request('/api/refunds')).status).toBe(401)
   })
 })
 
 describe('Checkout', () => {
-  const refusal = (work: Promise<unknown>) => work.then(() => null, (error: { code: number }) => error.code)
+  const refusal = (work: Promise<unknown>) =>
+    work.then(
+      () => null,
+      (error: { code: number }) => error.code,
+    )
 
   it('opens a payment once, whatever it is asked', async () => {
-    const request = { orderId: randomUUID(), accountId: randomUUID(), amount: 5_000, deadline: { seconds: 2_000_000_000, nanos: 123_456_700 } }
+    const request = {
+      orderId: randomUUID(),
+      accountId: randomUUID(),
+      amount: 5_000,
+      deadline: { seconds: 2_000_000_000, nanos: 123_456_700 },
+    }
 
     await shop.call('OpenPayment', request)
     await shop.call('OpenPayment', request)
@@ -194,22 +244,26 @@ describe('Checkout', () => {
     const closed = await shop.call<object, { paidAt: { seconds: number; nanos: number } }>('ClosePayment', { orderId: buyer.orderId })
     expect(closed.paidAt.seconds * 1_000 + closed.paidAt.nanos / 1_000_000).toBe(paidAt)
 
-    const [first, second] = await Promise.all([1, 2].map(() => shop.call<object, { refundId: string }>('RefundPayment', { orderId: buyer.orderId })))
+    const [first, second] = await Promise.all(
+      [1, 2].map(() => shop.call<object, { refundId: string }>('RefundPayment', { orderId: buyer.orderId })),
+    )
     expect(second).toEqual(first)
     const payment = await until(() => buyer.payment(), refunded)
     expect(payment.refunds).toMatchObject([{ id: first!.refundId, amount, cause: 'OrderCancelled' }])
   })
 
   it('decides with the Buyer at the same moment, and exactly one of them wins', async () => {
-    const outcomes = await Promise.all(Array.from({ length: 20 }, async () => {
-      const buyer = await shop.opened()
-      const attemptId = await buyer.started()
-      const [closed] = await Promise.all([
-        shop.call<object, { paidAt: unknown }>('ClosePayment', { orderId: buyer.orderId }),
-        shop.confirm({ attemptId, result: 'Approved', amount }),
-      ])
-      return { saysPaid: closed.paidAt !== null, payment: await buyer.payment() }
-    }))
+    const outcomes = await Promise.all(
+      Array.from({ length: 20 }, async () => {
+        const buyer = await shop.opened()
+        const attemptId = await buyer.started()
+        const [closed] = await Promise.all([
+          shop.call<object, { paidAt: unknown }>('ClosePayment', { orderId: buyer.orderId }),
+          shop.confirm({ attemptId, result: 'Approved', amount }),
+        ])
+        return { saysPaid: closed.paidAt !== null, payment: await buyer.payment() }
+      }),
+    )
 
     for (const { saysPaid, payment } of outcomes) {
       expect(payment.paidAt !== null).toBe(saysPaid)
@@ -241,7 +295,10 @@ describe('when something is away', () => {
     shop.brokerIsAway = false
     await shop.run()
 
-    await until(() => shop.about(buyer.orderId, 'payment-succeeded'), (e) => e.length === 1)
+    await until(
+      () => shop.about(buyer.orderId, 'payment-succeeded'),
+      (e) => e.length === 1,
+    )
   })
 
   it('starts nothing without a provider, and pays the Refunds that are open when there is one', async () => {
@@ -254,7 +311,9 @@ describe('when something is away', () => {
     expect((await shop.request(`/api/simulated-provider/payments/${attemptId}`)).status).toBe(404)
     await shop.confirm({ attemptId, result: 'Approved', amount: 5 })
     const { rows } = await until(
-      () => shop.db.query<{ tries: number }>('SELECT tries FROM refunds WHERE order_id = $1', [buyer.orderId]), (r) => r.rows[0]!.tries > 0)
+      () => shop.db.query<{ tries: number }>('SELECT tries FROM refunds WHERE order_id = $1', [buyer.orderId]),
+      (r) => r.rows[0]!.tries > 0,
+    )
     expect(rows).toHaveLength(1)
     expect(await buyer.payment()).toMatchObject({ attempts: [{ status: 'Failed' }], refunds: [{ completedAt: null }] })
 
@@ -266,21 +325,26 @@ describe('when something is away', () => {
 
 it('accounts for every amount that it received', async () => {
   const received = { kept: 0, returned: 0, total: 0 }
-  await Promise.all(Array.from({ length: 40 }, async () => {
-    const buyer = await shop.opened()
-    const attempts: string[] = []
-    for (let i = randomInt(1, 4); i > 0; i--) attempts.push(await buyer.started())
-    if (randomInt(3) === 0) await shop.call('ClosePayment', { orderId: buyer.orderId })
-    const approved = await decideAll(attempts)
-    const payment = await until(() => buyer.payment(), (p) => p.refunds.length === approved - (p.paidAt ? 1 : 0) && p.refunds.every((r) => r.completedAt))
-    received.total += approved * amount
-    received.kept += payment.paidAt ? amount : 0
-    for (const refund of payment.refunds) {
-      // Not in one line: `+=` would read the sum before it waits, and lose what others add meanwhile.
-      const returned = await returnedByProvider(refund.id)
-      received.returned += returned
-    }
-  }))
+  await Promise.all(
+    Array.from({ length: 40 }, async () => {
+      const buyer = await shop.opened()
+      const attempts: string[] = []
+      for (let i = randomInt(1, 4); i > 0; i--) attempts.push(await buyer.started())
+      if (randomInt(3) === 0) await shop.call('ClosePayment', { orderId: buyer.orderId })
+      const approved = await decideAll(attempts)
+      const payment = await until(
+        () => buyer.payment(),
+        (p) => p.refunds.length === approved - (p.paidAt ? 1 : 0) && p.refunds.every((r) => r.completedAt),
+      )
+      received.total += approved * amount
+      received.kept += payment.paidAt ? amount : 0
+      for (const refund of payment.refunds) {
+        // Not in one line: `+=` would read the sum before it waits, and lose what others add meanwhile.
+        const returned = await returnedByProvider(refund.id)
+        received.returned += returned
+      }
+    }),
+  )
 
   expect(received.kept).toBeGreaterThan(0)
   expect(received.returned).toBeGreaterThan(0)

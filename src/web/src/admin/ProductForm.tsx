@@ -58,7 +58,11 @@ function ProductEditor({ product }: Readonly<{ product: AdminProduct | undefined
   const save = useMutation({
     mutationFn: (body: object) =>
       product
-        ? sendJson<AdminProduct>(`/api/catalog/admin/products/${product.id}`, { token, method: 'PUT', body: { ...body, version: product.version } })
+        ? sendJson<AdminProduct>(`/api/catalog/admin/products/${product.id}`, {
+            token,
+            method: 'PUT',
+            body: { ...body, version: product.version },
+          })
         : sendJson<AdminProduct>('/api/catalog/admin/products', { token, body }),
     onSuccess: (saved) => {
       if (!product) return navigate(`/admin/products/${saved.id}`)
@@ -103,7 +107,12 @@ function ProductEditor({ product }: Readonly<{ product: AdminProduct | undefined
                   <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} maxLength={5000} />
                 </Field>
                 <Field label="Category" field="categoryId" errors={errors}>
-                  <NativeSelect className="w-full" value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })} required>
+                  <NativeSelect
+                    className="w-full"
+                    value={form.categoryId}
+                    onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
+                    required
+                  >
                     <NativeSelectOption value="">Choose a Category…</NativeSelectOption>
                     {leaves.map((c) => (
                       <NativeSelectOption key={c.id} value={c.id}>

@@ -1,0 +1,4 @@
+# How Prettier formats the TypeScript of the web app, Payment and the browser tests. The line length is max_line_length in the
+# .editorconfig of each of those folders.
+semi: false
+singleQuote: true

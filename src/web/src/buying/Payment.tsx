@@ -22,7 +22,9 @@ export function Pay({ order }: Readonly<{ order: Order }>) {
     onSuccess: ({ redirectUrl }) => leaveTo(redirectUrl),
     // It may be paid or closed by now.
     onError: () =>
-      Promise.all([orderQuery(order.id, token), paymentQuery(order.id, token)].map(({ queryKey }) => queryClient.invalidateQueries({ queryKey }))),
+      Promise.all(
+        [orderQuery(order.id, token), paymentQuery(order.id, token)].map(({ queryKey }) => queryClient.invalidateQueries({ queryKey })),
+      ),
   })
   const last = payment?.attempts.at(-1)?.status
   const waiting = last === 'InProgress'
@@ -32,11 +34,18 @@ export function Pay({ order }: Readonly<{ order: Order }>) {
   return (
     <div className="flex flex-col gap-3">
       {start.error && <ErrorAlert>{errorMessage(start.error)}</ErrorAlert>}
-      {last === 'Failed' && !start.error && <ErrorAlert>The last payment didn't go through. You can try again while there is time left.</ErrorAlert>}
+      {last === 'Failed' && !start.error && (
+        <ErrorAlert>The last payment didn't go through. You can try again while there is time left.</ErrorAlert>
+      )}
       {waiting && <InProgress>Waiting for the payment provider to confirm. This page updates by itself.</InProgress>}
       {payment === null && <InProgress>Getting the payment ready.</InProgress>}
       {/* Stays disabled after a success: the browser is on its way to the provider. */}
-      <Button size="lg" variant={waiting ? 'outline' : 'default'} disabled={payment === null || start.isPending || start.isSuccess} onClick={() => start.mutate()}>
+      <Button
+        size="lg"
+        variant={waiting ? 'outline' : 'default'}
+        disabled={payment === null || start.isPending || start.isSuccess}
+        onClick={() => start.mutate()}
+      >
         <CreditCardIcon /> {waiting ? 'Start the payment again' : `Pay ${formatPrice(order.total)}`}
       </Button>
     </div>

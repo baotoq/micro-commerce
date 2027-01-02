@@ -150,7 +150,7 @@ SonarCloud analyses every pull request. Its rules also run locally, so that a fi
 
 ```bash
 dotnet build MicroCommerce.slnx                        # C#: SonarAnalyzer.CSharp, as errors
-pnpm --dir src/web lint                  # web app: TypeScript, and ESLint with SonarJS
+pnpm --dir src/web lint                  # web app: TypeScript, ESLint with SonarJS, and Prettier
 pnpm --dir src/payment lint              # Payment: the same
 pnpm --dir src/aspire/e2e lint           # browser tests in TypeScript: the same
 (cd src/catalog && uv run ruff check && uv run mypy)  # Python: ruff, and types in strict mode
@@ -168,7 +168,7 @@ Two Git hooks, in `.githooks`, look only at what changed:
 
 | When | What happens |
 |------|--------------|
-| `git commit` | The staged C#, Go, Rust and Python files are formatted. TypeScript has no formatter. |
+| `git commit` | The staged C#, Go, Rust, Python and TypeScript files are formatted. |
 | `git push` | The commands above run for the parts that changed, plus `dotnet format --verify-no-changes` for C#. A finding stops the push. |
 
 A tool that isn't installed is skipped with a message. `--no-verify` skips a hook once; CI still checks everything.
@@ -224,7 +224,12 @@ The [CI workflow](../.github/workflows/ci.yml) runs all of these on GitHub for e
 | `Media service` | `cargo fmt`, `clippy` and the Rust tests |
 | `Payment service` | Payment's `generate`, `lint` and tests |
 | `Catalog service` | Catalog's `generate.sh`, `ruff`, `mypy` and tests |
+| `Container images` | Builds the images of Inventory, Notifications and the web app, and [Trivy](https://trivy.dev) looks for known vulnerabilities in them |
 | `CI passed` | Nothing: it passes when none of the others failed |
+
+`Container images` fails on a high or critical vulnerability that has a fix, so it can turn red without a change of yours: update the
+library or the base image that it names. If that isn't possible yet, add it to [`.trivyignore.yaml`](../.trivyignore.yaml) with the reason
+and a date.
 
 The run's **Summary** names each failed .NET test with its error, and keeps the report of a failed suite for 14 days; for the
 browser tests that includes the screenshots and traces. A change to documentation only (`*.md`, `specs/`, `docs/`) skips the suites.

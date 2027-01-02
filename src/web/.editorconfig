@@ -3,6 +3,10 @@
 [*.{ts,tsx,js,css,html}]
 indent_size = 2
 
+# Prettier reads it from here.
+[*.{ts,tsx,js}]
+max_line_length = 140
+
 # ESLint writes it without a last newline.
 [eslint-suppressions.json]
 insert_final_newline = unset

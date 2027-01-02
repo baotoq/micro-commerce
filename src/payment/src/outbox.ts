@@ -24,7 +24,8 @@ export type Publish = (topic: string, data: unknown) => Promise<void>
 export const relayEvent = (db: Database, publish: Publish) => (): Promise<boolean> =>
   transact(db, async (tx) => {
     const { rows } = await tx.query<{ id: number; topic: string; payload: unknown; trace: Trace }>(
-      'SELECT id, topic, payload, trace FROM outbox ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED')
+      'SELECT id, topic, payload, trace FROM outbox ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED',
+    )
     const event = rows[0]
     if (!event) return false
     await inTrace(event.trace, () => publish(event.topic, event.payload))
@@ -33,12 +34,14 @@ export const relayEvent = (db: Database, publish: Publish) => (): Promise<boolea
   })
 
 /** Publishes through the Dapr sidecar, which wraps the data in a CloudEvent. */
-export const daprPublisher = (daprUrl: string): Publish => async (topic, data) => {
-  const response = await fetch(`${daprUrl}/v1.0/publish/pubsub/${topic}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-    signal: AbortSignal.timeout(10_000),
-  })
-  if (!response.ok) throw new Error(`The sidecar answered ${response.status} to ${topic}`)
-}
+export const daprPublisher =
+  (daprUrl: string): Publish =>
+  async (topic, data) => {
+    const response = await fetch(`${daprUrl}/v1.0/publish/pubsub/${topic}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+      signal: AbortSignal.timeout(10_000),
+    })
+    if (!response.ok) throw new Error(`The sidecar answered ${response.status} to ${topic}`)
+  }

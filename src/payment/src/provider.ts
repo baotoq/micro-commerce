@@ -28,7 +28,8 @@ export const signatureHeader = 'payment-signature'
 /** HMAC-SHA256 over the exact body, in hex. */
 export const sign = (body: string, key: string) => createHmac('sha256', key).update(body).digest('hex')
 
-export const isSigned = (body: string, signature: unknown, key: string) => typeof signature === 'string' && isSame(signature, sign(body, key))
+export const isSigned = (body: string, signature: unknown, key: string) =>
+  typeof signature === 'string' && isSame(signature, sign(body, key))
 
 /** Compares secrets without telling, by the time it takes, how much of a guess was right. */
 export function isSame(guess: string, secret: string): boolean {

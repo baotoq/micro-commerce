@@ -15,7 +15,10 @@ import { formatPrice } from '../lib/price'
 type SimulatedPayment = { attemptId: string; amount: number; returnPath: string; status: 'Open' | 'Approved' | 'Declined' | 'Closed' }
 
 const simulatedPaymentQuery = (id: string) =>
-  queryOptions({ queryKey: ['simulated-payment', id], queryFn: () => getJson<SimulatedPayment>(`/api/payment/simulated-provider/payments/${id}`) })
+  queryOptions({
+    queryKey: ['simulated-payment', id],
+    queryFn: () => getJson<SimulatedPayment>(`/api/payment/simulated-provider/payments/${id}`),
+  })
 
 /**
  * The page of the simulated payment provider, which exists in development and tests only (009 FR-013). It stands
@@ -28,7 +31,8 @@ export function SimulatedProvider() {
   const [delaySeconds, setDelaySeconds] = useState(0)
   const [times, setTimes] = useState(1)
   const decide = useMutation({
-    mutationFn: (approve: boolean) => sendJson(`/api/payment/simulated-provider/payments/${id}/decision`, { body: { approve, delaySeconds, times } }),
+    mutationFn: (approve: boolean) =>
+      sendJson(`/api/payment/simulated-provider/payments/${id}/decision`, { body: { approve, delaySeconds, times } }),
     onSuccess: () => navigate(payment!.returnPath),
   })
 
@@ -56,7 +60,13 @@ export function SimulatedProvider() {
               <FieldLegend variant="label">How the result reaches the shop</FieldLegend>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Delay in seconds" field="delaySeconds" errors={errors}>
-                  <Input type="number" min={0} max={3600} value={delaySeconds} onChange={(e) => setDelaySeconds(e.target.valueAsNumber || 0)} />
+                  <Input
+                    type="number"
+                    min={0}
+                    max={3600}
+                    value={delaySeconds}
+                    onChange={(e) => setDelaySeconds(e.target.valueAsNumber || 0)}
+                  />
                 </Field>
                 <Field label="Times sent" field="times" errors={errors}>
                   <Input type="number" min={1} max={10} value={times} onChange={(e) => setTimes(e.target.valueAsNumber || 1)} />
@@ -74,7 +84,9 @@ export function SimulatedProvider() {
           </>
         ) : (
           <p role="status">
-            {payment.status === 'Closed' ? 'This payment was closed, because nobody decided in time.' : `This payment was already ${payment.status.toLowerCase()}.`}
+            {payment.status === 'Closed'
+              ? 'This payment was closed, because nobody decided in time.'
+              : `This payment was already ${payment.status.toLowerCase()}.`}
           </p>
         )}
         <Link to={payment.returnPath} className="self-center text-sm text-muted-foreground underline underline-offset-4">
