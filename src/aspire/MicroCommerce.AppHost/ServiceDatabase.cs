@@ -11,8 +11,8 @@ internal sealed record ServiceDatabase(
 internal static class ServiceDatabases
 {
     /// <summary>
-    /// Adds "{service}-db", owned by the login "{service}". The cluster's PostgreSQL has only its first login so far, so
-    /// there every service signs in with that one.
+    /// Adds "{service}-db", owned by the login "{service}". In the cluster, PostgreSQL makes both itself the first time that it
+    /// starts, with deploy/k8s/infra/postgres/databases.sh, which finds the passwords in its environment.
     /// </summary>
     /// <param name="postgres">The server.</param>
     /// <param name="service">Who it is for.</param>
@@ -20,10 +20,11 @@ internal static class ServiceDatabases
     public static ServiceDatabase AddServiceDatabase(this IResourceBuilder<PostgresServerResource> postgres, string service, string? extension = null)
     {
         var database = postgres.AddDatabase($"{service}-db");
+        var secret = postgres.ApplicationBuilder.AddGeneratedSecret($"{service}-db-password");
         if (postgres.ApplicationBuilder.ExecutionContext.IsPublishMode)
-            return new(database, database.Resource.UriExpression, database.Resource.ConnectionStringExpression);
+            postgres.WithEnvironment($"{service.ToUpperInvariant()}_DB_PASSWORD", secret);
 
-        var password = postgres.ApplicationBuilder.AddGeneratedSecret($"{service}-db-password").Resource;
+        var password = secret.Resource;
         var server = postgres.Resource.PrimaryEndpoint;
         var (host, port) = (server.Property(EndpointProperty.Host), server.Property(EndpointProperty.Port));
         return new(

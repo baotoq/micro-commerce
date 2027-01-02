@@ -1,0 +1,8 @@
+# The gateway's configuration for the cluster: deploy/k8s uses these files as they are, because Kustomize only reads files
+# next to or below a kustomization.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+configMapGenerator:
+  - name: gateway-files
+    files: [envoy.yaml, start.sh, stop.sh]

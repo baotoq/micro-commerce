@@ -13,12 +13,27 @@ spec:
     - namePattern: marketplace-dev
       images:
         # The Deliver workflow tags each image 1.0.<run number>. kustomize.name is the image's name in base/.
+        - alias: cart
+          imageName: ghcr.io/baotoq/micro-commerce/cart:1.x
+          manifestTargets: { kustomize: { name: cart } }
+        - alias: catalog
+          imageName: ghcr.io/baotoq/micro-commerce/catalog:1.x
+          manifestTargets: { kustomize: { name: catalog } }
+        - alias: checkout
+          imageName: ghcr.io/baotoq/micro-commerce/checkout:1.x
+          manifestTargets: { kustomize: { name: checkout } }
         - alias: inventory
           imageName: ghcr.io/baotoq/micro-commerce/inventory:1.x
           manifestTargets: { kustomize: { name: inventory } }
+        - alias: media
+          imageName: ghcr.io/baotoq/micro-commerce/media:1.x
+          manifestTargets: { kustomize: { name: media } }
         - alias: notifications
           imageName: ghcr.io/baotoq/micro-commerce/notifications:1.x
           manifestTargets: { kustomize: { name: notifications } }
+        - alias: payment
+          imageName: ghcr.io/baotoq/micro-commerce/payment:1.x
+          manifestTargets: { kustomize: { name: payment } }
         - alias: web
           imageName: ghcr.io/baotoq/micro-commerce/web:1.x
           manifestTargets: { kustomize: { name: web } }

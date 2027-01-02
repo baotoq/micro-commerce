@@ -1,0 +1,6 @@
+*
+!chassis
+!checkout
+**/*_test.go
+**/.golangci.yml
+**/.editorconfig

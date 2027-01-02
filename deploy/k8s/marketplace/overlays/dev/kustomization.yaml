@@ -11,6 +11,21 @@ images:
   - name: inventory
     newName: ghcr.io/baotoq/micro-commerce/inventory
     newTag: 1.0.0 # Not a real one: Image Updater replaces it once the first image is delivered.
+  - name: cart
+    newName: ghcr.io/baotoq/micro-commerce/cart
+    newTag: 1.0.0 # As above.
+  - name: catalog
+    newName: ghcr.io/baotoq/micro-commerce/catalog
+    newTag: 1.0.0 # As above.
+  - name: checkout
+    newName: ghcr.io/baotoq/micro-commerce/checkout
+    newTag: 1.0.0 # As above.
+  - name: media
+    newName: ghcr.io/baotoq/micro-commerce/media
+    newTag: 1.0.0 # As above.
+  - name: payment
+    newName: ghcr.io/baotoq/micro-commerce/payment
+    newTag: 1.0.0 # As above.
   - name: notifications
     newName: ghcr.io/baotoq/micro-commerce/notifications
     newTag: 1.0.11
@@ -24,4 +39,4 @@ configMapGenerator:
     envs: [notifications.env]
 
 patches:
-  - path: web-node-port.yaml
+  - path: gateway-node-port.yaml

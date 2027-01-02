@@ -2,8 +2,8 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: web
+  name: gateway
 spec:
   type: NodePort
   ports:
-    - { name: http, port: 5173, nodePort: 30173 }
+    - { name: http, port: 8080, nodePort: 30173 }

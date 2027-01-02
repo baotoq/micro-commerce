@@ -11,7 +11,6 @@ internal static class Gateway
     /// <param name="pinned">Aspire's testing builder gives other ports to all endpoints but those that aren't proxied.</param>
     public static IResourceBuilder<ContainerResource> AddGateway(this IDistributedApplicationBuilder builder, int? port, bool pinned) => builder
         .AddContainer("gateway", "envoyproxy/envoy", "v1.40.2")
-        .WithContainerFiles("/etc/envoy", "../../gateway")
         .WithEntrypoint("/bin/sh")
         .WithArgs("/etc/envoy/start.sh")
         .WithHttpEndpoint(port, targetPort: 8080, name: "http", isProxied: !pinned)
@@ -30,8 +29,9 @@ internal static class Gateway
     /// </summary>
     public static IResourceBuilder<ContainerResource> ChecksTokensOf(
         this IResourceBuilder<ContainerResource> gateway, IResourceBuilder<KeycloakResource> keycloak, string realm) => gateway
-        .WithEnvironment("OIDC_ISSUER", ReferenceExpression.Create(
-            $"{keycloak.Resource.GetEndpoint("http", KnownNetworkIdentifiers.LocalhostNetwork)}/realms/{realm}"))
+        .WithEnvironment("OIDC_ISSUER", gateway.ApplicationBuilder.ExecutionContext.IsPublishMode
+            ? ReferenceExpression.Create($"{KubernetesDeployment.KeycloakPublicUrl}/realms/{realm}")
+            : ReferenceExpression.Create($"{keycloak.Resource.GetEndpoint("http", KnownNetworkIdentifiers.LocalhostNetwork)}/realms/{realm}"))
         .WithEnvironment("KEYCLOAK_HOST", keycloak.GetEndpoint("http").Property(EndpointProperty.Host));
 
     /// <summary>Tells the configuration where a service is, as ${NAME_HOST} and ${NAME_PORT}.</summary>

@@ -1,7 +1,14 @@
 # The API gateway: the one address that browsers call, which passes each request on to the service that answers it.
 # Read it from top to bottom, as a request travels: listener -> filters -> route -> cluster.
 #
-# Envoy doesn't read environment variables: start.sh fills in each ${...} with what the AppHost says (Gateway.cs).
+# Envoy doesn't read environment variables: start.sh fills in each ${...} with what the AppHost says (Gateway.cs),
+# or in the cluster deploy/k8s/marketplace/base/gateway/config.env.
+
+# For stop.sh. Only this container can reach it.
+admin:
+  address:
+    socket_address: { address: 127.0.0.1, port_value: 9901 }
+
 static_resources:
   # Where Envoy listens.
   listeners:
@@ -56,6 +63,12 @@ static_resources:
                   virtual_hosts:
                     - name: shop
                       domains: ["*"]
+                      # A copy of a service that stops can close a connection just as a request arrives on it. What only reads is then
+                      # sent again. The rest isn't: it may have been done already.
+                      retry_policy:
+                        retry_on: connect-failure,reset
+                        num_retries: 2
+                        retriable_request_headers: [{ name: ":method", string_match: { exact: GET } }]
                       routes:
                         # Envoy answers this one itself, so it tells how the gateway is, not the services.
                         - match: { path: /health }
@@ -206,53 +219,55 @@ static_resources:
       type: STRICT_DNS
       # A service closes a connection that nobody uses: Catalog after 5 seconds, the web app's Vite after 5 to 6. A request that
       # Envoy sends just then is lost, and the browser gets a 503. So Envoy closes it first.
-      typed_extension_protocol_options: &close_idle_first
+      typed_extension_protocol_options: &reconnect
         envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
           "@type": type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
-          common_http_protocol_options: { idle_timeout: 4s }
+          # In the cluster a connection leads to one copy of the service for as long as it lasts. Under load it would last forever, and
+          # a copy that the autoscaler adds would have nothing to do. Envoy lets the requests on it finish first.
+          common_http_protocol_options: { idle_timeout: 4s, max_connection_duration: 10s }
           explicit_http_config: { http_protocol_options: {} } # HTTP/1.1, as without these options
       load_assignment:
         cluster_name: catalog
         endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${CATALOG_HOST}", port_value: ${CATALOG_PORT} } } } }] }]
     - name: media
       type: STRICT_DNS
-      typed_extension_protocol_options: *close_idle_first
+      typed_extension_protocol_options: *reconnect
       load_assignment:
         cluster_name: media
         endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${MEDIA_HOST}", port_value: ${MEDIA_PORT} } } } }] }]
     - name: cart
       type: STRICT_DNS
-      typed_extension_protocol_options: *close_idle_first
+      typed_extension_protocol_options: *reconnect
       load_assignment:
         cluster_name: cart
         endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${CART_HOST}", port_value: ${CART_PORT} } } } }] }]
     - name: inventory
       type: STRICT_DNS
-      typed_extension_protocol_options: *close_idle_first
+      typed_extension_protocol_options: *reconnect
       load_assignment:
         cluster_name: inventory
         endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${INVENTORY_HOST}", port_value: ${INVENTORY_PORT} } } } }] }]
     - name: checkout
       type: STRICT_DNS
-      typed_extension_protocol_options: *close_idle_first
+      typed_extension_protocol_options: *reconnect
       load_assignment:
         cluster_name: checkout
         endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${CHECKOUT_HOST}", port_value: ${CHECKOUT_PORT} } } } }] }]
     - name: payment
       type: STRICT_DNS
-      typed_extension_protocol_options: *close_idle_first
+      typed_extension_protocol_options: *reconnect
       load_assignment:
         cluster_name: payment
         endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${PAYMENT_HOST}", port_value: ${PAYMENT_PORT} } } } }] }]
     - name: notifications
       type: STRICT_DNS
-      typed_extension_protocol_options: *close_idle_first
+      typed_extension_protocol_options: *reconnect
       load_assignment:
         cluster_name: notifications
         endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${NOTIFICATIONS_HOST}", port_value: ${NOTIFICATIONS_PORT} } } } }] }]
     - name: web
       type: STRICT_DNS
-      typed_extension_protocol_options: *close_idle_first
+      typed_extension_protocol_options: *reconnect
       load_assignment:
         cluster_name: web
         endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: "${WEB_HOST}", port_value: ${WEB_PORT} } } } }] }]

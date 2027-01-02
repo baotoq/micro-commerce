@@ -12,12 +12,12 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
       containers:
         - name: postgres
-          image: docker.io/library/postgres:18.6
+          # The official image with pgvector, for Catalog's search by meaning.
+          image: docker.io/pgvector/pgvector:1.0.0-pg18
           env:
             - { name: POSTGRES_USER, value: postgres }
             - { name: POSTGRES_INITDB_ARGS, value: --auth-host=scram-sha-256 --auth-local=scram-sha-256 }
             - { name: POSTGRES_HOST_AUTH_METHOD, value: scram-sha-256 }
-            - { name: POSTGRES_DB, value: notifications-db }
           envFrom:
             - secretRef: { name: postgres-secrets }
           ports:
@@ -28,7 +28,11 @@ spec:
             timeoutSeconds: 3
           volumeMounts:
             - { name: data, mountPath: /var/lib/postgresql }
+            - { name: databases, mountPath: /docker-entrypoint-initdb.d, readOnly: true }
       volumes:
         - name: data
           persistentVolumeClaim:
             claimName: postgres-data
+        - name: databases
+          configMap:
+            name: postgres-databases

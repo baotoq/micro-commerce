@@ -5,3 +5,4 @@ metadata:
 spec:
   ports:
     - { name: http, port: 8080 }
+    - { name: grpc, port: 8081 }

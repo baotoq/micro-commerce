@@ -104,7 +104,7 @@ without the container.
 |---|---|
 | [Run the shop](docs/running.md) | Every way to start it: dev container, your own tools, a phone |
 | [Development](docs/development.md) | Where things are, tests, static analysis, generated code |
-| [Kubernetes](docs/kubernetes.md) | A local cluster with Argo CD; so far for part of the shop |
+| [Kubernetes](docs/kubernetes.md) | The whole shop on a local cluster, with Argo CD |
 | [Specs](specs/README.md) | What each service does and why |
 | [Vocabulary](CONTEXT.md) | What the words mean, such as Order and Reservation |
 

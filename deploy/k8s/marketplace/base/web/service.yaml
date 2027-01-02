@@ -4,4 +4,4 @@ metadata:
   name: web
 spec:
   ports:
-    - { name: http, port: 5173, targetPort: http }
+    - { name: http, port: 5000 }

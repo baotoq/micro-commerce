@@ -3,6 +3,7 @@ using Aspire.Hosting.Go;
 using Aspire.Hosting.JavaScript;
 using Aspire.Hosting.Kubernetes;
 using Aspire.Hosting.Kubernetes.Resources;
+using Aspire.Hosting.Python;
 using YamlDotNet.Serialization;
 
 namespace MicroCommerce.AppHost;
@@ -13,11 +14,23 @@ namespace MicroCommerce.AppHost;
 /// </summary>
 internal static class KubernetesDeployment
 {
+    /// <summary>The shop's own parts, which all run in several copies.</summary>
+    public sealed record Services(
+        IResourceBuilder<ContainerResource> Gateway,
+        IResourceBuilder<ViteAppResource> Web,
+        IResourceBuilder<DotnetProjectResource> Cart,
+        IResourceBuilder<PythonAppResource> Catalog,
+        IResourceBuilder<GoAppResource> Checkout,
+        IResourceBuilder<DotnetProjectResource> Inventory,
+        IResourceBuilder<ExecutableResource> Media,
+        IResourceBuilder<GoAppResource> Notifications,
+        IResourceBuilder<JavaScriptAppResource> Payment);
+
     // deploy/terraform/kind.tf maps these node ports to localhost:5173 and localhost:8080, the addresses the
     // Keycloak realm and the web app's .env.production expect.
     private const int WebNodePort = 30173;
     private const int KeycloakNodePort = 30080;
-    private const string KeycloakPublicUrl = "http://localhost:8080";
+    public const string KeycloakPublicUrl = "http://localhost:8080";
     private const string WebPublicUrl = "http://localhost:5173";
 
     private const string DaprImage = "daprio/daprd:1.19.3";
@@ -71,14 +84,11 @@ internal static class KubernetesDeployment
 
     public static void AddMarketplaceKubernetes(
         this IDistributedApplicationBuilder builder,
-        IResourceBuilder<DotnetProjectResource> inventory,
-        IResourceBuilder<GoAppResource> notifications,
-        IResourceBuilder<ViteAppResource> web,
+        Services services,
         IResourceBuilder<PostgresServerResource> postgres,
         IResourceBuilder<RedisResource> redis,
         IResourceBuilder<ContainerResource> temporal,
-        IResourceBuilder<KeycloakResource> keycloak,
-        string notificationsDatabase)
+        IResourceBuilder<KeycloakResource> keycloak)
     {
         var k8s = builder.AddKubernetesEnvironment("k8s")
             .WithHelm(helm => helm.WithNamespace("marketplace").WithReleaseName("marketplace").WithChartName("marketplace"));
@@ -89,15 +99,23 @@ internal static class KubernetesDeployment
         // deploys deploy/k8s with images from GHCR (036).
 #pragma warning disable ASPIRECOMPUTE003 // Container registries are experimental
         var registry = builder.AddContainerRegistry("registry", "localhost:5001");
-        inventory.WithContainerRegistry(registry);
-        notifications.WithContainerRegistry(registry);
-        web.WithContainerRegistry(registry);
+        services.Web.WithContainerRegistry(registry);
+        services.Cart.WithContainerRegistry(registry);
+        services.Catalog.WithContainerRegistry(registry);
+        services.Checkout.WithContainerRegistry(registry);
+        services.Inventory.WithContainerRegistry(registry);
+        services.Media.WithContainerRegistry(registry);
+        services.Notifications.WithContainerRegistry(registry);
+        services.Payment.WithContainerRegistry(registry);
 #pragma warning restore ASPIRECOMPUTE003
 
+        var deploy = Path.Combine(builder.AppHostDirectory, "../../../deploy/k8s");
         postgres.WithPersistentVolume(k8s.AddPersistentVolume("postgres-data").WithCapacity("2Gi"))
-            // The C# services make their own database when they migrate it.
-            .WithEnvironment("POSTGRES_DB", notificationsDatabase)
-            .PublishAsKubernetesService(k => Container(k).ReadinessProbe = Probe(p => p.Exec = new() { Command = { "pg_isready", "-U", "postgres" } }));
+            .PublishAsKubernetesService(k =>
+            {
+                Container(k).ReadinessProbe = Probe(p => p.Exec = new() { Command = { "pg_isready", "-U", "postgres" } });
+                AddConfigMap(k, "postgres-databases", "databases", "/docker-entrypoint-initdb.d", Files(Path.Combine(deploy, "infra/postgres"), "databases.sh"));
+            });
         redis.WithPersistentVolume(k8s.AddPersistentVolume("redis-data").WithCapacity("1Gi"))
             .PublishAsKubernetesService(k => Container(k).ReadinessProbe = TcpProbe(6379));
         temporal.WithPersistentVolume(k8s.AddPersistentVolume("temporal-data").WithCapacity("1Gi"))
@@ -105,27 +123,72 @@ internal static class KubernetesDeployment
         var storage = builder.CreateResourceBuilder(builder.Resources.OfType<ContainerResource>().Single(r => r.Name == "storage"));
         storage.WithPersistentVolume(k8s.AddPersistentVolume("storage-data").WithCapacity("2Gi"), "/data");
 
-        ConfigureKeycloak(keycloak.WithPersistentVolume(k8s.AddPersistentVolume("keycloak-data").WithCapacity("1Gi")), builder.AppHostDirectory);
-        ConfigureInventory(inventory);
-        ConfigureNotifications(notifications);
-        ConfigureWeb(web, inventory, notifications, telemetry!);
+        ConfigureKeycloak(keycloak.WithPersistentVolume(k8s.AddPersistentVolume("keycloak-data").WithCapacity("1Gi")), deploy);
+        var dapr = File.ReadAllText(Path.Combine(deploy, "marketplace/base/dapr.yaml"));
+        ConfigureGateway(services.Gateway, telemetry!, Path.Combine(builder.AppHostDirectory, "../../gateway"));
+        ConfigureWeb(services.Web);
+        ConfigureInventory(services.Inventory);
+        ConfigureCSharpService(services.Cart, _ => { });
+        ConfigureService(services.Catalog, memoryLimit: "512Mi", hasAlive: false);
+        ConfigureService(services.Media, memoryLimit: "1Gi", hasAlive: false); // Unpacked, the largest photo takes 100 MB and more.
+        ConfigureService(services.Payment, memoryLimit: "512Mi", hasAlive: false, dapr);
+        ConfigureService(services.Checkout, dapr: dapr);
+        // Where the links in the emails go.
+        ConfigureService(services.Notifications.WithEnvironment("WEB_URL", WebPublicUrl), dapr: dapr);
     }
 
-    private static void ConfigureKeycloak(IResourceBuilder<KeycloakResource> keycloak, string appHostDirectory) => keycloak
+    /// <summary>A service that is published from a Dockerfile.</summary>
+    /// <param name="service">The service.</param>
+    /// <param name="memoryLimit">How much it may use before it is restarted.</param>
+    /// <param name="hasAlive">Whether it says that it runs, also while its database is away. Otherwise an open port has to do.</param>
+    /// <param name="dapr">Dapr's configuration, if the service sends or receives events.</param>
+    private static void ConfigureService<T>(
+        IResourceBuilder<T> service, string memoryLimit = "256Mi", bool hasAlive = true, string? dapr = null)
+        where T : IComputeResource => service
+        .PublishAsKubernetesService(k =>
+        {
+            var container = Container(k);
+            AddServiceProbes(container, hasAlive);
+            container.Resources = Resources(cpu: "50m", memory: "64Mi", memoryLimit);
+
+            if (dapr is not null) AddDaprSidecar(k, service.Resource.Name, dapr);
+            RunSeveralCopies(k);
+        });
+
+    private static void ConfigureKeycloak(IResourceBuilder<KeycloakResource> keycloak, string deploy) => keycloak
         // Tokens always carry the browser's address as issuer; a service fetches the keys over the cluster address.
         .WithEnvironment("KC_HOSTNAME", KeycloakPublicUrl)
         .WithEnvironment("KC_HOSTNAME_BACKCHANNEL_DYNAMIC", "true")
         .WithEnvironment("KC_HTTP_ENABLED", "true")
         .PublishAsKubernetesService(k =>
         {
-            AddConfigMap(k, "keycloak-realms", "realms", "/opt/keycloak/data/import", Directory
-                .GetFiles(Path.Combine(appHostDirectory, "../../../deploy/k8s/infra/keycloak/realms"), "*.json")
-                .ToDictionary(f => Path.GetFileName(f), File.ReadAllText));
+            AddConfigMap(k, "keycloak-realms", "realms", "/opt/keycloak/data/import", Files(Path.Combine(deploy, "infra/keycloak/realms"), "micro-commerce-realm.json"));
             Container(k).ReadinessProbe = HttpProbe("/health/ready", 9000);
             ExposeOnNode(k, KeycloakNodePort);
         });
 
-    private static void ConfigureInventory(IResourceBuilder<DotnetProjectResource> inventory) => inventory
+    private static void ConfigureInventory(IResourceBuilder<DotnetProjectResource> inventory) => ConfigureCSharpService(inventory, k =>
+    {
+        // Load, not the chart, decides the number of copies: a redeploy must not reset it.
+        ((Deployment)k.Workload!).Spec.Replicas = null;
+        k.AdditionalResources.Add(new Manifest("autoscaling/v2", "HorizontalPodAutoscaler", Container(k).Name)
+        {
+            Spec =
+            {
+                ["scaleTargetRef"] = new { apiVersion = "apps/v1", kind = "Deployment", name = k.Workload!.Metadata.Name },
+                ["minReplicas"] = 2,
+                ["maxReplicas"] = 6,
+                ["metrics"] = new[]
+                {
+                    new { type = "Resource", resource = new { name = "cpu", target = new { type = "Utilization", averageUtilization = 70 } } },
+                },
+                // The default of 5 minutes makes scaling down hard to watch.
+                ["behavior"] = new { scaleDown = new { stabilizationWindowSeconds = 60 } },
+            },
+        });
+    });
+
+    private static void ConfigureCSharpService(IResourceBuilder<DotnetProjectResource> service, Action<KubernetesResource> configure) => service
         // The cluster runs it in Production, so what Development turns on by itself is named here.
         .WithEnvironment("Database__MigrateOnStartup", "true")
         .WithEnvironment("HealthEndpoints__Enabled", "true")
@@ -135,58 +198,27 @@ internal static class KubernetesDeployment
             var container = Container(k);
             AddServiceProbes(container);
             container.Resources = Resources(cpu: "250m", memory: "256Mi", memoryLimit: "768Mi");
-
             RunSeveralCopies(k);
-            // Load, not the chart, decides the number of copies: a redeploy must not reset it.
-            ((Deployment)k.Workload!).Spec.Replicas = null;
-            k.AdditionalResources.Add(new Manifest("autoscaling/v2", "HorizontalPodAutoscaler", container.Name)
-            {
-                Spec =
-                {
-                    ["scaleTargetRef"] = new { apiVersion = "apps/v1", kind = "Deployment", name = k.Workload!.Metadata.Name },
-                    ["minReplicas"] = 2,
-                    ["maxReplicas"] = 6,
-                    ["metrics"] = new[]
-                    {
-                        new { type = "Resource", resource = new { name = "cpu", target = new { type = "Utilization", averageUtilization = 70 } } },
-                    },
-                    // The default of 5 minutes makes scaling down hard to watch.
-                    ["behavior"] = new { scaleDown = new { stabilizationWindowSeconds = 60 } },
-                },
-            });
+            configure(k);
         });
 
-    private static void ConfigureNotifications(IResourceBuilder<GoAppResource> notifications) => notifications
-        // Where the links in the emails go.
-        .WithEnvironment("WEB_URL", WebPublicUrl)
+    private static void ConfigureGateway(IResourceBuilder<ContainerResource> gateway, EndpointReference telemetry, string configuration) => gateway
+        // The browser's telemetry (035) and its own. The dashboard takes it over plain HTTP inside the cluster.
+        .WithEnvironment("OTEL_EXPORTER_OTLP_ENDPOINT", telemetry)
         .PublishAsKubernetesService(k =>
         {
             var container = Container(k);
-            AddServiceProbes(container);
+            container.LivenessProbe = HttpProbe("/health", 8080, period: 10, failures: 3);
+            container.ReadinessProbe = HttpProbe("/health", 8080, period: 5, failures: 2);
             container.Resources = Resources(cpu: "50m", memory: "64Mi");
-
-            AddDaprSidecar(k, "notifications");
+            AddConfigMap(k, "gateway-files", "configuration", "/etc/envoy", Files(configuration, "envoy.yaml", "start.sh", "stop.sh"));
             RunSeveralCopies(k);
+            container.Lifecycle = new() { PreStop = new() { Exec = new() { Command = { "/bin/bash", "/etc/envoy/stop.sh" } }, Sleep = null!, HttpGet = null!, TcpSocket = null! } };
+            ExposeOnNode(k, WebNodePort);
         });
 
-    private static void ConfigureWeb(
-        IResourceBuilder<ViteAppResource> web, IResourceBuilder<DotnetProjectResource> inventory,
-        IResourceBuilder<GoAppResource> notifications, EndpointReference telemetry) => web
+    private static void ConfigureWeb(IResourceBuilder<ViteAppResource> web) => web
         .PublishAsStaticWebsite()
-        // One address for the browser, whichever service answers (an API gateway).
-        .WithEnvironment("REVERSEPROXY__ROUTES__inventory__CLUSTERID", "inventory")
-        .WithEnvironment("REVERSEPROXY__ROUTES__inventory__MATCH__PATH", "/api/inventory/{**path}")
-        .WithEnvironment("REVERSEPROXY__ROUTES__inventory__TRANSFORMS__0__PathPattern", "/api/{**path}")
-        .WithEnvironment("REVERSEPROXY__CLUSTERS__inventory__DESTINATIONS__destination1__ADDRESS", inventory.GetEndpoint("http"))
-        .WithEnvironment("REVERSEPROXY__ROUTES__notifications__CLUSTERID", "notifications")
-        .WithEnvironment("REVERSEPROXY__ROUTES__notifications__MATCH__PATH", "/api/notifications/{**catch-all}")
-        .WithEnvironment("REVERSEPROXY__CLUSTERS__notifications__DESTINATIONS__destination1__ADDRESS", notifications.GetEndpoint("http"))
-        // The browser's telemetry (035). The dashboard takes it over plain HTTP inside the cluster.
-        .WithEnvironment("REVERSEPROXY__ROUTES__otlp__CLUSTERID", "otlp")
-        .WithEnvironment("REVERSEPROXY__ROUTES__otlp__MATCH__PATH", "/otlp/{**path}")
-        .WithEnvironment("REVERSEPROXY__ROUTES__otlp__MATCH__METHODS__0", "POST")
-        .WithEnvironment("REVERSEPROXY__ROUTES__otlp__TRANSFORMS__0__PathRemovePrefix", "/otlp")
-        .WithEnvironment("REVERSEPROXY__CLUSTERS__otlp__DESTINATIONS__dashboard__ADDRESS", telemetry)
         // The static file server has no fallback for client-side routes such as /products/{id}, so every
         // path without a file is proxied back to it as index.html.
         .WithEnvironment("REVERSEPROXY__ROUTES__spa__CLUSTERID", "spa")
@@ -203,14 +235,13 @@ internal static class KubernetesDeployment
             container.ReadinessProbe = HttpProbe("/", port, period: 5, failures: 2);
             container.Resources = Resources(cpu: "50m", memory: "64Mi");
             RunSeveralCopies(k);
-            ExposeOnNode(k, WebNodePort);
         });
 
     /// <summary>
     /// daprd as a native sidecar: it starts before the service and stops after it. Only pub/sub is used, so the
-    /// Dapr control plane isn't needed. The service checks the token that daprd sends.
+    /// Dapr control plane isn't needed. A service that receives events checks the token that daprd sends.
     /// </summary>
-    private static void AddDaprSidecar(KubernetesResource k, string appId)
+    private static void AddDaprSidecar(KubernetesResource k, string appId, string configuration)
     {
         var sidecar = new ContainerV1
         {
@@ -220,18 +251,22 @@ internal static class KubernetesDeployment
             Command = { "/daprd" },
             Args =
             {
-                "--app-id", appId, "--app-port", "8080", "--resources-path", "/components",
+                "--app-id", appId, "--app-port", "8080", "--resources-path", "/components", "--config", "/components/dapr.yaml",
+                // Only the service next to it may use Dapr. That doesn't cover every port, so dapr.yaml closes the rest.
+                "--dapr-listen-addresses", "127.0.0.1",
                 "--placement-host-address", "", "--scheduler-host-address", "",
             },
             Env =
             {
                 new() { Name = "REDIS_PASSWORD", ValueFrom = new() { SecretKeyRef = new() { Name = "redis-secrets", Key = "REDIS_PASSWORD" } } },
-                new() { Name = "APP_API_TOKEN", ValueFrom = new() { SecretKeyRef = new() { Name = $"{appId}-secrets", Key = "APP_API_TOKEN" } } },
+                // Payment has none, because it receives nothing.
+                new() { Name = "APP_API_TOKEN", ValueFrom = new() { SecretKeyRef = new() { Name = $"{appId}-secrets", Key = "APP_API_TOKEN", Optional = true } } },
             },
             Resources = Resources(cpu: "50m", memory: "64Mi"),
         };
         k.Workload!.PodTemplate.Spec.InitContainers.Add(sidecar);
-        AddConfigMap(k, $"{appId}-dapr-components", "components", "/components", new() { ["pubsub.yaml"] = PubSubComponent }, sidecar);
+        AddConfigMap(k, $"{appId}-dapr-components", "components", "/components",
+            new() { ["pubsub.yaml"] = PubSubComponent, ["dapr.yaml"] = configuration }, sidecar);
     }
 
     /// <summary>Two copies on different nodes where possible, replaced one at a time and drained before they stop.</summary>
@@ -278,14 +313,23 @@ internal static class KubernetesDeployment
         (container ?? Container(k)).VolumeMounts.Add(new() { Name = volume, MountPath = mountPath, ReadOnly = true });
     }
 
+    private static Dictionary<string, string> Files(string folder, params string[] names) => names.ToDictionary(n => n, n => File.ReadAllText(Path.Combine(folder, n)));
+
     private static ContainerV1 Container(KubernetesResource k) => k.Workload!.PodTemplate.Spec.Containers.Single();
 
-    private static void AddServiceProbes(ContainerV1 container)
+    private static void AddServiceProbes(ContainerV1 container, bool hasAlive = true)
     {
-        const string alive = "/alive";
-        container.StartupProbe = HttpProbe(alive, 8080, period: 2, failures: 60);
-        container.LivenessProbe = HttpProbe(alive, 8080, period: 10, failures: 3);
+        container.StartupProbe = Alive(period: 2, failures: 60);
+        container.LivenessProbe = Alive(period: 10, failures: 3);
         container.ReadinessProbe = HttpProbe("/health", 8080, period: 5, failures: 2);
+
+        ProbeV1 Alive(int period, int failures)
+        {
+            if (hasAlive) return HttpProbe("/alive", 8080, period, failures);
+            var probe = TcpProbe(8080);
+            (probe.PeriodSeconds, probe.FailureThreshold) = (period, failures);
+            return probe;
+        }
     }
 
     private static ProbeV1 TcpProbe(int port) => Probe(p => p.TcpSocket = new() { Port = port });

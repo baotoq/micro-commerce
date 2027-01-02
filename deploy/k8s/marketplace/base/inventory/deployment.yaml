@@ -24,6 +24,7 @@ spec:
             - secretRef: { name: inventory-secrets }
           ports:
             - { name: http, containerPort: 8080 }
+            - { name: grpc, containerPort: 8081 }
           startupProbe:
             httpGet: { path: /alive, port: http }
             periodSeconds: 2

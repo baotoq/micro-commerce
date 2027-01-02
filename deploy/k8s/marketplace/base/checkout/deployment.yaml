@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkout
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3
+  strategy:
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  template:
+    spec:
+      # On different nodes where possible.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {}
+      initContainers:
+        # A native sidecar: it starts before the service and stops after it. Only pub/sub is used, so the Dapr
+        # control plane isn't needed.
+        - name: daprd
+          image: daprio/daprd:1.19.3
+          restartPolicy: Always
+          command: [/daprd]
+          args:
+            - --app-id=checkout
+            - --app-port=8080
+            - --resources-path=/components
+            - --placement-host-address=
+            - --scheduler-host-address=
+            - --config=/components/dapr.yaml
+            # Only the service next to it may use Dapr. That doesn't cover every port, so dapr.yaml closes the rest.
+            - --dapr-listen-addresses=127.0.0.1
+          env:
+            - name: APP_API_TOKEN
+              valueFrom: { secretKeyRef: { name: checkout-secrets, key: APP_API_TOKEN } }
+            - name: REDIS_PASSWORD
+              valueFrom: { secretKeyRef: { name: dapr-secrets, key: REDIS_PASSWORD } }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          volumeMounts:
+            - { name: components, mountPath: /components, readOnly: true }
+      containers:
+        - name: checkout
+          image: checkout
+          envFrom:
+            - configMapRef: { name: checkout-config }
+            - secretRef: { name: checkout-secrets }
+          ports:
+            - { name: http, containerPort: 8080 }
+          startupProbe:
+            httpGet: { path: /alive, port: http }
+            periodSeconds: 2
+            timeoutSeconds: 3
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: { path: /alive, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          lifecycle:
+            # No request arrives after the process has closed its port.
+            preStop: { sleep: { seconds: 5 } }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
+      volumes:
+        - name: components
+          configMap:
+            name: dapr-components
