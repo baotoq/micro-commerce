@@ -32,7 +32,15 @@ export function Loading() {
 }
 
 /** Moves through a list that is newest first. */
-export function Pager({ page, result, onChange }: { page: number; result: { pageSize: number; totalCount: number }; onChange: (page: number) => void }) {
+export function Pager({
+  page,
+  result,
+  onChange,
+}: {
+  page: number
+  result: { pageSize: number; totalCount: number }
+  onChange: (page: number) => void
+}) {
   return (
     <nav className="flex justify-center gap-2">
       <Button variant="outline" disabled={page === 1} onClick={() => onChange(page - 1)}>

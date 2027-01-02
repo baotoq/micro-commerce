@@ -24,7 +24,10 @@ const open = () =>
     </MemoryRouter>,
   )
 
-const answer = (body: unknown, status = 200) => () => Response.json(body, { status })
+const answer =
+  (body: unknown, status = 200) =>
+  () =>
+    Response.json(body, { status })
 
 /** Whatever isn't given has an empty list. */
 const serve = (answers: Record<string, () => Response>) =>
@@ -47,7 +50,10 @@ describe('ProductPage', () => {
     [5, '90,000 · 5 available'],
     [0, '90,000 · Sold out'],
   ])('shows the price and an Availability of %i', async (availability, text) => {
-    serve({ '/api/catalog/shop/products/p1': answer(product), '/api/inventory/availability?productIds=p1': answer([{ productId: 'p1', availability }]) })
+    serve({
+      '/api/catalog/shop/products/p1': answer(product),
+      '/api/inventory/availability?productIds=p1': answer([{ productId: 'p1', availability }]),
+    })
     open()
 
     await waitFor(async () => expect(await price()).toBe(text))
@@ -66,7 +72,10 @@ describe('ProductPage', () => {
     serve({
       '/api/catalog/shop/products/p1': answer(product),
       '/api/catalog/shop/products/p1/recommendations': answer([card('p2', 'Bowl'), card('p3', 'Plate')]),
-      '/api/inventory/availability?productIds=p2&productIds=p3': answer([{ productId: 'p2', availability: 3 }, { productId: 'p3', availability: 0 }]),
+      '/api/inventory/availability?productIds=p2&productIds=p3': answer([
+        { productId: 'p2', availability: 3 },
+        { productId: 'p3', availability: 0 },
+      ]),
     })
     open()
 

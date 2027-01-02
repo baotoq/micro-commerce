@@ -87,7 +87,9 @@ function parseConfirmation(body: string): Confirmation | null {
   const attemptId = parseId<PaymentAttemptId>(value?.attemptId)
   const { result, amount } = value ?? {}
   if (!attemptId || (result !== 'Approved' && result !== 'Declined')) return null
-  return Number.isInteger(amount) && Number(amount) > 0 && Number(amount) <= maxAmount ? { attemptId, result, amount: Number(amount) } : null
+  return Number.isInteger(amount) && Number(amount) > 0 && Number(amount) <= maxAmount
+    ? { attemptId, result, amount: Number(amount) }
+    : null
 }
 
 const toResponse = (payment: Payment) => ({
@@ -99,5 +101,13 @@ const toResponse = (payment: Payment) => ({
   refunds: payment.refunds.map(({ id, amount, cause, requestedAt, completedAt }) => ({ id, amount, cause, requestedAt, completedAt })),
 })
 
-const toAdminResponse = ({ id, orderId, attemptId, amount, orderTotal, cause, requestedAt, completedAt }: ListedRefund) =>
-  ({ id, orderId, attemptId, amount, orderTotal, cause, requestedAt, completedAt })
+const toAdminResponse = ({ id, orderId, attemptId, amount, orderTotal, cause, requestedAt, completedAt }: ListedRefund) => ({
+  id,
+  orderId,
+  attemptId,
+  amount,
+  orderTotal,
+  cause,
+  requestedAt,
+  completedAt,
+})

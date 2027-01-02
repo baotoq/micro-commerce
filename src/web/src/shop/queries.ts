@@ -14,7 +14,11 @@ export const productsQuery = (filter: ProductFilter, page: number) =>
     queryFn: () => {
       const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) })
       for (const [name, value] of Object.entries(filter)) if (value) params.set(name, value)
-      return getJson<Page<ProductCard>>(`/api/catalog/shop/products?${params}`, undefined, filter.query ? { 'Visitor-Id': visitorId() } : {})
+      return getJson<Page<ProductCard>>(
+        `/api/catalog/shop/products?${params}`,
+        undefined,
+        filter.query ? { 'Visitor-Id': visitorId() } : {},
+      )
     },
     // The last Products stay while the next ones load, so the page doesn't jump.
     placeholderData: keepPreviousData,

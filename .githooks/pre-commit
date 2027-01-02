@@ -1,16 +1,16 @@
 #!/bin/sh
-# Formats the staged C#, Go, Rust and Python files. Skip it once with `git commit --no-verify`.
+# Formats the staged C#, Go, Rust, Python and TypeScript files. Skip it once with `git commit --no-verify`.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 
 list=$(mktemp)
 trap 'rm -f "$list"' EXIT
 
-# Writes the staged files that match a pattern to $list. One that also has unstaged changes is left alone,
+# Writes the staged files that match one of the patterns to $list. One that also has unstaged changes is left alone,
 # because staging it again would commit those too.
 staged() {
   : >"$list"
-  git -c core.quotePath=off diff --cached --name-only --diff-filter=ACMR -- "$1" | while IFS= read -r file; do
+  git -c core.quotePath=off diff --cached --name-only --diff-filter=ACMR -- "$@" | while IFS= read -r file; do
     if git diff --quiet -- "$file"; then
       printf '%s\n' "$file" >>"$list"
     else
@@ -59,3 +59,14 @@ if staged 'src/catalog/*.py'; then
     echo 'pre-commit: uv is not installed, so Python is not formatted.' >&2
   fi
 fi
+
+for app in src/web src/payment src/aspire/e2e; do
+  if staged "$app/*.ts" "$app/*.tsx" "$app/*.js"; then
+    if [ -x "$app/node_modules/.bin/prettier" ]; then
+      # ignore-path: the generated code stays as it is.
+      format "$app/node_modules/.bin/prettier" --write --log-level warn --ignore-path "$app/.prettierignore"
+    else
+      echo "pre-commit: the packages of $app are not installed, so its TypeScript is not formatted." >&2
+    fi
+  fi
+done

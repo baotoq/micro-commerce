@@ -87,7 +87,11 @@ function EmailPreferences({ token }: { token: string }) {
               {p.label}
               {!p.optional && <span className="block text-xs text-muted-foreground">Always sent</span>}
             </span>
-            <Switch checked={wanted(p)} disabled={!p.optional || change.isPending} onCheckedChange={(email) => change.mutate({ kind: p.kind, email })} />
+            <Switch
+              checked={wanted(p)}
+              disabled={!p.optional || change.isPending}
+              onCheckedChange={(email) => change.mutate({ kind: p.kind, email })}
+            />
           </label>
         ))}
       </CardContent>

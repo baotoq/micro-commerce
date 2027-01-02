@@ -19,7 +19,10 @@ export function ProductCards({ products }: Readonly<{ products: ProductCard[] }>
         const soldOut = availability?.get(p.id) === 0
         return (
           <li key={p.id} className="group flex flex-col gap-1">
-            <Link to={`/products/${p.id}`} className="flex flex-col gap-3 rounded-3xl outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
+            <Link
+              to={`/products/${p.id}`}
+              className="flex flex-col gap-3 rounded-3xl outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
+            >
               <div className="relative overflow-hidden rounded-3xl">
                 <Picture
                   imageId={p.coverImageId}

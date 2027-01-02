@@ -44,10 +44,15 @@ describe('returnPath', () => {
     expect(returnPath({ returnTo: '/products/1?a=b' })).toBe('/products/1?a=b')
   })
 
-  it.each([undefined, null, {}, { returnTo: 1 }, { returnTo: 'https://evil.test' }, { returnTo: '//evil.test' }, { returnTo: '/\\evil.test' }])(
-    'ignores %j',
-    (state) => {
-      expect(returnPath(state)).toBeUndefined()
-    },
-  )
+  it.each([
+    undefined,
+    null,
+    {},
+    { returnTo: 1 },
+    { returnTo: 'https://evil.test' },
+    { returnTo: '//evil.test' },
+    { returnTo: '/\\evil.test' },
+  ])('ignores %j', (state) => {
+    expect(returnPath(state)).toBeUndefined()
+  })
 })

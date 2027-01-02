@@ -2,3 +2,5 @@
 
 [*.{ts,js}]
 indent_size = 2
+# Prettier reads it from here.
+max_line_length = 140

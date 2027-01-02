@@ -43,7 +43,8 @@ function answer(path: string, init?: RequestInit): Response {
     items = items.map((n) => (path === '/api/notifications/read' || n.id === id ? { ...n, readAt: '2027-01-01T11:00:00Z' } : n))
     return json({})
   }
-  if (path.startsWith('/api/notifications?')) return json({ items, page: 1, pageSize: 20, totalCount: items.length, unreadCount: items.filter((n) => !n.readAt).length })
+  if (path.startsWith('/api/notifications?'))
+    return json({ items, page: 1, pageSize: 20, totalCount: items.length, unreadCount: items.filter((n) => !n.readAt).length })
   return new Response(null, { status: 404 })
 }
 
@@ -62,8 +63,13 @@ describe('Notifications', () => {
     ]
     streams = []
     live = () => new Response(new ReadableStream({ start: (stream) => void streams.push(stream) }))
-    vi.mocked(useAuth).mockReturnValue({ isAuthenticated: true, user: { access_token: tokenOf() } } as unknown as ReturnType<typeof useAuth>)
-    vi.stubGlobal('fetch', vi.fn((input: string, init?: RequestInit) => Promise.resolve(answer(input, init))))
+    vi.mocked(useAuth).mockReturnValue({ isAuthenticated: true, user: { access_token: tokenOf() } } as unknown as ReturnType<
+      typeof useAuth
+    >)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: string, init?: RequestInit) => Promise.resolve(answer(input, init))),
+    )
   })
   afterEach(() => {
     vi.useRealTimers()
@@ -133,7 +139,10 @@ describe('Notifications', () => {
 
   it('there is no bell where there is no notification service', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(null, { status: 404 }))))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(null, { status: 404 }))),
+    )
     show('bell')
 
     await vi.advanceTimersByTimeAsync(60_000)

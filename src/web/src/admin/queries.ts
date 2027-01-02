@@ -24,7 +24,8 @@ export const adminProductQuery = (id: string | undefined, token: string | undefi
     ...forForm,
   })
 
-const getStock = (productIds: string[], token: string | undefined) => getJson<Stock[]>(`/api/inventory/admin/stock?${productsParams(productIds)}`, token)
+const getStock = (productIds: string[], token: string | undefined) =>
+  getJson<Stock[]>(`/api/inventory/admin/stock?${productsParams(productIds)}`, token)
 
 /** What is on hand of each Product, by its ID. */
 export const stockQuery = (productIds: string[], token: string | undefined) =>

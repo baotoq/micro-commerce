@@ -65,7 +65,10 @@ describe('a payment', () => {
     expect(payment.refunds).toMatchObject([{ attemptId: second, amount, cause: 'AlreadyPaid', completedAt: null }])
   })
 
-  it.each([['after the deadline', false, 15], ['after it was closed', true, 5]])('returns money that arrives %s, once', (_, close, minutes) => {
+  it.each([
+    ['after the deadline', false, 15],
+    ['after it was closed', true, 5],
+  ])('returns money that arrives %s, once', (_, close, minutes) => {
     const payment = open()
     const attempt = start(payment, 0)
     if (close) payment.close(after(4))

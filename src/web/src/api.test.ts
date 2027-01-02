@@ -23,7 +23,10 @@ describe('a call with an access token that has expired', () => {
     await expect(sendJson('/api/x', { token: 'old', method: 'PUT', body: { a: 1 } })).resolves.toEqual({ ok: true })
 
     expect(calls).toHaveBeenCalledTimes(2)
-    expect(calls.mock.lastCall).toEqual(['/api/x', { method: 'PUT', body: '{"a":1}', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer new' } }])
+    expect(calls.mock.lastCall).toEqual([
+      '/api/x',
+      { method: 'PUT', body: '{"a":1}', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer new' } },
+    ])
   })
 
   it('shares the new token with the others that were refused', async () => {

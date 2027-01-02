@@ -9,15 +9,22 @@ import type { Decision, SimulatedProvider } from './provider.ts'
  * it, and only its Buyer gets that.
  */
 export function simulatedProviderRoutes(app: FastifyInstance, provider: SimulatedProvider): void {
-  app.get<{ Params: { id: PaymentAttemptId } }>('/api/simulated-provider/payments/:id', { schema: schemas.simulatedPayment }, async (request) => {
-    const payment = await provider.find(request.params.id)
-    if (!payment) throw problems.notFound()
-    return payment
-  })
+  app.get<{ Params: { id: PaymentAttemptId } }>(
+    '/api/simulated-provider/payments/:id',
+    { schema: schemas.simulatedPayment },
+    async (request) => {
+      const payment = await provider.find(request.params.id)
+      if (!payment) throw problems.notFound()
+      return payment
+    },
+  )
 
   app.post<{ Params: { id: PaymentAttemptId }; Body: Decision }>(
-    '/api/simulated-provider/payments/:id/decision', { schema: schemas.decide }, async (request, reply) => {
+    '/api/simulated-provider/payments/:id/decision',
+    { schema: schemas.decide },
+    async (request, reply) => {
       await provider.decide(request.params.id, request.body)
       return reply.status(204).send()
-    })
+    },
+  )
 }

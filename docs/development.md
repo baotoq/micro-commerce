@@ -150,7 +150,7 @@ SonarCloud analyses every pull request. Its rules also run locally, so that a fi
 
 ```bash
 dotnet build MicroCommerce.slnx                        # C#: SonarAnalyzer.CSharp, as errors
-pnpm --dir src/web lint                  # web app: TypeScript, and ESLint with SonarJS
+pnpm --dir src/web lint                  # web app: TypeScript, ESLint with SonarJS, and Prettier
 pnpm --dir src/payment lint              # Payment: the same
 pnpm --dir src/aspire/e2e lint           # browser tests in TypeScript: the same
 (cd src/catalog && uv run ruff check && uv run mypy)  # Python: ruff, and types in strict mode
@@ -168,7 +168,7 @@ Two Git hooks, in `.githooks`, look only at what changed:
 
 | When | What happens |
 |------|--------------|
-| `git commit` | The staged C#, Go, Rust and Python files are formatted. TypeScript has no formatter. |
+| `git commit` | The staged C#, Go, Rust, Python and TypeScript files are formatted. |
 | `git push` | The commands above run for the parts that changed, plus `dotnet format --verify-no-changes` for C#. A finding stops the push. |
 
 A tool that isn't installed is skipped with a message. `--no-verify` skips a hook once; CI still checks everything.

@@ -28,7 +28,8 @@ export function CategoryTree() {
   const queryClient = useQueryClient()
   const { data: tree = [] } = useQuery(categoriesQuery)
   const change = useMutation({
-    mutationFn: ({ path = '', ...request }: { path?: string; method: string; body?: unknown }) => sendJson(`/api/catalog/admin/categories${path}`, { token, ...request }),
+    mutationFn: ({ path = '', ...request }: { path?: string; method: string; body?: unknown }) =>
+      sendJson(`/api/catalog/admin/categories${path}`, { token, ...request }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: categoriesQuery.queryKey }),
   })
   const [dialog, setDialog] = useState<NameDialog | null>(null)
@@ -46,7 +47,12 @@ export function CategoryTree() {
         <li key={node.id}>
           <div className="flex items-center gap-1 rounded-2xl px-3 py-1 text-sm hover:bg-muted">
             <span className="mr-auto font-medium">{node.name}</span>
-            <Button variant="ghost" size="icon-sm" aria-label={`Add a child to ${node.name}`} onClick={() => setDialog({ kind: 'add', parent: node })}>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Add a child to ${node.name}`}
+              onClick={() => setDialog({ kind: 'add', parent: node })}
+            >
               <PlusIcon />
             </Button>
             <Button variant="ghost" size="icon-sm" aria-label={`Rename ${node.name}`} onClick={() => setDialog({ kind: 'rename', node })}>
